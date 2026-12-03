@@ -1,0 +1,237 @@
+# GCC LaserPro Mercury (Mercury-1) job format
+
+Decoded from the 32-bit Windows driver v3.58 (`GL358_MER.dll`, built 2007-01-25)
+and checked against one real job captured on 2026-12-02 (CorelDRAW X8, "Print to
+file", 500 DPI, two hairline squares, two filled shapes, the word TEST).
+
+Each item is marked:
+
+- **[verified]** seen in the real capture, and decoding it reproduces the drawing exactly
+- **[code]** read from the driver's machine code, not exercised by the capture
+- **[inferred]** deduced, likely but not proven
+- **[open]** not determined
+
+None of the markers mean "tested on the laser with our output". That has not
+happened yet. See [testing.md](testing.md).
+
+`ESC` is byte 0x1B. All numbers are ASCII decimal. There are no line breaks in
+the real stream; they are added here for reading.
+
+## 1. Which protocol the Mercury uses
+
+The driver has two output back ends, chosen by `MACH_TYPE` in the model INI. The
+Mercury uses type 0: plain HP-GL-like text with PCL-style raster rows. [verified]
+
+## 2. Job layout (one page)
+
+```
+<header>
+<raster section>            if there is any engraving
+ESC %E;                     ends the raster section
+<vector section>            if there are any cuts
+PU;
+PR<x>,<y>;                  end-of-job move
+PG;
+```
+
+[verified] The job ends at `PG;`. The driver code also holds a `PUSPPG;` string,
+but it does not appear in real output. Nothing else is sent at document start or
+end.
+
+## 3. Header [verified]
+
+```
+ESC %N <document name>       no terminator; the next ESC ends it
+ESC IN;
+VS<speed>;FS<power>;         once per pen, pen 1 first, 16 times
+RS<mask>;
+PI<ppi>;
+IP0,0,2032,2032;
+SC0,<dpi>,0,<dpi>;
+```
+
+Real capture, defaults untouched:
+
+```
+ESC%NUntitled-1 ESC IN; VS500;FS50; (x16) RS65535;PIAuto;IP0,0,2032,2032;SC0,500,0,500;
+```
+
+- 16 pens. Pen N is selected with `SPN;`.
+- `VS` = speed, `FS` = power. Driver UI speed 50.0 gives `VS500`, power 50 gives
+  `FS50`, so speed is in 0.1% steps and power in whole percent. [verified for the
+  default values only]
+- `RS65535` with default settings. It is a per-pen bit mask; most likely the "air
+  assist (raster)" checkbox. [inferred]
+- `PIAuto;` when PPI is on Auto. `PI<number>;` for a PPI between 30 and 1500.
+  [code for the numeric form]
+
+## 4. Coordinates [verified]
+
+- Unit: pixels at the job DPI. Origin is the top left of the page, X right, Y down.
+- **Machine X = page X + 490 at 500 DPI.** The 490 is run-up (24 mm = 472 px) plus
+  offset (1 mm = 19 px) minus 1. For other DPIs:
+  `24*dpi*10/254 + dpi*1000/25400 - 1`, integer division. [verified at 500 DPI,
+  code for the formula]
+- Machine Y = page Y. The capture shows page positions one pixel less than the
+  nominal value (0.5 inch = 249), which is just rounding upstream of the driver.
+- After the first absolute `PA`, everything is relative.
+
+## 5. Pens and colors
+
+- The driver assigns each object to the pen whose RGB color is nearest to the
+  color it is handed. White means no pen. [code]
+- Default pen colors: 1 black, 2 red, 3 green, 4 yellow, 5 blue, 6 magenta,
+  7 cyan, 8 light red (255,128,128), 9 light green, 10 light yellow, 11 light
+  blue, 12 light magenta, 13 light cyan, 14 gray (128,128,128), 15 teal
+  (0,128,128), 16 olive (128,128,0). [from the INI]
+- Colors only matter to the old driver. In the job itself a pen is just a number.
+- Finding from the capture: the red hairline square was cut with pen 14 (gray),
+  not pen 2 (red). See [old-driver.md](old-driver.md).
+
+## 6. Raster section [verified]
+
+Start:
+
+```
+PA<X>,<Y>;                  X = page x of the row start + 489, Y = first row
+SP<pen>;
+PR1,0;
+ESC *t<dpi>R;
+ESC *U200R;ESC *U200V;ESC *M4300F;      (values for PPI Auto)
+ESC *b1M;                   1 = compressed rows
+ESC %A;                     enter raster mode
+```
+
+Then, for each row:
+
+```
+ESC *b<n>W <n bytes>
+PR<dx>,0;                   dx = +row width in px for a left-to-right row, minus for right-to-left
+PR0,1;                      down one row
+```
+
+Row payload (n bytes):
+
+1. Two bytes, big-endian: the uncompressed row length in bytes.
+2. Pairs of (count, value): `count` copies of byte `value`. Count is 1 to 255.
+3. A final `00 00`.
+
+So `n` = 2 + 2 x pairs + 2.
+
+Bitmap rules:
+
+- 1 bit per pixel, 1 = burn, most significant bit is the leftmost pixel.
+- Row length is a multiple of 8 bytes (64 px). Rows are padded with zero bytes on
+  both sides of the content; in the capture the content starts 144 px in.
+- Rows alternate direction. A right-to-left row is the same pixels with the byte
+  order reversed and the bits in each byte reversed, followed by a negative `PR`.
+- Blank bands are skipped with one combined move, for example `PR120,501;` in
+  place of `PR0,1;`, which also shifts X to the next band's row start.
+- Each band of rows has one fixed width; a new band can change it.
+
+Example, a 500 px wide solid bar, left to right then right to left:
+
+```
+ESC*b12W 00 68 | 12 00 | 3E FF | 01 F0 | 17 00 | 00 00      PR832,0;PR0,1;
+ESC*b12W 00 68 | 17 00 | 01 0F | 3E FF | 12 00 | 00 00      PR-832,0;PR0,1;
+```
+
+(0x68 = 104 bytes = 832 px: 18 zero bytes, 62 x FF, one F0, 23 zero bytes.)
+
+The raster section ends with `ESC %E;`.
+
+### Run-up padding
+
+The zero bytes on each side of a row give the head room to get up to speed. The
+driver computes the amount from the pen's speed (`vs`, in 0.1% units) and the
+INI's machine constants. All integer arithmetic:
+
+```
+v     = 1067 * vs / 1000                 SPEED_MAX scaled by the pen speed
+d     = v * v * 10 / (3 * 19600)         ACC = 3
+mm    = clamp((d + 5) / 10 + 2, 3, 24)   LEN_MIN .. LEN_MAX
+px    = (mm * dpi * 1000 / 2540 + 5) / 10
+bytes = (px + 7) >> 3
+```
+
+At speed 50.0 (`vs` 500) and 500 DPI this gives 18 bytes, matching the capture.
+[verified at that one point, code for the formula]
+
+Not covered by the capture: more than one raster pen in a job, uncompressed rows
+(`ESC *b0M;`), stamp and 3D modes (`ESC %S;`, `ESC %D;`). [code / open]
+
+A pen change inside the raster section is a plain `SP<n>;` between rows. [code]
+
+## 7. Vector section
+
+When a raster section came first [verified]:
+
+```
+ESC %E;
+PR;PU<dx>,<dy>;             travel from where the raster ended
+PD<dx>,<dy>; ...            cuts
+SP<pen>;                    only when the pen changes
+PR;PU<dx>,<dy>;             only when the next cut starts somewhere else
+PD<dx>,<dy>; ...
+```
+
+No `SP` is sent if the pen is the one already selected for the raster.
+
+When there is no raster section [code, not in the capture]:
+
+```
+ESC *t<dpi>R;ESC *U200R;ESC *U200V;ESC *M4300F;ESC *b1M;
+PU;PA<X>,<Y>;               X = page x + 490 (at 500 DPI), Y = page y
+SP<pen>;ESC %E;SP<pen>;PR;
+PD<dx>,<dy>; ...
+```
+
+## 8. End of job [verified]
+
+```
+PU;
+PR<W - lastX>,<1 - lastY>;  Home mode: park at top right. W is the PAGE width in px, not the table width.
+PG;
+```
+
+In the capture the page was 8.5 inches wide (4250 px) and the job ended with
+`PR4001,-248;PG;`.
+
+## 9. Real capture, vector part in full
+
+```
+ESC%E;PR;PU448,-2499;PD500,0;PD0,500;PD-500,0;PD0,-500;
+SP14;PR;PU-1000,0;PD500,0;PD0,500;PD-500,0;PD0,-500;
+PU;PR4001,-248;PG;
+```
+
+## 10. Where our writer differs from the old driver
+
+`JobWriter` in `MercuryTest/Program.cs` follows the sections above. Known
+differences, all untested on the laser:
+
+| What | Old driver | Ours |
+|---|---|---|
+| Unused pens in the header | defaults, `VS500;FS50;` | `VS500;FS0;` (zero power) |
+| Row width | one width per band of rows (as far as the capture shows) | each row trimmed to its own first and last non-blank byte, then padded |
+| Row direction | strictly alternating | starts each row from whichever end the head is nearer |
+| Row-to-row move | `PR<±width>,0;PR0,1;` | `PR<±width>,0;` then one `PR<dx>,<dy>;` to the next row's start. Identical to the driver when consecutive rows have the same width. |
+| Several engrave pens | not seen | `SP<n>;` between rows, one pen's area after another |
+| Passes on engraving | not a driver feature we mapped | the same area is sent again, row by row |
+| End-of-job park | to the page's right edge, top | 10 mm right of the work, top, if `parkTopRight` is on |
+| PPI | Auto or a number | always `PIAuto;` |
+| `RS` | from checkboxes | always `RS65535;` |
+
+If the laser misbehaves on engraving, the row-width and row-move differences are
+the first things to make identical to the capture.
+
+## 11. Still open
+
+1. Whether the laser applies a different power after `SP<n>;`. Every pen in the
+   capture had the same settings, so this is untested. The test pattern exists to
+   answer it.
+2. `VS` / `FS` values other than the defaults (confirm 0.1% and 1% units).
+3. Meaning of `RS`.
+4. The vector-only start sequence (section 7, second form).
+5. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
+6. DPIs other than 500.

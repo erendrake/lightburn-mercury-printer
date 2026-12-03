@@ -1,0 +1,6 @@
+bin/
+obj/
+.vs/
+*.user
+*.prn
+!MercuryTest/test-pattern.prn

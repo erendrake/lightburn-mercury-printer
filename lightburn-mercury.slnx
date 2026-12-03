@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="MercuryTest/MercuryTest.csproj" />
+  <Project Path="LaserSend/LaserSend.csproj" />
+</Solution>

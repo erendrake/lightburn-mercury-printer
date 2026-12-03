@@ -1,0 +1,53 @@
+{
+  // Where the laser's print server is, and how to talk to it.
+  "host": "192.168.1.43",
+  "sendMethod": "lpr",            // "lpr" or "raw"
+  "lprQueue": "PS-XXXXXX-P1",     // replace XXXXXX: see the print server's status page or the old printer port
+  "rawPort": 9100,
+
+  // Job resolution. The old driver's choices: 1000, 600, 500, 300, 250, 200.
+  "dpi": 500,
+
+  // Top-left corner of the pattern on the table, in mm from the home corner.
+  "originXmm": 30,
+  "originYmm": 20,
+
+  // Geometry of the grid, in mm.
+  "cellMm": 20,
+  "gapMm": 5,
+  "marginMm": 5,
+
+  // Power and speed are both 0 to 100, the same numbers the old driver shows.
+  // Each block is 3 powers (columns, left to right) x 2 speeds (rows, top then bottom).
+  "fill":    { "powers": [20, 40, 60], "speeds": [50, 100] },
+  "outline": { "powers": [10, 20, 40], "speeds": [5, 15] },
+
+  // The outer rectangle, cut last.
+  "cutout":  { "enabled": true, "power": 100, "speed": 2.0 },
+
+  // After the job, move the head up and to the right of the work.
+  "parkTopRight": true,
+
+  // ---- Used by "convert" (drawings printed to the XPS writer) ----
+  // Each pen is a drawing color. Outlines in that color are cut if "cut" is true;
+  // filled shapes in that color are engraved if "engrave" is true.
+  // Work is done in this order: all engraving (top to bottom of this list), then all cuts.
+  "pens": [
+    { "name": "engrave", "color": "#000000", "power": 40,  "speed": 100, "cut": false, "engrave": true  },
+    { "name": "text",    "color": "#00E000", "power": 30,  "speed": 100, "cut": false, "engrave": true  },
+    { "name": "score",   "color": "#0000FF", "power": 20,  "speed": 15,  "cut": true,  "engrave": false },
+    { "name": "cut",     "color": "#FF0000", "power": 100, "speed": 2,   "cut": true,  "engrave": false }
+  ]
+
+  // ---- LightBurn project files (.lbrn2) ----
+  // Each LightBurn layer becomes a pen, using the layer's own power, speed, passes and order.
+  // The "pens" list above is not used for these. The speed number in LightBurn is used
+  // as a percent (0.1 to 100), like the old driver.
+  // These two must match the device profile in LightBurn:
+  , "workspaceWidthMm": 635, "workspaceHeightMm": 458
+  , "lightBurnOrigin": "bottomLeft"      // bottomLeft, topLeft, bottomRight or topRight
+
+  // Placement for XPS printouts. Leave these out to use the printed page as the table
+  // (page top-left = home corner). Or put the drawing's top-left corner at a fixed spot:
+  // , "moveTopLeftToXmm": 30, "moveTopLeftToYmm": 20
+}

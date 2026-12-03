@@ -1,0 +1,39 @@
+# Project notes
+
+Written 2026-12-03, covering the work from late November 2026 to that date.
+
+| File | What it holds |
+|---|---|
+| [history.md](history.md) | What was done, in order, including the dead ends |
+| [decisions.md](decisions.md) | Each decision, why it was made, what it costs |
+| [old-driver.md](old-driver.md) | What the 32-bit GCC driver is, how it was decoded, and the "multiple power levels" bug |
+| [job-format.md](job-format.md) | The laser's job format, with each item marked verified / code / inferred / open |
+| [lightburn-file-format.md](lightburn-file-format.md) | What we know about `.lbrn2` and how the reader maps it to laser work |
+| [architecture.md](architecture.md) | Code map, data flow, settings reference |
+| [testing.md](testing.md) | What is and is not verified, how it was checked, the on-site test plan, open questions |
+| [setup.md](setup.md) | Setting up the 64-bit PC and LightBurn, and dad's day-to-day process |
+
+## The short version
+
+- The laser is a GCC LaserPro Mercury (Mercury-1). Its Windows driver (v3.58,
+  2007) is 32-bit only.
+- Porting the driver is hard. Bypassing it is easy: the laser takes a simple
+  text-based job (HP-GL style commands plus run-length coded bitmap rows) over a
+  parallel port, and that port is already on the network through a TRENDnet
+  print server.
+- So: read the LightBurn project file, write the job ourselves, send it over the
+  network. LightBurn's own layer settings (mode, power, speed, passes, order)
+  drive everything.
+- Status: built, checked on a desk, never run on the laser.
+
+## Terms
+
+- **Pen**: one of the laser's 16 setting slots (speed and power). A job's header
+  sets all 16; `SP<n>;` switches between them. One LightBurn layer becomes one pen.
+- **Engrave / raster / fill**: the head sweeps back and forth burning a bitmap.
+- **Cut / vector / line**: the head follows an outline.
+- **Page pixels**: job coordinates. Pixels at the job DPI, origin at the top left
+  of the table, Y down.
+- **Job / `.prn`**: the byte stream the laser accepts.
+- **Capture**: the one real job we have from the old driver (CorelDRAW X8, Print
+  to file, 2026-12-02). Chris keeps it as `Big_Laser_Test_File.prn_`.
