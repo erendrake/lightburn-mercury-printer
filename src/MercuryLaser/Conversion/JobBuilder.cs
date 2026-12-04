@@ -1,0 +1,157 @@
+using System.Text;
+using MercuryLaser.Configuration;
+using MercuryLaser.Geometry;
+using MercuryLaser.Machine;
+
+namespace MercuryLaser.Conversion;
+
+/// <summary>
+/// The shared back end: takes the work for each pen and produces the job and its report.
+/// All engraving is done first (in pen order), then all cuts (in pen order).
+/// </summary>
+public static class JobBuilder
+{
+    /// <param name="name">The job name sent to the laser.</param>
+    /// <param name="pens">Pen 1, 2, ... in the order they should run.</param>
+    /// <param name="notes">Remarks from the reader, added to the report.</param>
+    /// <param name="allowMove">Whether the moveTopLeftTo settings may reposition the drawing.</param>
+    public static LaserJob Build(LaserSettings settings, string name, IReadOnlyList<PenWork> pens,
+                                 IReadOnlyList<string> notes, bool allowMove)
+    {
+        Validate(pens);
+
+        double mmPerPixel = 25.4 / settings.Dpi;
+        (Point2 min, Point2 max) = Bounds(pens);
+        Point2 shift = allowMove ? ShiftFor(settings, min) : new Point2(0, 0);
+
+        double leftMm = (min.X + shift.X) * mmPerPixel, topMm = (min.Y + shift.Y) * mmPerPixel;
+        double rightMm = (max.X + shift.X) * mmPerPixel, bottomMm = (max.Y + shift.Y) * mmPerPixel;
+        if (leftMm < -0.01 || topMm < -0.01
+            || rightMm > MercuryMachine.TableXmm + 0.01 || bottomMm > MercuryMachine.TableYmm + 0.01)
+        {
+            throw new InvalidOperationException(
+                $"The drawing spans {leftMm:0.#} to {rightMm:0.#} mm across and {topMm:0.#} to {bottomMm:0.#} mm down, " +
+                $"which is off the {MercuryMachine.TableXmm} x {MercuryMachine.TableYmm} mm table.");
+        }
+
+        List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();
+        JobWriter job = new(settings.Dpi, name, penTable);
+        List<List<string>> workDone = pens.Select(_ => new List<string>()).ToList();
+
+        for (int i = 0; i < pens.Count; i++)
+        {
+            if (pens[i].Fills.Count == 0) continue;
+            workDone[i].Add(Engrave(job, i + 1, pens[i], shift, mmPerPixel));
+        }
+        for (int i = 0; i < pens.Count; i++)
+        {
+            if (pens[i].Cuts.Count == 0) continue;
+            workDone[i].Add(Cut(job, i + 1, pens[i], shift));
+        }
+
+        List<PenSummary> summaries = pens.Select((pen, i) => new PenSummary(
+            i + 1, pen.Name, pen.Detail, pen.Power, pen.Speed, pen.Passes,
+            workDone[i].Count > 0 ? string.Join(", ", workDone[i]) : PenSummary.NotUsed, pen.Color)).ToList();
+        string placement = $"Drawing: {rightMm - leftMm:0.#} x {bottomMm - topMm:0.#} mm, " +
+                           $"top-left corner at {leftMm:0.#}, {topMm:0.#} mm from the laser's home corner. {settings.Dpi} DPI.";
+
+        // Park the head 10 mm past the right edge of the work, so the piece is clear.
+        int? parkAtPageX = settings.ParkTopRight
+            ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * settings.Dpi / 25.4)
+            : null;
+        return new LaserJob(job.Finish(parkAtPageX), ReportText(summaries, placement, notes))
+        {
+            Pens = summaries,
+            Placement = placement,
+            Notes = [.. notes],
+        };
+    }
+
+    /// <summary>The whole description as plain text, for the command line.</summary>
+    private static string ReportText(List<PenSummary> pens, string placement, IReadOnlyList<string> notes)
+    {
+        StringBuilder report = new();
+        report.AppendLine("Pen  Name        Kind     Power  Speed  Passes  Work");
+        foreach (PenSummary pen in pens)
+        {
+            report.AppendLine($"{pen.Number,3}  {pen.Name,-10}  {pen.Kind,-7}  {pen.Power,5:0.#}  " +
+                              $"{pen.Speed,5:0.#}  {pen.Passes,6}  {pen.Work}");
+        }
+        report.AppendLine();
+        report.AppendLine(placement);
+        foreach (string note in notes) report.AppendLine($"Note: {note}");
+        return report.ToString();
+    }
+
+    private static void Validate(IReadOnlyList<PenWork> pens)
+    {
+        if (pens.All(p => !p.HasWork))
+            throw new InvalidOperationException("Nothing to do: the drawing has nothing to cut or engrave.");
+        if (pens.Count > MercuryMachine.Pens)
+        {
+            throw new InvalidOperationException(
+                $"The drawing uses {pens.Count} different settings. The laser can hold {MercuryMachine.Pens} in one job.");
+        }
+        foreach (PenWork pen in pens)
+        {
+            if (pen.Power is < 0 or > 100 || pen.Speed is < 0.1 or > 100)
+                throw new InvalidOperationException($"\"{pen.Name}\": power must be 0 to 100 and speed 0.1 to 100.");
+        }
+    }
+
+    /// <summary>The smallest box around everything any pen touches, in page pixels.</summary>
+    private static (Point2 Min, Point2 Max) Bounds(IReadOnlyList<PenWork> pens)
+    {
+        List<Point2> all = pens
+            .SelectMany(p => p.Fills.SelectMany(f => f.Rings).Concat(p.Cuts))
+            .SelectMany(ring => ring).ToList();
+        return (new Point2(all.Min(p => p.X), all.Min(p => p.Y)), new Point2(all.Max(p => p.X), all.Max(p => p.Y)));
+    }
+
+    /// <summary>How far to move the drawing so its top-left corner lands on the moveTopLeftTo spot, if one is set.</summary>
+    private static Point2 ShiftFor(LaserSettings settings, Point2 topLeft)
+    {
+        if (settings.MoveTopLeftToXmm is not double xMm || settings.MoveTopLeftToYmm is not double yMm)
+            return new Point2(0, 0);
+        return new Point2(xMm * settings.Dpi / 25.4 - topLeft.X, yMm * settings.Dpi / 25.4 - topLeft.Y);
+    }
+
+    /// <summary>Draws all of a pen's fills into one bitmap and engraves it, once per pass.</summary>
+    private static string Engrave(JobWriter job, int penNumber, PenWork pen, Point2 shift, double mmPerPixel)
+    {
+        List<FillRegion> placed = pen.Fills
+            .Select(f => new FillRegion(f.Rings.Select(ring => Place(ring, shift)).ToList(), f.EvenOdd)).ToList();
+        List<Point2> points = placed.SelectMany(f => f.Rings).SelectMany(ring => ring).ToList();
+
+        int left = Math.Max(0, (int)Math.Floor(points.Min(p => p.X)));
+        int top = Math.Max(0, (int)Math.Floor(points.Min(p => p.Y)));
+        int width = (int)Math.Ceiling(points.Max(p => p.X)) - left + 1;
+        int height = (int)Math.Ceiling(points.Max(p => p.Y)) - top + 1;
+
+        MonoBitmap bitmap = new(width, height);
+        foreach (FillRegion region in placed)
+            PolygonRasterizer.Fill(bitmap, left, top, region.Rings, region.EvenOdd);
+
+        for (int pass = 0; pass < pen.Passes; pass++)
+            job.EngraveBitmap(penNumber, left, top, bitmap);
+        return $"engrave {width * mmPerPixel:0.#} x {height * mmPerPixel:0.#} mm";
+    }
+
+    /// <summary>Rounds a pen's cut paths to whole pixels and cuts them, once per pass.</summary>
+    private static string Cut(JobWriter job, int penNumber, PenWork pen, Point2 shift)
+    {
+        for (int pass = 0; pass < pen.Passes; pass++)
+        {
+            foreach (List<Point2> path in pen.Cuts)
+            {
+                IEnumerable<PixelPoint> pixels = Place(path, shift).Select(p => new PixelPoint(
+                    Math.Max(0, (int)Math.Round(p.X)), Math.Max(0, (int)Math.Round(p.Y))));
+                job.CutPath(penNumber, PathSimplifier.Simplify(pixels));
+            }
+        }
+        return $"cut {pen.Cuts.Count} path(s)";
+    }
+
+    private static List<Point2> Place(List<Point2> points, Point2 shift) =>
+        points.Select(p => new Point2(p.X + shift.X, p.Y + shift.Y)).ToList();
+}

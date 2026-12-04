@@ -1,0 +1,111 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+namespace MercuryLaser.Tests.Support;
+
+/// <summary>
+/// A stand-in for the print server, listening on this machine only. It accepts one
+/// connection and records what arrives. In LPD mode it plays the server's half of
+/// RFC 1179: one reply byte per step, 0 for "go on".
+/// </summary>
+internal sealed class FakePrintServer : IDisposable
+{
+    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+    private readonly Task _session;
+
+    private FakePrintServer(bool lpd, int refuseAtStep)
+    {
+        _listener.Start();
+        Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+        _session = Task.Run(() =>
+        {
+            if (lpd) ServeLpd(refuseAtStep);
+            else ServeRaw();
+        });
+    }
+
+    public int Port { get; }
+
+    /// <summary>LPD: the queue named in the first command.</summary>
+    public string Queue { get; private set; } = "";
+
+    /// <summary>LPD: the control file, as text.</summary>
+    public string ControlFile { get; private set; } = "";
+
+    /// <summary>LPD: the name announced for the data file.</summary>
+    public string DataFileName { get; private set; } = "";
+
+    /// <summary>The job bytes that arrived.</summary>
+    public byte[] Data { get; private set; } = [];
+
+    /// <summary>A server that accepts anything written to it, like port 9100.</summary>
+    public static FakePrintServer Raw() => new(lpd: false, refuseAtStep: 0);
+
+    /// <summary>An LPD server. <paramref name="refuseAtStep"/> makes it answer "no" at that step (1 = the queue).</summary>
+    public static FakePrintServer Lpd(int refuseAtStep = 0) => new(lpd: true, refuseAtStep);
+
+    /// <summary>Waits until the connection has been dealt with.</summary>
+    public void WaitUntilDone()
+    {
+        if (!_session.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The fake print server never finished.");
+    }
+
+    public void Dispose() => _listener.Stop();
+
+    private void ServeRaw()
+    {
+        using TcpClient client = _listener.AcceptTcpClient();
+        MemoryStream received = new();
+        client.GetStream().CopyTo(received);
+        Data = received.ToArray();
+    }
+
+    private void ServeLpd(int refuseAtStep)
+    {
+        using TcpClient client = _listener.AcceptTcpClient();
+        NetworkStream stream = client.GetStream();
+        int step = 0;
+
+        bool Reply()
+        {
+            step++;
+            bool accept = step != refuseAtStep;
+            stream.WriteByte(accept ? (byte)0 : (byte)1);
+            return accept;
+        }
+
+        // Step 1: "\x02queue\n"
+        Queue = ReadLine(stream)[1..];
+        if (!Reply()) return;
+
+        // Steps 2 and 3: "\x02<length> <name>\n", then the control file and a zero byte.
+        string[] control = ReadLine(stream)[1..].Split(' ');
+        if (!Reply()) return;
+        ControlFile = Encoding.ASCII.GetString(ReadExactly(stream, int.Parse(control[0])));
+        stream.ReadByte();
+        if (!Reply()) return;
+
+        // Steps 4 and 5: "\x03<length> <name>\n", then the job and a zero byte.
+        string[] data = ReadLine(stream)[1..].Split(' ');
+        DataFileName = data[1];
+        if (!Reply()) return;
+        Data = ReadExactly(stream, int.Parse(data[0]));
+        stream.ReadByte();
+        Reply();
+    }
+
+    private static string ReadLine(NetworkStream stream)
+    {
+        StringBuilder line = new();
+        for (int b = stream.ReadByte(); b != '\n' && b >= 0; b = stream.ReadByte()) line.Append((char)b);
+        return line.ToString();
+    }
+
+    private static byte[] ReadExactly(NetworkStream stream, int count)
+    {
+        byte[] buffer = new byte[count];
+        stream.ReadExactly(buffer);
+        return buffer;
+    }
+}

@@ -9,6 +9,11 @@ row and add the date.
 |---|---|---|
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
+| Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
+| Unit tests | 456 test cases pass through a stand-in runner | **`dotnet test` itself has not been run.** See below |
+| Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
+| Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
+| A file saved with a device whose origin is not bottom left | **Open.** LightBurn's thumbnail showed the drawing mirrored left to right while our job would not be. See lightburn-file-format.md, "Coordinates" | Screenshot, 2026-12-03 |
 | Our writer's output runs on the laser | **Not tested** | |
 | Laser applies different power per pen, on cuts | **Not tested** | The capture had identical settings on all pens |
 | Laser applies different power per pen, inside engraving | **Not tested** | From driver code only |
@@ -21,8 +26,9 @@ row and add the date.
 | LightBurn reader: position and orientation on the table | **Assumed** | Bottom-left origin, Y up, 635 x 458 mm |
 | LightBurn 2.2 text objects | **Not tested** | No sample contains one |
 | XPS reader | Checked on a CorelDRAW Web printout and a LightBurn printout | Desktop CorelDRAW X8 output never seen |
-| LaserSend window | **Never built or run on Windows** | Compiled against stand-in types only |
-| Shared code on .NET 10 | **Not built** | Built and run on .NET 8 only |
+| LaserSend window | Ran on Chris's PC in dark mode with margins, edged panels, bounded Send button and the machine warning (screenshot, 2026-12-03). Not seen: light mode, the Send confirmation, the list's last column filling the width, the icon, and the Settings page (all added after the screenshot) | Screenshot |
+| Library and console on .NET 10 | Built and run on Linux with the .NET 10 SDK, zero warnings | Not yet on Windows |
+| Restructure changed no behavior | 24 jobs and 48 console outputs identical before and after | Byte comparison |
 
 ## How things were checked without the laser
 
@@ -38,36 +44,84 @@ then used on everything we generate.
 
 **Regression by bytes.** After each change, `make` output was compared byte for
 byte with the previous build, and so was an XPS conversion. Both stayed
-identical through the LightBurn work.
+identical through the LightBurn work. For the restructure this was widened to
+48 runs: the test pattern and 23 drawings (Chris's file, 20 sample LightBurn
+files, 2 XPS printouts), each under the default settings and under a second
+settings file with a different DPI, origin corner, pens and placement. Jobs and
+console output, including every error message, were identical.
 
-**Stand-in servers.** Two tiny local servers, one speaking enough LPD to accept
-a job and one accepting raw TCP, confirmed that `Sender` delivers the exact
-bytes. They do not prove anything about the TRENDnet box.
+**Stand-in servers.** A small local server that speaks enough LPD to accept a
+job, or accepts raw TCP, confirms that the sender delivers the exact bytes and
+reports refusals properly. It is now part of the tests (`FakePrintServer`). It
+does not prove anything about the TRENDnet box.
 
-**Building.** The work was done in a Linux sandbox with only the .NET 8 SDK and
-no package feed. The projects target .NET 10, so each build used a temporary
-copy retargeted to `net8.0`. Nothing in the code needs a newer runtime, but the
-real target has not been built.
+**Building.** The work was done in a Linux sandbox with no package feed. Early
+on only the .NET 8 SDK was available and builds used a temporary copy
+retargeted to `net8.0`. From the restructure on, the .NET 10 SDK was used and
+the library and console build as they are, with style checks on.
 
 **The window.** Windows Forms cannot be compiled off Windows. `MainForm.cs` was
 compiled against about 60 lines of hand-written stand-ins for the types it uses
 (`Form`, `Button`, `TextBox`, and so on). That catches mistakes in our own code.
 It does not prove the real API is used correctly, or that the layout looks right.
 
+## Unit tests
+
+`tests/MercuryLaser.Tests`, xUnit. Run with `dotnet test`.
+
+How they work:
+
+- `Support/JobDecoder` is a second, independent reader for the job format. It
+  follows the head through a job and throws on anything malformed. Tests build
+  a job, decode it, and assert on what the laser would do.
+- `Fixtures/captured-job.bin` is the real job from the old driver. `CapturedJobTests`
+  proves the decoder on it, then proves our writer against it.
+- `Fixtures/Big_Laser_Test_File.lbrn2` is Chris's drawing from LightBurn 2.2.02.
+- `Support/LbrnXml` and `Support/XpsFile` build small input files inside each
+  test, so a test shows the exact XML it depends on.
+- `Support/FakePrintServer` listens on this machine only and plays the print
+  server. No test touches the network beyond 127.0.0.1, and none uses the real
+  print server's address.
+- `Support/FakeLightBurnApi` plugs into `HttpClient` in place of the network, so
+  the LightBurn API tests open no connection at all. No test contacts a real
+  LightBurn, so running the tests never makes LightBurn show a dialog.
+
+What is covered, by folder: machine constants and the job writer (`Machine`),
+points, transforms, bitmaps, polygon fill and path simplifying (`Geometry`),
+settings (`Configuration`), the LightBurn reader and converter (`LightBurn`),
+the LightBurn API client and follow logic (`LightBurn/Api`),
+the XPS reader and converter (`Xps`), the shared job builder (`Conversion`),
+LPR and raw sending (`Sending`), the test pattern (`Calibration`), and the
+command line (`Cli`).
+
+**How they were run, and the caveat.** NuGet was not reachable where the tests
+were written, so xUnit could not be installed. They were compiled against a
+small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
+`Assert` methods used, and run by a small reflection runner. All 456 cases
+passed. The real `dotnet test` has not been run. Expect it to pass, but real
+xUnit is stricter in places (its analyzers, exact exception types, collection
+comparison), so a few assertions may need touching up.
+
+Line coverage has not been measured. `dotnet test --collect:"XPlat Code Coverage"`
+will produce it (coverlet is referenced).
+
 ## First build on Windows
 
 Do this before the visit.
 
     dotnet build lightburn-mercury.slnx
-    cd MercuryTest
-    dotnet run -- make
-    dotnet run -- convert path\to\Big_Laser_Test_File.lbrn2
-    cd ..\LaserSend
-    dotnet run
+    dotnet test
+    dotnet run --project src/MercuryLaser.Cli -- make
+    dotnet run --project src/MercuryLaser.Cli -- convert path\to\Big_Laser_Test_File.lbrn2
+    dotnet run --project src/LaserSend
 
-Expect possible compile errors in `LaserSend`. Likely spots: a name in the
-shared code clashing with `System.Drawing` or `System.Windows.Forms` (both are
-global usings in that project), or a Windows Forms member used wrongly.
+`dotnet test` is the first thing to look at. If a test fails on Windows that
+passed here, the likely causes are a difference between real xUnit and the
+stand-in (see "Unit tests" below), line endings in a report comparison, or
+something that depends on the machine's language settings.
+
+`LaserSend` may have compile errors: the restructured window has only been
+compiled against stand-ins for Windows Forms.
 
 Then check in the window: the report shows with proper line breaks, drag and
 drop works, a bad file shows a message instead of crashing, and Send with the
@@ -78,13 +132,70 @@ layer, save, convert. If the report says text was skipped for having no
 outlines, dad's process needs a "convert text to path" step, or the reader
 needs work.
 
+## First try of Follow LightBurn
+
+1. Open LightBurn 2.2 with a saved file.
+2. `dotnet run --project src/MercuryLaser.Cli -- lightburn`. LightBurn should
+   show a dialog asking to allow "Laser Send". Click Allow.
+3. Read the output. It prints the `filename` exactly as LightBurn reports it and
+   whether the file was found on disk.
+4. If it says LightBurn is not answering: check the LightBurn version, and look
+   in LightBurn's Settings > Extensions for anything that switches the API on.
+5. Then in LaserSend: tick Follow LightBurn. The file should load. Save a change
+   in LightBurn and the list should update within a couple of seconds. Make a
+   change without saving and the yellow note should appear.
+
+## First try of the machine check
+
+1. `dotnet run --project src/MercuryLaser.Cli -- lightburn`. It prints
+   `LightBurn's machine: "<name>", working size reported as <w> x <h>, distance
+   units "<units>".` and a verdict. The numbers and the unit name are exactly
+   what LightBurn sent. With the device set to 635 x 458 it should say it
+   matches. The code that reads it is `LightBurnApiClient.ReadDevice`; the
+   code that judges it is `MachineSetupCheck`.
+2. In LightBurn, change the device's size (Edit > Device Settings) to something
+   else. Within a couple of seconds LaserSend, with Follow LightBurn ticked,
+   should show a red strip at the top naming both sizes. Click Send: it should
+   ask "Send to the laser anyway?" with No as the default. Change the size
+   back and the strip should go.
+3. LightBurn 2.2.02 reports the size in millimetres even when set to inches
+   (that is what tripped the first version). If a later version reports real
+   inches, the check accepts that too, as long as it names its units
+   "in", "inch" or "inches".
+4. Save a file with the device set up and look at the first line of the
+   `.lbrn2` in a text editor: `DeviceName` should be the device's name, not
+   "No Machine". The old test file still carries "No Machine" and will show
+   the note until it is saved again.
+
+## First look at the Settings page
+
+Not seen running by its author. Click Settings in the bar and look for: the
+three boxes filled with what is in use, the hints wrapping inside the page, Save
+and Cancel at the bottom right, nothing cut off at the bottom when the result
+strip shows. Check connection with the real address should say it reached it;
+with a wrong address it should say "Could not reach ..." after at most 8
+seconds. Save, close LaserSend, open it again: the values should still be there.
+
+## First look at the reworked window
+
+Not seen running by its author, so look for:
+- Windows in dark mode: dark title bar, dark bar, dark list and details box,
+  readable list header, readable text in the colored strips, the picture on a
+  white card. Then the same in light mode.
+- Nothing touches the window's edge. The list, details box and picture each
+  have a thin edge. The Send button is inset on three sides.
+- The strips at the top appear and disappear without leaving a gap.
+- Switching Windows between light and dark while the window is open. If it
+  does not follow until restarted, that is a limit of Windows Forms.
+
 ## On-site test, in order
 
 Bring: scrap 3 mm plywood or MDF, a camera, a USB stick, this repo built.
 
 1. **Find the LPR queue name.** The print server's status page at
    `http://192.168.1.43`, or the port settings of the old printer on the 32-bit
-   machine. Put it in `pattern.json` as `lprQueue`.
+   machine. Type it under Settings in LaserSend and click Check connection.
+   The command line then uses it too (when run without `--config`).
 2. **Send dad's captured job** (`send Big_Laser_Test_File.prn_`). This is a job
    the laser has already accepted from the old driver, so it tests only the
    network path. Press Start. Expect the same result as the old setup.
@@ -115,7 +226,7 @@ Bring: scrap 3 mm plywood or MDF, a camera, a USB stick, this repo built.
 | Fills and outlines both fine, but shifted left or right | X offset or run-up wrong | Measure the shift; check `Mercury.XOffset` |
 | LightBurn job upside down or mirrored | Origin assumption wrong | Change `lightBurnOrigin` in `pattern.json` |
 | Engraving has a ragged left or right edge | Run-up padding or our per-row trimming | Make rows fixed-width per band, like the capture |
-| Curves are slow or rough | Too many tiny segments | Raise the flattening step in `Lbrn.cs` (`CurveStepMm`) |
+| Curves are slow or rough | Too many tiny segments | Raise the flattening step (`LbrnOutlines.CurveStepMm`) |
 
 The single most useful extra capture, if the old setup still runs: a job printed
 with three pens set to clearly different speed and power. That would settle the
@@ -132,15 +243,23 @@ units and show exactly what the driver sends for mixed pens.
 6. Which corner does LightBurn measure from once a real 635 x 458 device is set
    up, and do the mirror flags change the saved coordinates?
 7. Does LightBurn 2.2 save outlines with text?
-8. Are curves smooth enough as short straight cuts?
-9. Do repeated passes on engraving behave?
+8. Does LightBurn's API report the open file with its folder, or only its name?
+   Does the API need switching on first? (`mercury lightburn` shows both.)
+9. Are curves smooth enough as short straight cuts?
+10. Do repeated passes on engraving behave?
 
 ## Known gaps in the code
 
-- No automated tests. A natural first set: round-trip the capture through a C#
-  decoder, golden-file the test pattern, and convert the sample LightBurn files.
+- The sample LightBurn files from other projects are not in the repo, so the
+  tests cover the reader with small hand-written files plus Chris's one real
+  file. More real files from LightBurn 2.2 would be worth adding as fixtures.
+- Not covered by tests: the LaserSend window, and the connection timeout path.
 - "Nothing to do" errors do not include the notes that explain why.
-- No warning when LightBurn has unsaved changes.
+- The `mercury lightburn` command and the window's follow timer are not covered
+  by tests. The logic they call is, including the machine check and its wording.
+- The machine check cannot see LightBurn's origin corner (the API does not
+  report it), and only runs while Follow LightBurn is ticked. A file opened by
+  hand gets only the "no machine chosen" note.
 - Engraved rows extend past the artwork by the run-up padding on both sides.
   On the left the fixed X offset already allows for it. On the right nothing
   checks it, and it is unknown whether the laser needs room there at the far

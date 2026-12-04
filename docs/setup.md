@@ -23,24 +23,45 @@ of this and stays off the internet.
 1. **.NET.** To build: the .NET 10 SDK. To only run a published copy: nothing,
    if published self-contained (`dotnet publish -c Release -r win-x64
    --self-contained`), otherwise the .NET 10 Desktop Runtime.
-2. **LaserSend.** Build or publish `LaserSend`, put a shortcut on the desktop.
-   `pattern.json` must sit beside `LaserSend.exe` (the build copies it there).
-3. **`pattern.json`.**
-   - `lprQueue`: the print server's queue name. Find it on the print server's
+2. **LaserSend.** Build or publish `src/LaserSend`, put a shortcut on the desktop.
+   `pattern.json` must sit beside `LaserSend.exe` (the build copies it there
+   from the repo root).
+3. **Where the laser is: the Settings button in LaserSend.**
+   - Queue name: the print server's queue name. Find it on the print server's
      status page or in the old printer's port settings. Until this is set,
      sending is refused.
-   - `host`: `192.168.1.43` on dad's network today. If the router ever gives the
+   - Address: `192.168.1.43` on dad's network today. If the router ever gives the
      print server a new address, sending fails with "Could not reach ...".
      Reserving the address in the router avoids that.
-   - Leave the rest alone unless the on-site test says otherwise.
-4. **LightBurn device.** Create a device manually (LightBurn will not find the
-   laser, and does not need to):
+   - Check connection says whether the print server answers at that address.
+     It sends nothing to the laser.
+   - These are saved for this Windows user on this PC and survive installing a
+     newer LaserSend. `pattern.json` holds the defaults and everything else
+     (`host`, `lprQueue`, `sendMethod` there are used only until the Settings
+     page is saved once). Leave the rest of `pattern.json` alone unless the
+     on-site test says otherwise.
+4. **LightBurn device.** LightBurn's API cannot create a device, so this is done
+   by hand once. Afterwards, export the device from LightBurn's Devices window
+   and keep the file, so the next PC can import it instead of repeating this.
+   Create a device manually (LightBurn will not find the laser, and does not
+   need to):
    - work area 635 mm wide, 458 mm high
    - origin at the bottom left (LightBurn's usual default; if the first job comes
      out flipped, change `lightBurnOrigin` in `pattern.json`, not LightBurn)
    - any G-code type will do. LightBurn never talks to the laser. Its Start,
      Frame, and Send buttons are not used.
-5. **LightBurn template.** A starter file with four layers already set, so dad
+
+   LaserSend checks the size while Follow LightBurn is ticked and shows a red
+   strip if it is not 635 x 458 mm (or whatever `workspaceWidthMm` and
+   `workspaceHeightMm` say in `pattern.json`). `mercury lightburn` prints the
+   same check. Neither can see the origin corner, so that one is on you.
+5. **Follow LightBurn (optional, needs LightBurn 2.2 or newer).** With LightBurn
+   open, tick "Follow LightBurn" in LaserSend. LightBurn shows a dialog asking
+   to allow "Laser Send": click Allow within 30 seconds. This happens once per
+   person per computer. After that LaserSend loads whatever file LightBurn has
+   open, reloads it on every save, and shows a yellow note while LightBurn has
+   changes that are not saved.
+6. **LightBurn template.** A starter file with four layers already set, so dad
    only picks a color:
 
    | Color | Mode | Purpose | Power / speed (starting guess, replace after the test) |
@@ -58,7 +79,8 @@ of this and stays off the internet.
 
 1. Draw in LightBurn. Put each thing on the layer for what it should do.
 2. Save.
-3. In LaserSend: open the file (or drag it onto the window).
+3. In LaserSend: with Follow LightBurn ticked, the file is already there and
+   updates on every save. Otherwise open the file, or drag it onto the window.
 4. Read the list. It shows each layer, its power and speed, what it will do, the
    overall size, and where the top-left corner will be on the table.
 5. Click **Send to laser**.
@@ -85,9 +107,17 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | "This file can't be sent: ..." | Something in the drawing has to change. The text says what. |
 | "The drawing spans ... which is off the 635 x 458 mm table." | Move or shrink it in LightBurn. |
 | "The drawing uses N different settings. The laser can hold 16 in one job." | Too many layers. Turn some off or split the job. |
-| "Not sent: Could not reach ..." | Print server off, PC off the network, or address changed. |
-| "Not sent: The print server refused the job ..." | Queue name wrong in `pattern.json`. |
+| "Not sent: Could not reach ..." | Print server off, PC off the network, or address changed. Settings > Check connection tells which. |
+| "Not sent: The print server refused the job ..." | Queue name wrong. Fix it under Settings. |
+| "Not sent: The print server's queue name has not been set yet. ..." | Type the queue name under Settings. |
 | "Sent at 3:42 PM. Press Start on the laser." | Done. |
+| "LightBurn has unsaved changes to ... Save there to include them." | What would be sent is the last saved version. Save in LightBurn first. |
+| "LightBurn is not answering. ..." | LightBurn is closed, or older than 2.2. |
+| "The drawing in LightBurn has not been saved yet. ..." | Save it in LightBurn. |
+| "LightBurn has "..." open, but its folder is not known here. ..." | Open that file once with the Open button. |
+| "LightBurn no longer recognises this program. ..." | Tick Follow LightBurn again and click Allow in LightBurn. |
+| Red strip: "LightBurn's machine ... is set to ... It should be 635 x 458 mm ..." | LightBurn's device has the wrong working size, so the work would land in the wrong place. Fix it in LightBurn under Edit > Device Settings, then check the drawing. Send asks before going ahead while this shows. |
+| "Note: This file was saved with no machine chosen in LightBurn. ..." | The file was saved before the laser was set up as LightBurn's device. Choose the laser in LightBurn, check where the drawing sits, save again. |
 
 ## The parked XPS route (other programs)
 
@@ -96,7 +126,7 @@ Kept for the day a drawing has to come from something other than LightBurn.
 1. Make sure Windows has the "Microsoft XPS Document Writer" printer. On Windows
    11 it is an optional feature if missing.
 2. Print the drawing to it and save the `.oxps` file.
-3. `MercuryTest convert file.oxps` (or open it in LaserSend).
+3. `mercury convert file.oxps` (or open it in LaserSend).
 
 Rules: a shape's color picks the nearest pen in the `pens` list of
 `pattern.json`; outlines are cut if that pen has `cut` on; fills are engraved if
@@ -109,6 +139,6 @@ do not use this route for LightBurn files.
 ## Not done yet
 
 - Publish and install on dad's PC.
-- The LightBurn device profile and template file.
+- The LightBurn device profile, exported and kept in the repo, and the template file.
 - A one-page process sheet to keep by the laser.
 - Retiring the 32-bit setup, after a trial period.

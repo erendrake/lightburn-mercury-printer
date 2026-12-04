@@ -11,7 +11,7 @@ laser's job format ourselves, and send the bytes to the laser's network print
 server. The person then presses Start on the laser.
 
 Read `docs/README.md` first. It indexes the notes on history, decisions, the job
-format, the LightBurn file format, and testing.
+format, the LightBurn file format, architecture, and testing.
 
 ## Who it is for
 
@@ -27,7 +27,9 @@ format, the LightBurn file format, and testing.
 1. **Never send anything to the laser unless Chris asks for it in the current
    session.** That means `--send`, the `send` command, and the Send button. A sent
    job sits on a real machine that burns things. Converting and writing `.prn`
-   files is always safe.
+   files is always safe. Tests only ever talk to 127.0.0.1, and never to
+   LightBurn's port (19520): a test that did would pop a dialog in a running
+   LightBurn.
 2. **The old 32-bit PC / VM is never exposed to the internet.** No remote access
    tools, port forwards, or cloud sync involving it. Remote access goes to the
    64-bit PC only.
@@ -39,74 +41,107 @@ format, the LightBurn file format, and testing.
 
 ## Layout
 
-    MercuryTest/        console tool and ALL of the real code
-      Program.cs        settings, machine constants, JobWriter, test pattern, Sender, CLI
-      Lbrn.cs           LightBurn .lbrn2 reader
-      Converter.cs      layers/shapes -> pens -> job (shared by LightBurn and XPS inputs)
-      Xps.cs            XPS printout reader (parked route, still works)
-      pattern.json      settings (print server, DPI, test pattern, workspace)
-    LaserSend/          Windows Forms window for dad; links MercuryTest/*.cs
-    tools/render_job.py decode a .prn back into a summary and a picture
-    docs/               notes: read these before changing behavior
+    src/MercuryLaser/            class library: ALL of the logic, no NuGet packages
+      Machine/                   job format: JobWriter, RasterRowEncoder, PenSetting, MercuryMachine
+      Geometry/                  Point2, PixelPoint, Affine, Subpath, MonoBitmap, PolygonRasterizer, PathSimplifier
+      LightBurn/                 .lbrn2 reader and LightBurnConverter
+      LightBurn/Api/             LightBurn's local HTTP API: which file is open (Follow LightBurn)
+      Xps/                       XPS printout reader and XpsConverter (parked route, still works)
+      Conversion/                PenWork, JobBuilder (shared back end), DrawingConverter (entry point)
+      Sending/                   JobSender, LprClient, RawTcpClient
+      Calibration/               TestPattern
+      Configuration/             LaserSettings and its parts
+    src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send
+    src/LaserSend/               Windows Forms window for dad
+    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
+    tools/render_job.py          decode a .prn back into a summary and a picture
+    tools/make_icon.py           draws src/LaserSend/LaserSend.ico (needs Pillow)
+    pattern.json                 settings (print server, DPI, test pattern, workspace)
+    docs/                        notes: read these before changing behavior
 
-## Build and run
+`docs/architecture.md` lists every type and what it is for.
+
+## Build, test, run
 
     dotnet build lightburn-mercury.slnx
+    dotnet test
 
-    cd MercuryTest
-    dotnet run -- make                      # test pattern -> test-pattern.prn
-    dotnet run -- convert file.lbrn2        # -> file.prn next to the input, prints the pen list
-    dotnet run -- send file.prn             # SENDS TO THE LASER (rule 1)
+    dotnet run --project src/MercuryLaser.Cli -- make                 # test pattern -> test-pattern.prn
+    dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2   # -> file.prn next to the input
+    dotnet run --project src/MercuryLaser.Cli -- send file.prn        # SENDS TO THE LASER (rule 1)
+    dotnet run --project src/MercuryLaser.Cli -- lightburn            # what LightBurn has open and whether its machine matches (asks LightBurn for permission once)
+    dotnet run --project src/LaserSend                                # the window (Windows only)
 
-    cd LaserSend
-    dotnet run                              # the window (Windows only)
+## Code style
 
-No NuGet packages. Keep it that way unless Chris agrees; it keeps the build
-trivial on dad's PC and in sandboxes with no package feed.
+`.editorconfig` is the authority and the build reports its warning-level rules.
+The ones that matter most:
 
-## How to check a change
+- **One type per file.** Class, struct, record, enum, interface: each in its own
+  file, named after the type, in the folder that matches its namespace.
+- **The type must be evident on every line.** `var` only when the right-hand side
+  spells the type out (`new Foo()`, a cast). Never for built-in types and never
+  for a method's return value. Write `LaserJob job = Convert(...)`, not
+  `var job = Convert(...)`. The same goes for `foreach` variables and tuple
+  deconstruction.
+- Explicit accessibility modifiers (`private` is written out).
+- File-scoped namespaces. Usings outside the namespace, System first.
+- `_camelCase` private fields, PascalCase everything public and all constants.
+- A one-line `if (x) return;` is fine without braces. Anything that wraps gets
+  braces.
+- Give meaning a name: a small record or enum beats a tuple or a string that
+  crosses method boundaries.
+- XML doc comments on types and on anything whose purpose is not obvious from
+  its name. Comments explain why, in plain words.
 
-There are no unit tests yet. The working method so far:
+Other conventions:
 
-1. Convert a file, then decode the result with the independent reader:
-   `python tools/render_job.py file.prn file.png` (needs Pillow). The summary must
-   say `bad 0`. Look at the picture.
-2. Regression: `make` output must stay byte-identical unless you meant to change
-   the format. Keep a copy of `test-pattern.prn` from before your change and
-   compare.
-3. The one real reference is the job captured from the old driver (Chris has it
-   as `Big_Laser_Test_File.prn_`). Anything that contradicts it is wrong.
-
-If you change the job format code, update `docs/job-format.md` in the same change
-and keep its verified / code / inferred markers honest.
-
-## Conventions
-
-- .NET 10, nullable enabled, implicit usings, file-scoped namespaces.
-- LaserSend compiles the same source files as MercuryTest (linked, not a class
-  library). Windows Forms adds global usings for `System.Drawing` and
-  `System.Windows.Forms`, so avoid type names in shared code that clash with them.
+- No NuGet packages in `src/`. Ask before adding one.
 - Coordinates: LightBurn side is millimetres. Job side is pixels at the job DPI,
   top-left origin, Y down ("page pixels"). `JobWriter` adds the machine X offset.
 - Errors the user can cause are `InvalidOperationException` (or
   `NotSupportedException` / `InvalidDataException` for files) with a message
-  written for dad. The CLI and the window show the message as is.
+  written for dad. The console and the window show the message as is.
 - When input has something we do not handle, skip it and add a note to the
   report. Never guess silently.
-- Comments explain why, in plain words.
+
+## How to check a change
+
+1. `dotnet test`. Add or update tests with the change. Tests assert on what the
+   laser would do, by decoding the job with `Support/JobDecoder`, not on the
+   writer's internals.
+2. `CapturedJobTests` compares our writer with the one real job from the old
+   driver, byte for byte. If it fails, the change is wrong, not the test.
+3. For anything that changes what a drawing turns into, also look at it:
+   `python tools/render_job.py file.prn file.png` (needs Pillow). The summary
+   must say `bad 0`.
+4. If you change the job format code, update `docs/job-format.md` in the same
+   change and keep its verified / code / inferred markers honest.
 
 ## Working in a cloud sandbox
 
-- Only .NET 8 is installable there. Build a temporary copy retargeted to
-  `net8.0`; do not change the repo's target.
-- Windows Forms cannot be built off Windows. `docs/testing.md` describes the
-  stand-in compile that was used for `LaserSend/MainForm.cs`.
+- `apt-get install dotnet-sdk-10.0` works. NuGet does not, so `dotnet test`
+  cannot restore xUnit there. `docs/testing.md` describes the stand-in that was
+  used to run the tests anyway. Say so plainly when that is how tests were run.
+- Projects without packages restore offline with a `NuGet.config` that clears
+  the package sources. Put it in a temporary copy, not in the repo.
+- Windows Forms cannot be built off Windows. `src/LaserSend` can only be
+  compiled against stand-in types there.
 
 ## Current state in one paragraph
 
-Job format decoded and checked against one real captured job. Test pattern,
-LPR/raw sender, LightBurn reader, XPS reader, and the LaserSend window are
-written. Sender tested only against local stand-in servers. LightBurn reader
-checked on real files from LightBurn 0.9 to 2.2. LaserSend has never been built
-or run on Windows. Nothing has run on the laser. Next step is the on-site test
-in `docs/testing.md`.
+Job format decoded, and our writer reproduces the one real captured job byte for
+byte. LightBurn reader checked on real files from LightBurn 0.9 to 2.2. Test
+pattern, LPR/raw sender, XPS reader, and the LaserSend window are written.
+LaserSend can follow the file open in LightBurn through LightBurn's local API
+(seen working on Chris's PC), and flags a LightBurn device whose working size
+does not match the settings (LightBurn reports that size in millimetres even
+when set to inches). The window follows Windows' light or dark setting (seen in
+dark mode). The details panel stays visible: Chris's call, do not hide it.
+Open: Chris's LightBurn device has its origin at back left, so `lightBurnOrigin`
+should be `topLeft`; not changed yet (docs/lightburn-file-format.md, "Coordinates").
+The window has a Settings page for the laser's address, queue name and send
+method, saved per Windows user (LocalState), which wins over pattern.json.
+About 455 unit tests
+pass through a stand-in runner; `dotnet test` itself has not been run yet.
+Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.

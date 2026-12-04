@@ -1,0 +1,93 @@
+using System.Globalization;
+
+namespace MercuryLaser.Tests.Support;
+
+/// <summary>
+/// Builds small LightBurn project files as text, so each test shows exactly the XML it
+/// depends on. The shapes follow what real files look like; see docs/lightburn-file-format.md.
+/// </summary>
+internal static class LbrnXml
+{
+    public const string NoTransform = "1 0 0 1 0 0";
+
+    public static string Project(params string[] elements) =>
+        Project(mirrorY: false, elements);
+
+    public static string Project(bool mirrorY, params string[] elements) =>
+        Project(deviceName: null, mirrorY, elements);
+
+    /// <summary>A project saved while LightBurn was set up for the named device ("No Machine" when it had none).</summary>
+    public static string ProjectSavedFor(string deviceName, params string[] elements) =>
+        Project(deviceName, mirrorY: false, elements);
+
+    private static string Project(string? deviceName, bool mirrorY, string[] elements) =>
+        $"""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <LightBurnProject AppVersion="2.2.02"{(deviceName is null ? "" : $" DeviceName=\"{deviceName}\"")} FormatVersion="1" MirrorX="False" MirrorY="{(mirrorY ? "True" : "False")}">
+        {string.Join("\n", elements)}
+        </LightBurnProject>
+        """;
+
+    /// <summary>A layer. <paramref name="type"/> is Cut (Line), Scan (Fill), Offset, Image or Tool.</summary>
+    public static string Layer(int index, string type = "Cut", double power = 20, double speed = 100,
+                               int passes = 1, int priority = 0, bool output = true, string? name = null) =>
+        $"""
+        <CutSetting type="{type}">
+          <index Value="{index}"/>
+          <name Value="{name ?? $"C{index:00}"}"/>
+          <maxPower Value="{N(power)}"/>
+          <speed Value="{N(speed)}"/>
+          <numPasses Value="{passes}"/>
+          <priority Value="{priority}"/>
+          <doOutput Value="{(output ? 1 : 0)}"/>
+        </CutSetting>
+        """;
+
+    /// <summary>A rectangle centred on (centerX, centerY), as LightBurn stores it.</summary>
+    public static string Rect(int layer, double width, double height, double centerX, double centerY, double cornerRadius = 0) =>
+        $"""
+        <Shape Type="Rect" CutIndex="{layer}" W="{N(width)}" H="{N(height)}" Cr="{N(cornerRadius)}">
+          <XForm>1 0 0 1 {N(centerX)} {N(centerY)}</XForm>
+        </Shape>
+        """;
+
+    public static string Ellipse(int layer, double radiusX, double radiusY, double centerX, double centerY) =>
+        $"""
+        <Shape Type="Ellipse" CutIndex="{layer}" Rx="{N(radiusX)}" Ry="{N(radiusY)}">
+          <XForm>1 0 0 1 {N(centerX)} {N(centerY)}</XForm>
+        </Shape>
+        """;
+
+    /// <summary>A path. Leave a list out (null) to refer to one an earlier shape defined under the same ID.</summary>
+    public static string Path(int layer, string? vertices, string? primitives, string transform = NoTransform,
+                              int? vertId = null, int? primId = null) =>
+        $"""
+        <Shape Type="Path" CutIndex="{layer}"{Id("VertID", vertId)}{Id("PrimID", primId)}>
+          <XForm>{transform}</XForm>
+          {(vertices is null ? "" : $"<VertList>{vertices}</VertList>")}
+          {(primitives is null ? "" : $"<PrimList>{primitives}</PrimList>")}
+        </Shape>
+        """;
+
+    /// <summary>A closed square path with its lower-left corner at (left, bottom).</summary>
+    public static string Square(int layer, double left, double bottom, double size) =>
+        Path(layer, Corners((left, bottom), (left + size, bottom), (left + size, bottom + size), (left, bottom + size)), "LineClosed");
+
+    /// <summary>A vertex list of plain corners, with LightBurn's "no handle" markers.</summary>
+    public static string Corners(params (double X, double Y)[] points) =>
+        string.Concat(points.Select(p => $"V{N(p.X)} {N(p.Y)}c0x1c1x1"));
+
+    public static string Group(string transform, params string[] children) =>
+        $"""
+        <Shape Type="Group" CutIndex="0">
+          <XForm>{transform}</XForm>
+          <Children>
+          {string.Join("\n", children)}
+          </Children>
+        </Shape>
+        """;
+
+    private static string Id(string name, int? value) => value is null ? "" : $" {name}=\"{value}\"";
+
+    private static string N(double value) => value.ToString(CultureInfo.InvariantCulture);
+}

@@ -1,89 +1,167 @@
 # Architecture
 
-Small on purpose: four source files of real code and one window.
+One class library with all the logic, two thin apps, one test project. One type
+per file; the file is named after the type; folders group by subject and match
+the namespace.
+
+    src/MercuryLaser/            the library (no packages)
+    src/MercuryLaser.Cli/        console app, builds as "mercury"
+    src/LaserSend/               Windows Forms window
+    tests/MercuryLaser.Tests/    xUnit tests
+    tools/render_job.py          decode a job to a summary and a picture
+    tools/make_icon.py           draws the LaserSend icon
+    pattern.json                 settings, copied beside each program by the build
+    .editorconfig                style rules
+    Directory.Build.props        settings shared by every project
 
 ## Data flow
 
 ```
- .lbrn2 file ──> LbrnReader ──> LbrnProject ──┐
-                 (Lbrn.cs)      layers, each   │
-                                with outlines  ├─> Converter.Build ──> JobWriter ──> byte[] job ──> Sender ──> print server ──> laser
- .oxps file ───> XpsReader ───> XpsPage ──────┘    (Converter.cs)     (Program.cs)                (Program.cs)
-                 (Xps.cs)       colored shapes     pens, raster,
-                                                   ordering, report
+ .lbrn2 ─> LbrnReader ─> LbrnProject ─> LightBurnConverter ─┐
+                                                            ├─> PenWork[] ─> JobBuilder ─> JobWriter ─> LaserJob ─> JobSender ─> print server ─> laser
+ .oxps ──> XpsReader ──> XpsPage ─────> XpsConverter ───────┘
 ```
 
-Entry points:
+`DrawingConverter.ConvertFile(settings, path)` is the one call the apps make. It
+picks the left-hand side by file extension and returns a `LaserJob`: the bytes
+and a text report.
 
-- `MercuryTest` console (`Program.Main` in `Program.cs`): `make`, `convert`, `send`.
-- `LaserSend` window (`LaserSend/MainForm.cs`): calls `Converter.ConvertFile`
-  and `Sender.Send`. Nothing else.
+## The library, by folder
 
-## Files
-
-### `MercuryTest/Program.cs`
+### `Machine`: the laser and its job format
 
 | Type | Role |
 |---|---|
-| `Settings`, `PenSpec`, `GridSpec`, `CutoutSpec` | Everything in `pattern.json`. `Settings.Load(path)` reads JSON with comments and trailing commas. With no path it looks in the current folder, then beside the program, then falls back to defaults. |
-| `Mercury` | Machine facts: 16 pens, 635 x 458 mm table, DPI choices, `XOffset(dpi)`, `RasterPadBytes(vs, dpi)`. Constants come from the driver's INI. |
-| `JobWriter` | Writes one job. Constructor writes the header (pen table). `EngraveBitmap` / `FillRect` add engraved rows, `CutPath` adds cuts, `Finish` ends the job and returns the bytes. Engraving must come before cuts; it throws otherwise. Tracks head position and current pen so every move is relative, as the format needs. |
-| `TestPattern` | The 13-pen test job and its legend. |
-| `Sender` | `SendLpr` (RFC 1179 on port 515, raw "l" file) and `SendRaw` (plain TCP). 8 s connect timeout, 20 s read/write. |
-| `Program` | Command line. Turns expected exceptions into `Error: ...` and exit code 1. |
+| `MercuryMachine` | Constants: 16 pens, 635 x 458 mm table, DPI choices, the X offset, the run-up padding formula |
+| `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
+| `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
+| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. |
 
-### `MercuryTest/Lbrn.cs`
+### `Geometry`: shapes and pixels
 
-`LbrnReader.Read(path)` returns an `LbrnProject`: layers (`LbrnLayer`), each with
-its settings and the outlines (`Subpath`) of every shape on it, already
-transformed to workspace millimetres and with curves flattened. Notes about
-skipped items go in `LbrnProject.Notes`. Format details:
-[lightburn-file-format.md](lightburn-file-format.md).
+| Type | Role |
+|---|---|
+| `Point2` | A point with fractional coordinates (mm, 1/96 inch or pixels, depending on where it is) |
+| `PixelPoint` | A whole-pixel position on the page |
+| `Affine` | A 2D transform in the six-number form both file formats use |
+| `Rgb` | A plain color: a shape's color in a printout, or a LightBurn layer's color |
+| `Subpath` | One outline, flattened to straight segments, open or closed |
+| `MonoBitmap` | A 1-bit picture in the laser's row layout |
+| `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
+| `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
 
-### `MercuryTest/Xps.cs`
+### `LightBurn`: reading `.lbrn2`
 
-`XpsReader.Read(path)` opens the XPS zip, reads the first page, and returns
-colored `Shape`s (fill color, stroke color, sub-paths). Also home to the small
-shared geometry types: `Rgb`, `Affine`, `Subpath`. `GeometryParser` handles the
-XPS path mini-language (M, L, H, V, C, Q, S, Z; arcs are not supported).
+| Type | Role |
+|---|---|
+| `LbrnReader` | Opens the file, reads the layers, hands shapes to the walker |
+| `LbrnShapeWalker` | Turns each shape into outlines on its layer. Holds the shared point and segment lists and the skip counts. |
+| `LbrnPathParser` | Parses a path's two text lists |
+| `LbrnVertex`, `LbrnPrimitive` | A path point with its handles; a segment joining two points |
+| `LbrnOutlines` | Builds outlines for rectangles, ellipses and curves |
+| `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, plus notes |
+| `LightBurnOrigin` | The corner LightBurn measures from |
+| `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
+| `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
 
-### `MercuryTest/Converter.cs`
+Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
-- `ConvertFile(settings, path)`: picks the reader by extension.
-- `Convert(settings, LbrnProject, name)`: LightBurn front end. One `PenWork` per
-  layer. Flips coordinates from LightBurn's origin corner to page pixels.
-- `Convert(settings, XpsPage)`: XPS front end. Nearest-color pen from
-  `settings.Pens`; stroke = cut, fill = engrave.
-- `Build(...)`: the shared back end.
-  1. Refuses empty jobs, more than 16 pens, out-of-range power or speed.
-  2. Finds the drawing's bounds; refuses anything off the table.
-  3. For each pen with fills: rasterizes all its fills into one 1-bit bitmap
-     (`FillPolygon`, scanline, pixel centers, even-odd or nonzero) and hands it to
-     `JobWriter.EngraveBitmap`, once per pass.
-  4. For each pen with cuts: rounds to pixels, merges collinear runs (`Tidy`),
-     and hands each path to `JobWriter.CutPath`, once per pass.
-  5. Builds the text report (pen table, size, position, notes).
-  6. Ends the job, parking the head if `parkTopRight` is on.
+### `LightBurn/Api`: asking LightBurn what is open, and checking its machine
 
-Returns `(byte[] Job, string Report)`.
+| Type | Role |
+|---|---|
+| `LightBurnApiClient` | The two HTTP calls we make: `Pair` (ask permission, get a secret) and `GetOpenProject` |
+| `LightBurnApiToken` | The per-minute token computed from the secret |
+| `OpenProjectInfo` | LightBurn's answer: file name, unsaved-changes flag, shape count, and the device |
+| `LightBurnDeviceInfo` | The device's name, working-area size and distance units, exactly as LightBurn reported them |
+| `MachineSetupCheck` | Decides what the reported size means (millimetres) and compares it with the settings. Returns the problem in plain words, or null |
+| `OpenFileLocator` | Turns the reported name into a path on disk |
+| `LightBurnFollower` | One look at LightBurn, turned into a `FollowUpdate`: what happened, which file, what to tell the person, and any machine setup problem |
+| `FollowState`, `FollowUpdate` | The outcome and its message |
+| `LightBurnApiException`, `LightBurnApiProblem` | What went wrong, in four kinds: not running, not authorized, declined, unexpected |
 
-### `LaserSend/MainForm.cs`
+### `Xps`: reading XPS printouts (parked route)
 
-One form: Open button, Send button, file name, read-only report box, status
-line. Drag and drop of a file works too. A file name on the command line is
-opened at start (so "Open with" works). `Prepare()` converts and shows the
-report; `SendAsync()` calls `Prepare()` again and then sends on a background
-thread. Errors are shown in the report box or the status line, never as a crash
-dialog.
+| Type | Role |
+|---|---|
+| `XpsReader` | Opens the zip, finds the first page |
+| `XpsPageReader` | Walks the page: canvases, paths, brushes, resources, transforms |
+| `XpsGeometryParser` | Parses path data (M, L, H, V, C, Q, S, Z) into outlines |
+| `XpsPage`, `XpsShape` | The result: colored shapes, plus warnings |
+| `XpsConverter` | Shapes to `PenWork` by nearest pen color |
 
-`LaserSend.csproj` compiles `..\MercuryTest\*.cs` and copies `pattern.json`
-beside the program. `StartupObject` picks the window's `Main` over the console's.
+### `Conversion`: the shared back end
 
-### `tools/render_job.py`
+| Type | Role |
+|---|---|
+| `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes |
+| `FillRegion` | Outlines filled together, with their fill rule |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills, cuts all paths, writes the report, parks the head |
+| `PenSummary` | One row of the pen list: settings, what it will do, and its color |
+| `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, and the thumbnail LightBurn saved in the file |
+| `DrawingConverter` | `ConvertFile`: the entry point |
 
-An independent decoder for the job format, in Python. Prints a summary and the
-command stream, validates every engraved row, and can draw a picture (needs
-Pillow). It shares no code with the C# writer, which is the point.
+### `Sending`
+
+| Type | Role |
+|---|---|
+| `JobSender` | Chooses LPR or raw from the settings. Refuses the placeholder queue name. `CheckConnection` connects and hangs up without sending anything |
+| `LprClient` | RFC 1179, job sent as a raw file |
+| `RawTcpClient` | Connect, write, close |
+| `TcpConnection` | Connects with an 8 second limit and a message that names the address |
+
+### `Calibration`
+
+`TestPattern` builds the 13-pen grid and its legend.
+
+### `Configuration`
+
+`LaserSettings` is everything in `pattern.json`. `PenSpec`, `GridSpec` and
+`CutoutSpec` are its nested parts. `Load(path)` reads a file; with no path it
+looks in the current folder, then beside the program, then uses defaults.
+`Parse(json)` reads text.
+
+`LocalState` is separate: things remembered per person on one computer
+(LightBurn's permission secret, whether to follow LightBurn, the last folder,
+and where the laser is: address, queue name, send method, as set on the
+window's Settings page). It lives in the user's application data folder as
+`LaserSend/state.json`. `ApplyTo(settings)` puts the saved connection values
+over the ones from `pattern.json`. Both apps do that; the command line skips it
+when `--config` names a file.
+
+## The apps
+
+- `MercuryLaser.Cli/Program`: `make`, `convert`, `send`, with `--config`, `-o`
+  and `--send`, plus `lightburn`, which prints what LightBurn reports as open
+  and whether its machine matches the settings (`DescribeMachine`).
+  Expected errors become `Error: ...` and exit code 1.
+- `LaserSend/MainForm`: a bar with Open, the Follow LightBurn tick box and the
+  file name. Under it, inside a margin: a red strip when LightBurn's machine
+  does not match, a note line about LightBurn, the pen list, the picture
+  LightBurn saved in the file on the right, the details (placement and notes)
+  under the list, a status line, and the big green Send button along the
+  bottom. `Prepare()` converts and shows the job; `SendAsync()` converts again
+  and sends on a background thread, asking first if the machine does not
+  match. While following, a timer calls `LightBurnFollower.Check` every 2
+  seconds and loads the file when it changes or is saved again. `ApplyColors()`
+  sets the few colors that are ours and runs again when Windows changes its
+  colors.
+- `LaserSend/SettingsForm`: the Settings page. Address, queue name, LPR or raw,
+  a Check connection button, Save and Cancel. Saves into `LocalState`.
+- `LaserSend/PenListView`: the pen list. One row per pen, with the LightBurn
+  layer's own color in the first cell.
+- `LaserSend/MessageStrip`: a colored strip with one message and its own gap
+  to the next thing. Used for the machine warning, the LightBurn note and the
+  status line.
+- `LaserSend/Theme`: every color and font the window uses. Mostly Windows'
+  system colors; the strips and the Send button have a light and a dark
+  version. `MessageKind` picks a strip's colors.
+- `LaserSend/LaserSend.ico`: the icon, a laser head firing onto wood. It is the
+  exe's icon (`ApplicationIcon`) and is also embedded so the window can show it
+  in its title bar. Drawn by `tools/make_icon.py`; sizes of 32 pixels and under
+  use a simpler version of the picture.
+- `LaserSend/Program` turns on "follow Windows' light or dark setting", starts
+  the window, and opens a file named on the command line.
 
 ## Units and coordinates
 
@@ -91,12 +169,12 @@ Pillow). It shares no code with the C# writer, which is the point.
 |---|---|---|
 | LightBurn file, `LbrnProject` | mm | LightBurn's origin corner (assumed bottom left, Y up) |
 | XPS file, `XpsPage` | 1/96 inch | top left of the printed page |
-| `PenWork`, `Converter.Build` | page pixels (floating point) | top left of the table, Y down |
-| `JobWriter` public methods | page pixels (integers) | same |
-| Inside the job | machine pixels = page pixels + `XOffset` in X | same |
+| `PenWork`, `JobBuilder` | page pixels, fractional (`Point2`) | top left of the table, Y down |
+| `JobWriter` public methods | page pixels, whole (`PixelPoint`) | same |
+| Inside the job | machine pixels = page pixels + `MercuryMachine.XOffset` in X | same |
 
-Speed and power: `PenWork` and settings use 0.1 .. 100 and 0 .. 100. The job
-uses `VS` = speed x 10 (1 .. 1000) and `FS` = power rounded (0 .. 100).
+Speed and power: people and settings use 0.1 to 100 and 0 to 100. The job uses
+`VS` = speed x 10 and `FS` = power, held in `PenSetting`.
 
 ## Settings reference (`pattern.json`)
 
@@ -105,11 +183,12 @@ uses `VS` = speed x 10 (1 .. 1000) and `FS` = power rounded (0 .. 100).
 | `host` | `192.168.1.43` | send | Print server address |
 | `sendMethod` | `lpr` | send | `lpr` or `raw` |
 | `lprQueue` | `PS-XXXXXX-P1` | send (lpr) | Queue name on the print server. Sending is refused while it still contains `XXXXXX`. |
+| `lprPort` | `515` | send (lpr) | TCP port. Only the tests change it. |
 | `rawPort` | `9100` | send (raw) | TCP port |
 | `dpi` | `500` | all | Job resolution: 1000, 600, 500, 300, 250 or 200. Only 500 has been seen in a real job. |
 | `parkTopRight` | `true` | all | Park the head after the job |
 | `workspaceWidthMm`, `workspaceHeightMm` | `635`, `458` | LightBurn | Must match the LightBurn device |
-| `lightBurnOrigin` | `bottomLeft` | LightBurn | Corner LightBurn measures from: `bottomLeft`, `topLeft`, `bottomRight`, `topRight` |
+| `lightBurnOrigin` | `bottomLeft` | LightBurn | `bottomLeft`, `topLeft`, `bottomRight` or `topRight` |
 | `originXmm`, `originYmm` | `30`, `20` | make | Top-left corner of the test pattern |
 | `cellMm`, `gapMm`, `marginMm` | `20`, `5`, `5` | make | Test pattern geometry |
 | `fill`, `outline` | see file | make | `powers` (3 columns) and `speeds` (2 rows) for each block |
@@ -127,11 +206,12 @@ uses `VS` = speed x 10 (1 .. 1000) and `FS` = power rounded (0 .. 100).
 
 ## Known rough edges
 
-- No unit tests. Checks are by decode-and-look (see [testing.md](testing.md)).
-- `pattern.json` and the `MercuryTest` name are leftovers from the first step.
+- `pattern.json` is a leftover name from the first step.
 - When a file is refused as "nothing to do", the notes that explain why are lost.
-- Each engrave pen rasterizes its own bounding box into memory. Fine for
-  text and shapes; a full-table fill at 1000 DPI would be about 56 MB per pen.
-- `FillPolygon` and the reader are straightforward, not fast. Not a problem at
-  this size.
-- The window has no preview picture and no memory of the last folder.
+- Each engrave pen rasterizes its own bounding box into memory. Fine for text
+  and shapes; a full-table fill at 1000 DPI would be about 56 MB per pen.
+- The picture in the window is LightBurn's thumbnail of the file as saved. It is
+  not drawn from the job, so it also shows layers that are switched off or
+  skipped. A picture decoded from the job itself would be the honest preview.
+- The job name sent by the test pattern and the LPR control file still say
+  "MercuryTest". Harmless, and changing it would change the bytes.

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The window dad uses. All the real work is in the MercuryLaser library. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>LaserSend</RootNamespace>
+    <AssemblyName>LaserSend</AssemblyName>
+    <!-- WFO5001: Windows Forms' light/dark support (Application.SetColorMode) was marked
+         experimental in .NET 9. Harmless to list here if a later SDK no longer marks it. -->
+    <NoWarn>$(NoWarn);WFO5001</NoWarn>
+    <!-- The icon of LaserSend.exe in Explorer, on the desktop shortcut and in the taskbar. -->
+    <ApplicationIcon>LaserSend.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MercuryLaser\MercuryLaser.csproj" />
+    <None Include="..\..\pattern.json" Link="pattern.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The same icon again, carried inside the program so the window can show it in its title bar.
+         Drawn by tools/make_icon.py. -->
+    <EmbeddedResource Include="LaserSend.ico" LogicalName="LaserSend.ico" />
+  </ItemGroup>
+
+</Project>

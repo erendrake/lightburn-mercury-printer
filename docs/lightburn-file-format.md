@@ -2,8 +2,10 @@
 
 LightBurn does not document this format. Everything here was worked out from
 real files: sample projects from an open-source repository (LightBurn 0.9 to
-1.4) and one file of Chris's from LightBurn 2.2.02. The reader is
-`MercuryTest/Lbrn.cs`.
+1.4) and one file of Chris's from LightBurn 2.2.02. The reader is in
+`src/MercuryLaser/LightBurn`: `LbrnReader` (the file and its layers),
+`LbrnShapeWalker` (shapes), `LbrnPathParser` (the two text lists), and
+`LbrnOutlines` (rectangles, ellipses, curves).
 
 Anything the reader does not recognise is skipped and reported in the job
 report. It never guesses.
@@ -35,11 +37,19 @@ XML. One root element, then settings, layers, and shapes as siblings.
 - `FormatVersion="1"` is `.lbrn2`. `FormatVersion="0"` is the older `.lbrn`,
   which spells geometry out differently. The reader rejects it with a message to
   re-save as `.lbrn2`.
-- `DeviceName` is the LightBurn device the file was saved with. Not used.
+- `DeviceName` is the LightBurn device the file was saved with. "No Machine"
+  means LightBurn had no device set up (seen in Chris's first file). The
+  converter adds a note for that, because the drawing's place on the table
+  may then be wrong. Other names are not judged. Not yet seen: a file saved
+  after a device was set up. Older files in the sample set have no such attribute.
 - `MirrorX` / `MirrorY` describe the device origin at save time. Read, and a
   note is added if either is true, but they are not applied. See "Coordinates".
-- `Thumbnail`, `VariableText`, `UIPrefs` (LightBurn's optimization settings) are
-  ignored. We do our own ordering.
+- `Thumbnail` holds a small picture of the drawing as LightBurn drew it when the
+  file was saved: a PNG (256 x 256 in Chris's file), base64-coded in the
+  `Source` attribute. LaserSend shows it. It includes every layer, whether or
+  not that layer is sent to the laser.
+- `VariableText` and `UIPrefs` (LightBurn's optimization settings) are ignored.
+  We do our own ordering.
 
 ## Layers: `<CutSetting>`
 
@@ -59,6 +69,13 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 
 Not used: `minPower`, line interval, scan angle, overscan, kerf, tabs, air
 assist, and everything else. See [decisions.md](decisions.md) D6 to D12 for why.
+
+**Layer colors.** A layer's color is not stored in the file. LightBurn's palette
+is fixed, so the layer number decides it: 00 black, 01 blue, 02 red, 03 green
+(`#00E000`, not pure green) and so on. `LightBurnPalette` holds the table.
+Layers 00, 02 and 03 were checked against LightBurn's own output; the rest are
+from memory of the palette LightBurn publishes and are unverified. LightBurn's
+API can report the real colors (`GET /api/layers`) if this ever needs checking.
 
 Image layers keep their settings in a separate element (`<CutSetting_Img>`). It
 is not read. Images themselves are skipped at the shape level, so nothing is
@@ -118,7 +135,7 @@ later shapes with the same ID have no `<VertList>` or `<PrimList>` element. The
 two are independent: in Chris's file four different rectangles share
 `PrimID="1"`, which is just `LineClosed`, each with its own point list. So a
 shared `LineClosed` has to be expanded against each shape's own point count.
-(The first version of the reader got this wrong.)
+(The first version of the reader got this wrong. There is a test for it.)
 
 ### `Group`
 
@@ -155,7 +172,7 @@ Skipped and counted in a note ("Skipped 2 shape(s) of unknown type ...").
 - Millimetres, exactly as LightBurn shows them.
 - Measured from the device's origin corner. With a bottom-left origin, Y goes
   up. The laser's job format is top-left origin, Y down.
-- `Converter` flips according to the `lightBurnOrigin` setting and the workspace
+- `LightBurnConverter.ToPagePixels` flips according to the `lightBurnOrigin` setting and the workspace
   size from `pattern.json` (defaults: `bottomLeft`, 635 x 458 mm):
 
 ```
@@ -167,11 +184,34 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
   no real device ("No Machine"). The first job on the laser will show whether
   the default is right. If it is mirrored, change `lightBurnOrigin`.
 - Whether the saved coordinates change when `MirrorX` / `MirrorY` are set is
-  unknown. That is why the reader only warns.
+  not settled. That is why the reader only warns.
+- One observation, 2026-12-03, from a screenshot (the file itself was not read):
+  after Chris set up a device in LightBurn and saved the same test drawing
+  again, the file gained a mirror flag (the note appeared), the drawing's
+  size and corner as we read them were the same as before (84.3 x 127.2 mm at
+  107.8, 294.4), and the thumbnail LightBurn saved showed the drawing mirrored
+  left to right (TEST reads backwards). That fits: the saved numbers stay put,
+  the flags say which corner they are measured from, and LightBurn's screen
+  follows the flags.
+- Chris then said what he had done: set the origin to back left, and rotated
+  the drawing 180 degrees. That accounts for the picture exactly. Moving the
+  origin from front left to back left flips an existing drawing top to bottom;
+  a half turn on top of that leaves a left-to-right mirror. (The half turn was
+  about the drawing's own middle, which is why its size and corner read the
+  same.) So: the saved numbers are distances from the device's origin corner,
+  and LightBurn does not rewrite them when the origin changes.
+- Consequence: with the device at back left, the right setting is
+  `lightBurnOrigin: topLeft`, which is also the laser's own home corner, so
+  LightBurn's numbers and the laser's agree with no flip at all. Until that is
+  set, a job from such a file is upside down compared with LightBurn's screen.
+  **Not changed yet.** Still unseen: which flag LightBurn wrote for back left
+  (expected `MirrorY`). Once the re-saved file has been read, the plan is to
+  check the file's flags against the setting and warn only when they disagree,
+  instead of warning whenever a flag is set.
 
 ## From shapes to laser work
 
-Done in `Converter.Convert(Settings, LbrnProject, name)`:
+Done in `LightBurnConverter.Convert(settings, project, name)`:
 
 1. Layers are ordered by `priority`, then `index`. Layers with no shapes and
    `Tool` layers are dropped. Output-off and `Image` layers are dropped with a
@@ -210,16 +250,49 @@ Nothing crashed and nothing produced an invalid job. Known weak spot found by
 this run: when a file is refused as "nothing to do", the notes that explain why
 (output off, images skipped) are not shown with the error.
 
-## LightBurn's local API (not used yet)
+## LightBurn's local API
 
-LightBurn 2.2 added a local HTTP API as a Labs feature. Read from LightBurn's
-documentation on 2026-12-02; not tried.
+LightBurn 2.2 added a local HTTP API as a Labs feature. Used by "Follow
+LightBurn" (see [decisions.md](decisions.md) D22). The code is in
+`src/MercuryLaser/LightBurn/Api`. Details below are from LightBurn's published
+documentation (github.com/LightBurnSoftware/LightBurn-REST, as of 2026-11-11).
+Following a file and reading the device have been seen working against a real
+LightBurn (below).
 
-- Listens on the local machine, port 19520. A client pairs first with
-  `POST /api/connect`.
-- `GET /api/project` reports the open file's name, whether it is modified, and a
-  shape count.
-- `GET /api/cuts` reports each layer's speed, min and max power, passes, mode.
+- **Where:** `http://localhost:19520`, served while LightBurn is open. The port
+  is fixed. Loopback only unless "Allow API Access From Network" is switched on
+  in LightBurn's settings (Settings > Extensions). We never need that.
+- **Pairing:** `POST /api/connect` with
+  `{ "application_name": "...", "capabilities": ["project"] }`. LightBurn shows a
+  consent dialog for 30 seconds. Approval returns `{ "status": "ok", "secret": "..." }`;
+  refusal or timeout is `403`. Each pairing gives a new secret.
+- **Every other call** carries `Authorization: Bearer <token>`, where
+  `token = hex(HMAC-SHA256(secret, floor(unix_time / 60)))`. LightBurn accepts
+  the current and previous minute.
+- **`GET /api/project`** returns `filename`, `modified`, `shape_count`, and (with
+  a project loaded) `units` (`distance`, `speed`), `workspace` (`machine_size`,
+  `workpiece_size`, `workpiece_offset`, each an `x`/`y` pair, and `machine_view`)
+  and `device` (`name`, `supports_z`). The specification says distances are in
+  the person's display units. **Observed on LightBurn 2.2.02: `machine_size` is
+  in millimetres even when `units.distance` names inches.** We use `filename`,
+  `modified`, `shape_count`, `device.name`, and `workspace.machine_size` read as
+  millimetres, for the machine setup check (decisions D37).
+- **Nothing reports the device's origin corner.** `/api/status` (capability
+  `state`, which we do not ask for) adds only `connected`, `device_name`,
+  `supports_z` and `supports_overrides`.
+- **Failures:** every authorization problem is a bare `401`, on purpose, whatever
+  the cause. The remedy is always to pair again. Connection refused means
+  LightBurn is not running.
+- **Several copies of LightBurn:** the copy most recently brought to the front
+  serves the port, and a secret belongs to the copy it was paired with.
+- **Not stable:** the API has no versioning yet and may change between releases.
 - It does not return geometry, so it cannot replace reading the file.
 
-Planned use: find the file that is open, and warn when it has unsaved changes.
+Not documented, so not known: whether `filename` includes the folder, what the
+unit name for inches is, what `workspace` and `device` hold when no device is
+set up, and whether the API has to be switched on somewhere first.
+`mercury lightburn` prints exactly what LightBurn reports for the file name and
+the machine.
+
+Seen working on Chris's PC on 2026-12-03 (LightBurn 2.2.02): pairing,
+following a saved file (found on disk), and the device's name and size.

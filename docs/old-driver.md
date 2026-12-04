@@ -51,7 +51,7 @@ INI's `[MACHINE]` section:
 
 ## Machine constants used by our code
 
-From `GL358_MER.ini`, `[MACHINE]`, mirrored in `Mercury` in `Program.cs`:
+From `GL358_MER.ini`, `[MACHINE]`, mirrored in `MercuryMachine`:
 
 | INI key | Value | Meaning |
 |---|---|---|

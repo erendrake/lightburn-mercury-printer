@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- All the real code: job format, LightBurn and XPS readers, conversion, sending. No packages. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MercuryLaser</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MercuryLaser.Tests" />
+  </ItemGroup>
+
+</Project>

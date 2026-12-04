@@ -1,0 +1,168 @@
+using System.Xml.Linq;
+using MercuryLaser.Geometry;
+
+namespace MercuryLaser.LightBurn;
+
+/// <summary>
+/// Walks the Shape elements of a LightBurn file and adds each shape's outlines to
+/// its layer. Holds the state that spans shapes: the shared point and segment lists,
+/// and the count of things skipped.
+/// </summary>
+internal sealed class LbrnShapeWalker(LbrnProject project)
+{
+    private readonly Dictionary<string, List<LbrnVertex>> _vertexLists = [];
+
+    // Kept as text: "LineClosed" expands differently for each shape's point count.
+    private readonly Dictionary<string, string> _primitiveLists = [];
+
+    private readonly Dictionary<string, int> _skipped = [];
+
+    /// <summary>Reads one shape, and its children if it is a group.</summary>
+    /// <param name="parent">The transform of the group this shape sits in.</param>
+    public void Walk(XElement shape, Affine parent)
+    {
+        Affine transform = Transform(shape).Then(parent);
+        string? type = shape.Attribute("Type")?.Value;
+        switch (type)
+        {
+            case "Group":
+                foreach (XElement child in shape.Element("Children")?.Elements("Shape") ?? [])
+                    Walk(child, transform);
+                break;
+
+            case "Rect":
+                AddToLayer(shape, [LbrnOutlines.Rect(Attr(shape, "W"), Attr(shape, "H"), Attr(shape, "Cr"), transform)]);
+                break;
+
+            case "Ellipse":
+                AddToLayer(shape, [LbrnOutlines.Ellipse(Attr(shape, "Rx"), Attr(shape, "Ry"), transform)]);
+                break;
+
+            case "Path":
+                AddToLayer(shape, PathOutlines(shape, transform));
+                break;
+
+            case "Text":
+                // LightBurn can store the letter outlines alongside the text. They carry their own
+                // placement, so the text object's transform is not applied on top.
+                if (shape.Element("BackupPath") is XElement outlines)
+                    AddToLayer(shape, PathOutlines(outlines, Transform(outlines).Then(parent)));
+                else
+                    Skip("text object(s) saved without outlines (in LightBurn: select the text, Edit > Convert to Path)");
+                break;
+
+            case "Bitmap":
+                Skip("image(s) (pictures are not supported)");
+                break;
+
+            default:
+                Skip($"shape(s) of unknown type \"{type}\"");
+                break;
+        }
+    }
+
+    /// <summary>Call once after the last shape: turns the skip counts into notes.</summary>
+    public void Finish()
+    {
+        foreach ((string what, int count) in _skipped) project.Notes.Add($"Skipped {count} {what}.");
+    }
+
+    private void Skip(string what) => _skipped[what] = _skipped.GetValueOrDefault(what) + 1;
+
+    private void AddToLayer(XElement shape, List<Subpath> outlines)
+    {
+        int index = (int)Attr(shape, "CutIndex");
+        LbrnLayer? layer = project.Layers.FirstOrDefault(l => l.Index == index);
+        if (layer is null)
+        {
+            Skip($"shape(s) on layer {index}, which has no settings in the file");
+            return;
+        }
+        layer.Paths.AddRange(outlines.Where(o => o.Points.Count >= 2));
+    }
+
+    private List<Subpath> PathOutlines(XElement path, Affine transform)
+    {
+        List<LbrnVertex>? vertices = Vertices(path);
+        if (vertices is null)
+        {
+            Skip("path(s) with no points");
+            return [];
+        }
+        List<LbrnPrimitive>? primitives = Primitives(path, vertices.Count);
+        if (primitives is null)
+        {
+            Skip("path(s) with no segment list");
+            return [];
+        }
+
+        List<Subpath> result = [];
+        Subpath? current = null;
+        int startIndex = -1, lastIndex = -1;
+        foreach (LbrnPrimitive primitive in primitives)
+        {
+            if (primitive.From >= vertices.Count || primitive.To >= vertices.Count) continue;
+            LbrnVertex from = vertices[primitive.From], to = vertices[primitive.To];
+
+            // A segment that does not start where the last one ended begins a new outline.
+            if (current is null || primitive.From != lastIndex)
+            {
+                current = new Subpath();
+                current.Points.Add(transform.Apply(from.Position));
+                result.Add(current);
+                startIndex = primitive.From;
+            }
+
+            if (primitive.IsCurve)
+            {
+                Point2 control1 = from.HandleOut ?? from.Position;
+                Point2 control2 = to.HandleIn ?? to.Position;
+                LbrnOutlines.AppendCurve(current, transform.Apply(from.Position), transform.Apply(control1),
+                                         transform.Apply(control2), transform.Apply(to.Position));
+            }
+            else
+            {
+                current.Points.Add(transform.Apply(to.Position));
+            }
+
+            lastIndex = primitive.To;
+            if (lastIndex == startIndex) current.Closed = true;
+        }
+        return result;
+    }
+
+    // Identical shapes share their point and segment lists by ID; only the first copy spells them out.
+
+    private List<LbrnVertex>? Vertices(XElement path)
+    {
+        string? id = path.Attribute("VertID")?.Value;
+        if (path.Element("VertList")?.Value is { Length: > 0 } text)
+        {
+            List<LbrnVertex> parsed = LbrnPathParser.ParseVertices(text);
+            if (id is not null) _vertexLists[id] = parsed;
+            return parsed;
+        }
+        return id is not null && _vertexLists.TryGetValue(id, out List<LbrnVertex>? shared) ? shared : null;
+    }
+
+    private List<LbrnPrimitive>? Primitives(XElement path, int vertexCount)
+    {
+        string? id = path.Attribute("PrimID")?.Value;
+        string? text = path.Element("PrimList")?.Value;
+        if (text is { Length: > 0 })
+        {
+            if (id is not null) _primitiveLists[id] = text;
+        }
+        else if (id is null || !_primitiveLists.TryGetValue(id, out text))
+        {
+            return null;
+        }
+        return LbrnPathParser.ParsePrimitives(text, vertexCount);
+    }
+
+    private static Affine Transform(XElement element) =>
+        element.Element("XForm")?.Value is { Length: > 0 } text ? Affine.Parse(text) : Affine.Identity;
+
+    private static double Attr(XElement element, string name) =>
+        element.Attribute(name)?.Value is string value ? LbrnPathParser.Number(value) : 0;
+}

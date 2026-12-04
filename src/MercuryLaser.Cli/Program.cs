@@ -1,0 +1,183 @@
+using System.Net.Sockets;
+using System.Text.Json;
+using System.Xml;
+using MercuryLaser.Calibration;
+using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
+using MercuryLaser.LightBurn.Api;
+using MercuryLaser.Sending;
+
+namespace MercuryLaser.Cli;
+
+/// <summary>
+/// Command line for the Mercury laser.
+///
+///   mercury make                 write test-pattern.prn and print the legend
+///   mercury make --send          the same, then send it to the laser
+///   mercury convert FILE         turn a LightBurn project (.lbrn2) or an XPS printout (.oxps) into a job
+///   mercury convert FILE --send
+///   mercury send FILE.prn        send any existing job file as-is
+///   mercury lightburn            show which file LightBurn has open and whether its machine is set up right
+///                                (asks LightBurn for permission the first time)
+///
+/// Options:  --config pattern.json   -o output.prn
+///
+/// Without --config, the laser's address, queue name and send method come from the
+/// window's Settings page if they were set there on this computer.
+///
+/// The laser does not start on its own. After sending, press Start on its panel.
+/// </summary>
+public static class Program
+{
+    private const string Usage = """
+        Usage:
+          mercury make [--send] [--config pattern.json] [-o test-pattern.prn]
+          mercury convert <file.lbrn2 | file.oxps> [--send] [--config pattern.json] [-o job.prn]
+          mercury send <file.prn> [--config pattern.json]
+          mercury lightburn [--config pattern.json]
+        """;
+
+    public static int Main(string[] args)
+    {
+        try
+        {
+            return Run(args);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException
+                                      or SocketException or JsonException or AggregateException
+                                      or NotSupportedException or InvalidDataException or XmlException
+                                      or LightBurnApiException)
+        {
+            Console.Error.WriteLine($"Error: {(e as AggregateException)?.InnerException?.Message ?? e.Message}");
+            return 1;
+        }
+    }
+
+    private static int Run(string[] args)
+    {
+        string command = args.Length > 0 ? args[0] : "";
+        string? file = args.Length > 1 && !args[1].StartsWith('-') ? args[1] : null;
+        string? outputPath = Option(args, "-o");
+        bool send = args.Contains("--send");
+
+        switch (command)
+        {
+            case "make":
+            {
+                LaserSettings settings = LoadSettings(args);
+                LaserJob job = TestPattern.Build(settings);
+                outputPath ??= "test-pattern.prn";
+                File.WriteAllBytes(outputPath, job.Bytes);
+                File.WriteAllText(Path.ChangeExtension(outputPath, ".legend.txt"), job.Report);
+                Console.WriteLine(job.Report);
+                Console.WriteLine($"Wrote {outputPath} ({job.Bytes.Length:N0} bytes).");
+                if (send) SendAndReport(settings, job.Bytes);
+                return 0;
+            }
+            case "convert" when file is not null:
+            {
+                LaserSettings settings = LoadSettings(args);
+                LaserJob job = DrawingConverter.ConvertFile(settings, file);
+                outputPath ??= Path.ChangeExtension(file, ".prn");
+                File.WriteAllBytes(outputPath, job.Bytes);
+                Console.WriteLine(job.Report);
+                Console.WriteLine($"Wrote {outputPath} ({job.Bytes.Length:N0} bytes).");
+                if (send) SendAndReport(settings, job.Bytes);
+                return 0;
+            }
+            case "send" when file is not null:
+            {
+                LaserSettings settings = LoadSettings(args);
+                SendAndReport(settings, File.ReadAllBytes(file));
+                return 0;
+            }
+            case "lightburn":
+                ShowWhatLightBurnHasOpen(LoadSettings(args));
+                return 0;
+            default:
+                Console.WriteLine(Usage);
+                return 2;
+        }
+    }
+
+    /// <summary>
+    /// Asks LightBurn's local API what is open and prints exactly what it says, then checks
+    /// LightBurn's machine against the settings. Useful for checking that the API is
+    /// reachable, and for seeing what LightBurn puts in "filename".
+    /// </summary>
+    private static void ShowWhatLightBurnHasOpen(LaserSettings settings)
+    {
+        LocalState state = LocalState.Load();
+        using LightBurnApiClient api = new();
+
+        if (state.LightBurnSecret is null)
+        {
+            Console.WriteLine("Asking LightBurn for permission. Click Allow in LightBurn within 30 seconds...");
+            state.LightBurnSecret = api.Pair("Laser Send");
+            state.Save();
+        }
+
+        OpenProjectInfo project;
+        try
+        {
+            project = api.GetOpenProject(state.LightBurnSecret);
+        }
+        catch (LightBurnApiException e) when (e.Problem == LightBurnApiProblem.NotAuthorized)
+        {
+            state.LightBurnSecret = null;           // forget it, so the next run asks again
+            state.Save();
+            throw;
+        }
+
+        Console.WriteLine($"LightBurn reports: filename \"{project.FileName}\", " +
+                          $"{(project.Modified ? "unsaved changes" : "no unsaved changes")}, {project.ShapeCount} shape(s).");
+        string? path = OpenFileLocator.Find(project.FileName, [state.LastFolder, .. OpenFileLocator.UsualFolders()]);
+        Console.WriteLine(path is null ? "That file was not found on this computer." : $"Found at {path}");
+        Console.WriteLine(DescribeMachine(project.Device, settings));
+    }
+
+    /// <summary>One or two lines on the machine LightBurn is set up for, and whether it matches the settings.</summary>
+    public static string DescribeMachine(LightBurnDeviceInfo? device, LaserSettings settings)
+    {
+        if (device is null) return "LightBurn did not say which machine it is set up for. Not checked.";
+
+        string name = device.Name.Length > 0 ? $"\"{device.Name}\"" : "(no name)";
+        if (device.Width is not double width || device.Height is not double height)
+            return $"LightBurn's machine: {name}. It did not report a working size. Not checked.";
+
+        // Printed exactly as LightBurn reports it, so a surprise in its answer can be seen.
+        string units = device.DistanceUnits.Length > 0 ? $"\"{device.DistanceUnits}\"" : "not reported";
+        string machine = $"LightBurn's machine: {name}, working size reported as {width:0.###} x {height:0.###}, distance units {units}.";
+        string verdict = MachineSetupCheck.Problem(device, settings) is string problem
+            ? "NOT SET UP RIGHT. " + problem
+            : $"That matches the settings ({settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm). " +
+              $"The origin corner cannot be checked this way: it should be {settings.LightBurnOrigin}.";
+        return machine + Environment.NewLine + verdict;
+    }
+
+    private static void SendAndReport(LaserSettings settings, byte[] job)
+    {
+        Console.WriteLine($"Sending {job.Length:N0} bytes to {settings.Host} ({JobSender.Describe(settings)})...");
+        JobSender.Send(settings, job);
+        Console.WriteLine("Sent. Press Start on the laser to run it.");
+    }
+
+    /// <summary>
+    /// The settings file, with where the laser is taken from the window's Settings page if
+    /// that has been filled in on this computer. Naming a file with --config uses that file alone.
+    /// </summary>
+    private static LaserSettings LoadSettings(string[] args)
+    {
+        string? configPath = Option(args, "--config");
+        LaserSettings settings = LaserSettings.Load(configPath);
+        if (configPath is null) LocalState.Load().ApplyTo(settings);
+        return settings;
+    }
+
+    /// <summary>The value that follows a named option, or null if the option is not there.</summary>
+    private static string? Option(string[] args, string name)
+    {
+        int i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+}

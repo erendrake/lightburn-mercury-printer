@@ -105,8 +105,9 @@ the laser's own panel.
 
 ### D17. The file is re-read when Send is clicked
 What goes to the laser is whatever was last saved, even if the window has been
-open for a while. Cost: unsaved changes in LightBurn are not sent, and nothing
-warns about that yet. The LightBurn local API could (see D22).
+open for a while. Cost: unsaved changes in LightBurn are not sent. When
+following LightBurn (D22) the window shows a warning while LightBurn has
+unsaved changes. It does not block Send.
 
 ### D18. Off-table and over-limit are errors, not clamps
 A drawing that leaves the table, or more than 16 layers, stops with a message.
@@ -129,12 +130,146 @@ Known gap: LightBurn centers its printout on the page, so position is lost;
 ### D21. G-code route: parked, not in the repo
 A Python G-code to Mercury converter (cuts only) exists outside the repo.
 
-### D22. LightBurn local API: later, convenience only
-LightBurn 2.2 has a local HTTP API (Labs feature). It can tell us which file is
-open and whether it has unsaved changes. It does not expose geometry, so it
-cannot replace reading the file.
+### D22. Follow LightBurn through its local API (Chris asked for this)
+LightBurn 2.2 has a local HTTP API (a Labs feature). LaserSend can ask it which
+file is open and load that file by itself, reload it each time it is saved, and
+warn while LightBurn has unsaved changes. The API does not expose geometry, so
+the drawing is still read from the saved file.
+
+Choices inside this:
+- **Opt in.** A "Follow LightBurn" tick box. Nothing contacts LightBurn until it
+  is ticked, because the first contact makes LightBurn show a permission dialog.
+  The choice is remembered. Opening or dropping a file by hand unticks it.
+- **Least access.** We ask for the read-only `project` capability and nothing
+  else. LightBurn's documentation notes that `project` also covers the camera
+  overlay image; we never request it.
+- **The secret is per person, per computer.** Stored in the user's application
+  data folder (`LaserSend/state.json`), not in `pattern.json` and not in the repo.
+  It is a plain file. It only works on this computer unless network access is
+  switched on in LightBurn.
+- **Polling, every 2 seconds, only while ticked.** Simple, and cheap on loopback.
+  LightBurn also offers an event stream; not needed for this.
+- **Unknown at the time of writing:** whether LightBurn's `filename` is a full
+  path or just a name. The code handles both: a full path is used as is, a bare
+  name is looked for in the folder of the current file, the last folder used,
+  then Documents, Desktop and Downloads.
+- Using the API means accepting LightBurn's API terms (API-EULA.md in their
+  LightBurn-REST repository). It is not version-stable yet and may change.
 
 ## Transport and safety
+
+### D33. The window shows LightBurn's own colors and picture (Chris asked for color and the thumbnail)
+- The pen list shows each layer's LightBurn color in its first cell, so a row
+  can be matched to the drawing without reading names.
+- The picture is the thumbnail LightBurn saves inside the file. It costs
+  nothing and is exactly what dad saw in LightBurn. Cost: it is the drawing as
+  saved, not the job. It shows layers that are switched off or skipped, and it
+  cannot show a mistake in our conversion.
+- The Send button is big, green, and runs along the bottom (Chris's call). It
+  is the one control that reaches the laser, so it is the one that cannot be
+  missed. It turns gray when there is nothing to send. Since D35 it sits inside
+  the window's margin instead of touching the edges.
+- The note and status strips are green, amber, red or blue by what they say.
+  All colors live in one file (`Theme`).
+
+### D34. The LightBurn device is set up by hand or imported, not through the API
+Chris asked whether the API could create the device. It cannot: the API reads
+state and project data, changes layer cut settings, and imports files. It has
+nothing for devices. The route instead: create the device once in LightBurn
+(635 x 458 mm, origin bottom left), export it from the Devices window, keep that
+file in the repo, and import it on dad's PC. Not done yet.
+
+### D35. The window follows Windows' light or dark setting, and nothing touches its edge (Chris)
+The first colored version had a dark slate bar under a light title bar, panels
+that ran to the window's edge, and a Send button that ran edge to edge. Chris
+disliked the title bar and the edgeless look, and asked for both bars (the
+title bar and the app's own bar) to match Windows: dark when Windows is dark,
+light when it is light.
+- `Application.SetColorMode(SystemColorMode.System)` at startup. Windows Forms
+  then darkens the title bar and its own controls when Windows is dark.
+- The bar, the window background, the list and the details box use Windows'
+  system colors, so they need no code to switch. Only the message strips and the
+  Send button have colors of our own, each with a light and a dark version
+  (`Theme`).
+- Everything under the bar sits inside a 16 px margin. The list, the details
+  box and the picture have a one-pixel edge. The Send button is still wide and
+  green but bounded by the margin.
+- The picture stays on white in dark mode. LightBurn draws it for a white page
+  (black layers would vanish on a dark background).
+Cost: the color-mode API was marked experimental in .NET 9 (warning WFO5001,
+switched off in `LaserSend.csproj`). Windows Forms does not support it in
+Windows' High Contrast mode, where the window falls back to the classic look.
+Whether an already open window flips when Windows is switched is not known;
+the window re-applies its own colors if Windows tells it the colors changed.
+None of this has been seen running by its author.
+
+### D36. The details stay on screen (Chris)
+A review suggested hiding the technical details (placement, notes) behind a
+button to make the window calmer for a 77-year-old. Chris's answer: the details
+are important to dad and are not clutter to him. They stay visible. Do not
+hide them in a later tidy-up.
+
+### D37. Flag a LightBurn machine that does not match the laser (Chris)
+A drawing's place on the table is worked out from the working-area size in
+`pattern.json` (635 x 458 mm). If LightBurn's device has another size, every job
+lands in the wrong place with no error. Two checks:
+- **While following LightBurn:** `GET /api/project` reports the device's name and
+  working-area size. `MachineSetupCheck` compares the size with the settings,
+  within 1 mm. The size is read as millimetres whatever units LightBurn names
+  (see the correction below). A mismatch shows a red strip at the top of the window saying what
+  LightBurn has, what it should be, and where to fix it. Send then asks
+  "Send to the laser anyway?" with No as the default. It warns and asks rather
+  than refuses: the API is a Labs feature, and a wrong reading must not leave
+  dad unable to work.
+- **Always, from the file:** LightBurn writes the device name into the file.
+  "No Machine" means no device was set up when it was saved, and adds a note.
+- If LightBurn is closed after a mismatch was seen, the warning stays until
+  LightBurn answers again or a file is opened by hand: the file was still drawn
+  on that machine.
+What this cannot catch: the **origin corner**. The API does not report it. The
+file's `MirrorX` / `MirrorY` flags are the only hint and their meaning is not
+verified. `mercury lightburn` prints a reminder of the expected corner.
+**Correction, same evening.** The first version converted the size by
+`units.distance`, because LightBurn's API specification says distances come in
+the person's display units. On Chris's PC (LightBurn 2.2.02) the device was
+correct and the check called it 16129 x 11633.2 mm: LightBurn had sent 635 x 458
+with the units named as inches, and the code multiplied by 25.4. So
+`machine_size` is in millimetres regardless of the display units, at least in
+2.2.02. The check now reads it as millimetres. If LightBurn names inches, a
+size that is right when read as inches is also accepted, in case another
+version follows the specification. `mercury lightburn` prints the numbers and
+the unit name exactly as reported.
+What is verified, from Chris's PC: the device name and size are read from a
+real LightBurn, and "No Machine" is what a file carries when no device was set
+up. Not verified: what the API reports with no device, and the exact unit name
+LightBurn uses for inches ("in", "inch" and "inches" are recognised).
+
+### D38. A Settings page for where the laser is, saved per computer (Chris)
+Dad needs to be able to fix the laser's address without editing a file. The
+window has a Settings button that opens a small page with three things: the
+print server's address, its queue name, and LPR or raw. A "Check connection"
+button connects to the print server and hangs up without sending anything, so
+it proves the address and port but not the queue name.
+- **Where it is saved:** in `LocalState` (`%LocalAppData%\LaserSend\state.json`),
+  not in `pattern.json`. These three values belong to one network, and
+  `pattern.json` is replaced every time a new copy of the program is installed.
+  The repo's copy still has the placeholder queue name, so writing dad's values
+  there would lose them on every update.
+- **Which wins:** what the Settings page saved, over `pattern.json`. Anything not
+  set on the page comes from the file. The ports stay in the file only.
+- **Command line:** uses the same saved values when run without `--config`, so
+  `mercury send` goes where the window sends. With `--config` it uses that
+  file alone.
+- **Not on the page, on purpose:** resolution, the LightBurn origin corner and
+  workspace size. Those decide where the laser burns and are not for adjusting
+  on the day.
+Cost: the address can now come from two places. The page shows what is in use.
+
+### D39. The icon
+A laser head firing down onto wood, with a spark and the line already cut.
+Drawn by `tools/make_icon.py` (Pillow) into `src/LaserSend/LaserSend.ico`, sizes
+16 to 256. Sizes of 32 and under use a simpler version. The `.ico` is checked
+in; the script only needs running if the drawing changes.
 
 ### D23. Send straight to the print server; no Windows printer
 LPR (port 515) by default, raw TCP (port 9100) as the alternative. The print
@@ -157,29 +292,50 @@ past the right edge of the work, at the top, so the piece is clear.
 
 ## Code
 
-### D27. C# / .NET 10, no NuGet packages (Chris chose the language)
+### D27. C# / .NET 10, no NuGet packages in the shipped code (Chris chose the language)
 Framework only: `System.Text.Json`, `System.Xml.Linq`, `System.IO.Compression`,
-sockets. Builds anywhere the SDK is installed.
+sockets. The library and both apps build anywhere the SDK is installed. The test
+project is the one exception: it needs xUnit from NuGet.
 
 ### D28. Windows Forms for the window
 The simplest way to get a native window from the SDK alone. The window is thin;
 all logic is in the shared files.
 Cost: Windows only, and it could not be built where it was written.
 
-### D29. Shared code is linked, not a class library
-`LaserSend.csproj` compiles `..\MercuryTest\*.cs`. Two projects, no project
-reference, one copy of the source.
-Cost: both programs carry both entry points (`StartupObject` picks one), and
-shared code must avoid names that clash with Windows Forms' global usings. If
-the code grows, move it to a `Mercury.Core` library.
+### D29. One class library, two thin apps (Chris asked for more structure)
+`src/MercuryLaser` holds everything. `src/MercuryLaser.Cli` and `src/LaserSend`
+only parse input and show output. This replaced the first arrangement, where
+the window compiled the console tool's source files directly.
+One type per file, file named after the type, folders by subject, namespace
+matching the folder.
 
 ### D30. Settings live in a JSON file with comments
-`pattern.json`, read from the current folder, then from beside the program. The
-name is left over from the test pattern and is a candidate for renaming.
+`pattern.json` at the repo root, copied beside each program by the build. Read
+from the current folder, then from beside the program. The name is left over
+from the test pattern and is a candidate for renaming.
+
+### D31. Tests check the writer with an independent reader
+The test project has its own decoder for the job format (`JobDecoder`), written
+from the spec and proven on the real captured job. Tests build a job, decode it,
+and assert on what the laser would do: which pixels burn, which segments are
+cut, with which pen, in what order. A writer bug cannot hide behind a matching
+bug in the tests' expectations.
+The captured job and Chris's LightBurn file are in the repo as test fixtures.
+xUnit was chosen as the most common .NET test framework; nothing depends on it
+beyond `[Fact]`, `[Theory]` and `Assert`.
+
+### D32. The type must be evident on every line (Chris)
+`var` only when the right-hand side spells the type out. Never for built-in
+types or for a method's return value. Enforced by `.editorconfig` at warning
+level and checked during build. Explicit accessibility modifiers and
+file-scoped namespaces are enforced the same way. Other style rules are
+suggestions.
 
 ## Open decisions
 
-- Whether to keep `MercuryTest` as the name of the console tool and namespace.
+- Names: the library is `MercuryLaser`, the console tool builds as `mercury`. Chosen
+  during the restructure without asking; easy to rename.
+- Whether to rename `pattern.json`.
 - Whether engraving passes should repeat the whole area (current) or be dropped.
 - Whether dad needs a picture preview in LaserSend before sending.
 - What to do if the laser turns out not to honor pen changes inside engraving:

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Command line: test pattern, convert, send. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MercuryLaser.Cli</RootNamespace>
+    <AssemblyName>mercury</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MercuryLaser\MercuryLaser.csproj" />
+    <None Include="..\..\pattern.json" Link="pattern.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

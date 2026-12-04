@@ -1,0 +1,322 @@
+using MercuryLaser.Geometry;
+using MercuryLaser.LightBurn;
+using MercuryLaser.Tests.Support;
+
+namespace MercuryLaser.Tests.LightBurn;
+
+public class LbrnReaderTests
+{
+    private static LbrnLayer OnlyLayer(LbrnProject project) => Assert.Single(project.Layers);
+
+    private static (double Left, double Bottom, double Right, double Top) Bounds(Subpath path) =>
+        (path.Points.Min(p => p.X), path.Points.Min(p => p.Y), path.Points.Max(p => p.X), path.Points.Max(p => p.Y));
+
+    // ---- the file as a whole ----
+
+    [Fact]
+    public void Reads_the_version_that_saved_the_file()
+    {
+        Assert.Equal("2.2.02", LbrnReader.Parse(LbrnXml.Project()).AppVersion);
+    }
+
+    [Fact]
+    public void Reads_the_device_the_file_was_saved_for()
+    {
+        Assert.Equal("", LbrnReader.Parse(LbrnXml.Project()).DeviceName);
+        Assert.Equal("Mercury", LbrnReader.Parse(LbrnXml.ProjectSavedFor("Mercury")).DeviceName);
+        Assert.Equal("No Machine", LbrnReader.Parse(LbrnXml.ProjectSavedFor("No Machine")).DeviceName);
+    }
+
+    [Fact]
+    public void Reads_the_mirror_flags()
+    {
+        Assert.False(LbrnReader.Parse(LbrnXml.Project()).MirrorY);
+        Assert.True(LbrnReader.Parse(LbrnXml.Project(mirrorY: true)).MirrorY);
+    }
+
+    [Fact]
+    public void Rejects_a_file_that_is_not_a_LightBurn_project()
+    {
+        Assert.Throws<InvalidDataException>(() => LbrnReader.Parse("<svg/>"));
+    }
+
+    [Fact]
+    public void Rejects_the_old_lbrn_format_with_advice()
+    {
+        NotSupportedException error = Assert.Throws<NotSupportedException>(
+            () => LbrnReader.Parse("""<LightBurnProject AppVersion="0.9.20" FormatVersion="0"/>"""));
+
+        Assert.Contains("save it as .lbrn2", error.Message);
+    }
+
+    // ---- layers ----
+
+    [Fact]
+    public void Reads_a_layers_settings()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(3, type: "Scan", power: 35.5, speed: 12.5, passes: 2, priority: 4, output: false, name: "Text")));
+        LbrnLayer layer = OnlyLayer(project);
+
+        Assert.Equal(3, layer.Index);
+        Assert.Equal("Text", layer.Name);
+        Assert.Equal("Scan", layer.Mode);
+        Assert.Equal(35.5, layer.Power);
+        Assert.Equal(12.5, layer.Speed);
+        Assert.Equal(2, layer.Passes);
+        Assert.Equal(4, layer.Priority);
+        Assert.False(layer.Output);
+    }
+
+    [Fact]
+    public void A_layer_with_settings_missing_gets_safe_defaults()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project("""<CutSetting type="Cut"><index Value="5"/></CutSetting>"""));
+        LbrnLayer layer = OnlyLayer(project);
+
+        Assert.Equal(5, layer.Index);
+        Assert.Equal(0, layer.Power);
+        Assert.Equal(1, layer.Passes);
+        Assert.True(layer.Output);
+    }
+
+    [Fact]
+    public void Sub_layers_are_reported_and_only_the_main_settings_used()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            """<CutSetting type="Cut"><index Value="0"/><name Value="C00"/><maxPower Value="10"/><SubLayer type="Scan"><maxPower Value="90"/></SubLayer></CutSetting>"""));
+
+        Assert.Equal(10, OnlyLayer(project).Power);
+        Assert.Contains(project.Notes, note => note.Contains("C00 has sub-layers"));
+    }
+
+    // ---- shapes ----
+
+    [Fact]
+    public void A_rect_is_centred_on_its_position()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Rect(0, width: 40, height: 20, centerX: 100, centerY: 50)));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.True(outline.Closed);
+        Assert.Equal((80.0, 40.0, 120.0, 60.0), Bounds(outline));
+    }
+
+    [Fact]
+    public void An_ellipse_is_centred_on_its_position()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Ellipse(0, radiusX: 30, radiusY: 10, centerX: 100, centerY: 50)));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.True(outline.Closed);
+        (double left, double bottom, double right, double top) = Bounds(outline);
+        // A many-sided polygon, so within a thousandth of a millimetre rather than exact.
+        Assert.Equal(70, left, 3);
+        Assert.Equal(40, bottom, 3);
+        Assert.Equal(130, right, 3);
+        Assert.Equal(60, top, 3);
+    }
+
+    [Fact]
+    public void A_LineClosed_path_becomes_a_closed_outline_through_its_points()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Square(0, left: 10, bottom: 20, size: 5)));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.True(outline.Closed);
+        Assert.Equal(
+            new List<Point2> { new(10, 20), new(15, 20), new(15, 25), new(10, 25), new(10, 20) },
+            outline.Points);
+    }
+
+    [Fact]
+    public void A_LineOpen_path_stays_open()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Path(0, LbrnXml.Corners((0, 0), (10, 0), (10, 10)), "LineOpen")));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.False(outline.Closed);
+        Assert.Equal(3, outline.Points.Count);
+    }
+
+    [Fact]
+    public void Segments_that_do_not_join_up_become_separate_outlines()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Path(0, LbrnXml.Corners((0, 0), (10, 0), (50, 50), (60, 50)), "L0 1L2 3")));
+        List<Subpath> outlines = OnlyLayer(project).Paths;
+
+        Assert.Equal(2, outlines.Count);
+        Assert.Equal(new List<Point2> { new(0, 0), new(10, 0) }, outlines[0].Points);
+        Assert.Equal(new List<Point2> { new(50, 50), new(60, 50) }, outlines[1].Points);
+    }
+
+    [Fact]
+    public void A_curve_uses_the_leaving_handle_of_its_first_point_and_the_arriving_handle_of_its_second()
+    {
+        // From (0,0) leaving towards (0,10), to (10,10) arriving from (10,0): the middle is (5,5).
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Path(0, "V0 0c0x0c0y10c1x1V10 10c0x1c1x10c1y0", "B0 1")));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.Equal(new Point2(0, 0), outline.Points[0]);
+        Assert.Equal(new Point2(10, 10), outline.Points[^1]);
+        Assert.Contains(outline.Points, p => Math.Abs(p.X - 5) < 1e-9 && Math.Abs(p.Y - 5) < 1e-9);
+        Assert.True(outline.Points.Count > 50);
+    }
+
+    [Fact]
+    public void A_shapes_transform_places_it()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0),
+            LbrnXml.Path(0, LbrnXml.Corners((0, 0), (10, 0)), "LineOpen", transform: "2 0 0 3 100 200")));
+
+        Assert.Equal(new List<Point2> { new(100, 200), new(120, 200) }, Assert.Single(OnlyLayer(project).Paths).Points);
+    }
+
+    [Fact]
+    public void Shapes_that_share_a_point_list_by_ID_get_the_same_outline()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0),
+            LbrnXml.Path(0, LbrnXml.Corners((0, 0), (10, 0), (10, 10)), "LineClosed", vertId: 7, primId: 1),
+            LbrnXml.Path(0, vertices: null, primitives: null, transform: "1 0 0 1 100 0", vertId: 7, primId: 1)));
+        List<Subpath> outlines = OnlyLayer(project).Paths;
+
+        Assert.Equal(2, outlines.Count);
+        Assert.Equal(outlines[0].Points.Select(p => new Point2(p.X + 100, p.Y)).ToList(), outlines[1].Points);
+    }
+
+    [Fact]
+    public void A_shared_LineClosed_is_expanded_for_each_shapes_own_point_count()
+    {
+        // The bug Chris's real file exposed: a triangle defines PrimID 1 as "LineClosed",
+        // then a pentagon with its own points reuses PrimID 1.
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0),
+            LbrnXml.Path(0, LbrnXml.Corners((0, 0), (10, 0), (5, 8)), "LineClosed", vertId: 1, primId: 1),
+            LbrnXml.Path(0, LbrnXml.Corners((20, 0), (30, 0), (33, 8), (25, 14), (17, 8)), primitives: null, vertId: 2, primId: 1)));
+        List<Subpath> outlines = OnlyLayer(project).Paths;
+
+        Assert.Equal(4, outlines[0].Points.Count);          // 3 corners, back to the start
+        Assert.Equal(6, outlines[1].Points.Count);          // 5 corners, back to the start
+        Assert.True(outlines[1].Closed);
+    }
+
+    [Fact]
+    public void A_groups_transform_applies_on_top_of_its_childrens()
+    {
+        // The child sits at (10, 0); the group doubles everything and then moves it by (100, 200).
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0),
+            LbrnXml.Group("2 0 0 2 100 200", LbrnXml.Rect(0, width: 4, height: 4, centerX: 10, centerY: 0))));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.Equal((116.0, 196.0, 124.0, 204.0), Bounds(outline));
+    }
+
+    [Fact]
+    public void Groups_can_be_nested()
+    {
+        string inner = LbrnXml.Group("1 0 0 1 10 0", LbrnXml.Rect(0, 2, 2, centerX: 0, centerY: 0));
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Group("1 0 0 1 0 100", inner)));
+
+        Assert.Equal((9.0, 99.0, 11.0, 101.0), Bounds(Assert.Single(OnlyLayer(project).Paths)));
+    }
+
+    [Fact]
+    public void Shapes_go_to_the_layer_their_CutIndex_names()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Layer(2),
+            LbrnXml.Square(2, 0, 0, 5), LbrnXml.Square(0, 0, 0, 5), LbrnXml.Square(2, 10, 0, 5)));
+
+        Assert.Single(project.Layers.Single(l => l.Index == 0).Paths);
+        Assert.Equal(2, project.Layers.Single(l => l.Index == 2).Paths.Count);
+    }
+
+    // ---- text ----
+
+    [Fact]
+    public void Text_uses_the_outlines_saved_with_it_and_their_own_placement()
+    {
+        // The text object says it is at (500, 500). Its saved outlines say (100, 50). The outlines win.
+        string text = $"""
+            <Shape Type="Text" CutIndex="0" Font="Arial" Str="A" H="10">
+              <XForm>1 0 0 1 500 500</XForm>
+              <BackupPath Type="Path" CutIndex="0">
+                <XForm>1 0 0 1 100 50</XForm>
+                <VertList>{LbrnXml.Corners((0, 0), (4, 0), (2, 6))}</VertList>
+                <PrimList>LineClosed</PrimList>
+              </BackupPath>
+            </Shape>
+            """;
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0, type: "Scan"), text));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.Equal((100.0, 50.0, 104.0, 56.0), Bounds(outline));
+        Assert.Empty(project.Notes);
+    }
+
+    [Fact]
+    public void Text_saved_without_outlines_is_skipped_with_advice()
+    {
+        string text = """<Shape Type="Text" CutIndex="0" Font="Arial" Str="Hello" H="10"><XForm>1 0 0 1 0 0</XForm></Shape>""";
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0), text, text));
+
+        Assert.Empty(OnlyLayer(project).Paths);
+        string note = Assert.Single(project.Notes);
+        Assert.Contains("Skipped 2 text object(s) saved without outlines", note);
+        Assert.Contains("Convert to Path", note);
+    }
+
+    // ---- things we do not handle ----
+
+    [Fact]
+    public void Images_are_skipped_with_a_note()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), """<Shape Type="Bitmap" CutIndex="0" W="10" H="10" Data="AAAA"/>"""));
+
+        Assert.Contains("Skipped 1 image(s)", Assert.Single(project.Notes));
+    }
+
+    [Fact]
+    public void Unknown_shape_types_are_skipped_with_a_note_naming_the_type()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0), """<Shape Type="Hologram" CutIndex="0"/>"""));
+
+        Assert.Contains("unknown type \"Hologram\"", Assert.Single(project.Notes));
+    }
+
+    [Fact]
+    public void A_shape_on_a_layer_the_file_does_not_define_is_skipped_with_a_note()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Square(9, 0, 0, 5)));
+
+        Assert.Empty(OnlyLayer(project).Paths);
+        Assert.Contains("layer 9, which has no settings", Assert.Single(project.Notes));
+    }
+
+    [Fact]
+    public void A_path_that_refers_to_a_point_list_nobody_defined_is_skipped_with_a_note()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Path(0, vertices: null, primitives: "LineClosed", vertId: 42)));
+
+        Assert.Contains("path(s) with no points", Assert.Single(project.Notes));
+    }
+
+    [Fact]
+    public void A_path_with_points_but_no_segments_is_skipped_with_a_note()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Path(0, LbrnXml.Corners((0, 0), (1, 1)), primitives: null)));
+
+        Assert.Contains("path(s) with no segment list", Assert.Single(project.Notes));
+    }
+}

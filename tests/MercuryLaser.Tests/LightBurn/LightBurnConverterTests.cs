@@ -1,0 +1,418 @@
+using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
+using MercuryLaser.Geometry;
+using MercuryLaser.LightBurn;
+using MercuryLaser.Machine;
+using MercuryLaser.Tests.Support;
+
+namespace MercuryLaser.Tests.LightBurn;
+
+public class LightBurnConverterTests
+{
+    private const int XOffset = 490;
+    private const double PxPerMm = 500 / 25.4;
+
+    private static LaserJob Convert(LaserSettings settings, params string[] elements) =>
+        LightBurnConverter.Convert(settings, LbrnReader.Parse(LbrnXml.Project(elements)), "Test");
+
+    private static LaserJob Convert(params string[] elements) => Convert(new LaserSettings(), elements);
+
+    private static DecodedJob Decoded(params string[] elements) => JobDecoder.Decode(Convert(elements).Bytes);
+
+    private static int Px(double mm) => (int)Math.Round(mm * PxPerMm);
+
+    /// <summary>The pens in the order they were first selected. (A cut-only job selects its first pen twice.)</summary>
+    private static List<int> PensUsed(DecodedJob job) => job.PenSelections.Distinct().ToList();
+
+    // ---- the origin setting ----
+
+    [Theory]
+    [InlineData("bottomLeft", LightBurnOrigin.BottomLeft)]
+    [InlineData("topLeft", LightBurnOrigin.TopLeft)]
+    [InlineData("bottomRight", LightBurnOrigin.BottomRight)]
+    [InlineData("topRight", LightBurnOrigin.TopRight)]
+    [InlineData("Bottom-Left", LightBurnOrigin.BottomLeft)]
+    [InlineData("TOP RIGHT", LightBurnOrigin.TopRight)]
+    public void ParseOrigin_accepts_the_four_corners_however_they_are_typed(string text, LightBurnOrigin expected)
+    {
+        Assert.Equal(expected, LightBurnConverter.ParseOrigin(text));
+    }
+
+    [Theory]
+    [InlineData("middle")]
+    [InlineData("")]
+    [InlineData("1")]
+    public void ParseOrigin_rejects_anything_else(string text)
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => LightBurnConverter.ParseOrigin(text));
+
+        Assert.Contains("lightBurnOrigin must be", error.Message);
+    }
+
+    [Theory]
+    [InlineData(LightBurnOrigin.BottomLeft, 10, 458 - 20)]
+    [InlineData(LightBurnOrigin.TopLeft, 10, 20)]
+    [InlineData(LightBurnOrigin.BottomRight, 635 - 10, 458 - 20)]
+    [InlineData(LightBurnOrigin.TopRight, 635 - 10, 20)]
+    public void ToPagePixels_measures_from_the_chosen_corner(LightBurnOrigin origin, double pageXmm, double pageYmm)
+    {
+        Point2 pixels = LightBurnConverter.ToPagePixels(new Point2(10, 20), new LaserSettings(), origin);
+
+        Assert.Equal(pageXmm * PxPerMm, pixels.X, 6);
+        Assert.Equal(pageYmm * PxPerMm, pixels.Y, 6);
+    }
+
+    [Fact]
+    public void ToPagePixels_uses_the_workspace_size_from_the_settings()
+    {
+        LaserSettings smallTable = new() { WorkspaceWidthMm = 300, WorkspaceHeightMm = 200 };
+
+        Point2 pixels = LightBurnConverter.ToPagePixels(new Point2(0, 0), smallTable, LightBurnOrigin.BottomRight);
+
+        Assert.Equal(300 * PxPerMm, pixels.X, 6);
+        Assert.Equal(200 * PxPerMm, pixels.Y, 6);
+    }
+
+    // ---- what each kind of layer does ----
+
+    [Fact]
+    public void A_Line_layer_is_cut_where_LightBurn_shows_it()
+    {
+        // A 20 mm square, 100 mm from the left and 50 mm up from the bottom of the workspace.
+        DecodedJob job = Decoded(LbrnXml.Layer(0, type: "Cut"), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        List<PixelPoint> corners = job.CutPoints(1);
+
+        Assert.Empty(job.Rows);
+        Assert.Equal(5, corners.Count);
+        Assert.Equal(Px(100) + XOffset, corners.Min(p => p.X));
+        Assert.Equal(Px(120) + XOffset, corners.Max(p => p.X));
+        Assert.Equal(Px(458 - 70), corners.Min(p => p.Y));       // the top of the square is nearer the top of the table
+        Assert.Equal(Px(458 - 50), corners.Max(p => p.Y));
+    }
+
+    [Fact]
+    public void A_Fill_layer_is_engraved_where_LightBurn_shows_it()
+    {
+        DecodedJob job = Decoded(LbrnXml.Layer(0, type: "Scan"), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        (int left, int top, int right, int bottom) = job.EngravedBounds(1);
+
+        Assert.Empty(job.Cuts);
+        Assert.InRange(left, Px(100) + XOffset - 1, Px(100) + XOffset + 1);
+        Assert.InRange(right, Px(120) + XOffset - 1, Px(120) + XOffset + 1);
+        Assert.InRange(top, Px(458 - 70) - 1, Px(458 - 70) + 1);
+        Assert.InRange(bottom, Px(458 - 50) - 1, Px(458 - 50) + 1);
+    }
+
+    [Fact]
+    public void A_top_left_origin_puts_the_same_drawing_at_the_top_of_the_table()
+    {
+        LaserSettings settings = new() { LightBurnOrigin = "topLeft" };
+        LaserJob job = Convert(settings, LbrnXml.Layer(0), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        List<PixelPoint> corners = JobDecoder.Decode(job.Bytes).CutPoints(1);
+
+        Assert.Equal(Px(50), corners.Min(p => p.Y));
+        Assert.Equal(Px(70), corners.Max(p => p.Y));
+    }
+
+    [Fact]
+    public void A_shape_inside_another_on_a_Fill_layer_makes_a_hole()
+    {
+        DecodedJob job = Decoded(
+            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Square(0, left: 100, bottom: 100, size: 30),
+            LbrnXml.Square(0, left: 110, bottom: 110, size: 10));
+
+        int outer = Px(130) - Px(100), inner = Px(120) - Px(110);
+        int burned = job.BurnedPixels(1).Count;
+
+        Assert.InRange(burned, outer * outer - inner * inner - 4 * outer, outer * outer - inner * inner + 4 * outer);
+        Assert.DoesNotContain(new PixelPoint(Px(115) + XOffset, Px(458 - 115)), job.BurnedPixels(1));
+        Assert.Contains(new PixelPoint(Px(105) + XOffset, Px(458 - 105)), job.BurnedPixels(1));
+    }
+
+    [Fact]
+    public void Offset_Fill_is_engraved_as_a_normal_fill_and_says_so()
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0, type: "Offset"), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.NotEmpty(JobDecoder.Decode(job.Bytes).Rows);
+        Assert.Contains("Fill*", job.Report);
+        Assert.Contains("Note: Layer C00 is Offset Fill. It is engraved as a normal Fill.", job.Report);
+    }
+
+    [Fact]
+    public void Open_shapes_on_a_Fill_layer_are_skipped_with_a_note()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Square(0, 100, 100, 10),
+            LbrnXml.Path(0, LbrnXml.Corners((200, 100), (210, 100), (210, 110)), "LineOpen"));
+        (_, _, int right, _) = JobDecoder.Decode(job.Bytes).EngravedBounds(1);
+
+        Assert.Contains("Note: Layer C00: 1 open shape(s) can't be filled. Skipped.", job.Report);
+        Assert.True(right < Px(150) + XOffset);
+    }
+
+    // ---- which layers take part ----
+
+    [Fact]
+    public void A_layer_with_output_off_is_left_out_with_a_note()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0), LbrnXml.Layer(1, output: false),
+            LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
+        DecodedJob decoded = JobDecoder.Decode(job.Bytes);
+
+        Assert.Equal(new List<int> { 1 }, PensUsed(decoded));
+        Assert.Equal(4, decoded.Cuts.Count);
+        Assert.Contains("Note: Layer C01 has output switched off. Skipped.", job.Report);
+    }
+
+    [Fact]
+    public void Tool_layers_are_ignored_silently()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0), LbrnXml.Layer(30, type: "Tool", name: "T1"),
+            LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(30, 0, 0, 600));
+
+        Assert.DoesNotContain("T1", job.Report);
+        Assert.Equal(4, JobDecoder.Decode(job.Bytes).Cuts.Count);
+    }
+
+    [Fact]
+    public void Image_layers_are_left_out_with_a_note()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0), LbrnXml.Layer(1, type: "Image"),
+            LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
+
+        Assert.Contains("Note: Layer C01 is an Image layer. Skipped.", job.Report);
+    }
+
+    [Fact]
+    public void A_layer_mode_we_have_never_seen_is_left_out_with_a_note()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0), LbrnXml.Layer(1, type: "Plasma"),
+            LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
+
+        Assert.Contains("Note: Layer C01 has an unknown mode \"Plasma\". Skipped.", job.Report);
+        Assert.Equal(new List<int> { 1 }, PensUsed(JobDecoder.Decode(job.Bytes)));
+    }
+
+    [Fact]
+    public void A_layer_with_nothing_drawn_on_it_does_not_use_up_a_pen()
+    {
+        DecodedJob job = Decoded(
+            LbrnXml.Layer(0, power: 11), LbrnXml.Layer(1, power: 22), LbrnXml.Layer(2, power: 33),
+            LbrnXml.Square(2, 100, 100, 10));
+
+        Assert.Equal(33, job.Pens[0].PowerPercent);
+        Assert.Equal(PenSetting.Unused, job.Pens[1]);
+    }
+
+    // ---- settings and order ----
+
+    [Fact]
+    public void Each_layer_becomes_a_pen_with_its_max_power_and_its_speed_number_as_a_percent()
+    {
+        DecodedJob job = Decoded(
+            LbrnXml.Layer(0, power: 35, speed: 12.5), LbrnXml.Layer(1, power: 100, speed: 2),
+            LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
+
+        Assert.Equal(new PenSetting(125, 35), job.Pens[0]);
+        Assert.Equal(new PenSetting(20, 100), job.Pens[1]);
+        Assert.All(job.Pens.Skip(2), pen => Assert.Equal(PenSetting.Unused, pen));
+    }
+
+    [Fact]
+    public void A_speed_above_100_is_used_as_100_and_reported()
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: 300), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Equal(1000, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
+        Assert.Contains("Note: Layer C00 speed 300 is above 100. Used 100.", job.Report);
+    }
+
+    [Fact]
+    public void Pens_are_numbered_in_LightBurns_layer_order_not_file_order()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0, priority: 2, name: "last"), LbrnXml.Layer(1, priority: 0, name: "first"),
+            LbrnXml.Layer(2, priority: 1, name: "middle"),
+            LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10), LbrnXml.Square(2, 300, 100, 10));
+
+        Assert.Contains("  1  first", job.Report);
+        Assert.Contains("  2  middle", job.Report);
+        Assert.Contains("  3  last", job.Report);
+        Assert.Equal(new List<int> { 1, 2, 3 }, PensUsed(JobDecoder.Decode(job.Bytes)));
+    }
+
+    [Fact]
+    public void All_engraving_is_done_before_any_cutting_whatever_the_layer_order()
+    {
+        // The Line layer comes first in LightBurn, the Fill layer second.
+        DecodedJob job = Decoded(
+            LbrnXml.Layer(0, type: "Cut", priority: 0), LbrnXml.Layer(1, type: "Scan", priority: 1),
+            LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
+
+        Assert.Equal(new List<int> { 2, 1 }, job.PenSelections);
+        Assert.NotEmpty(job.RowsFor(2));
+        Assert.Equal(4, job.CutsFor(1).Count());
+    }
+
+    [Fact]
+    public void Passes_repeat_cuts()
+    {
+        DecodedJob job = Decoded(LbrnXml.Layer(0, passes: 3), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Equal(12, job.Cuts.Count);
+    }
+
+    [Fact]
+    public void Passes_repeat_engraving()
+    {
+        int once = Decoded(LbrnXml.Layer(0, type: "Scan", passes: 1), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
+        int twice = Decoded(LbrnXml.Layer(0, type: "Scan", passes: 2), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
+
+        Assert.Equal(2 * once, twice);
+    }
+
+    [Fact]
+    public void Curves_are_cut_as_many_short_segments_that_stay_on_the_curve()
+    {
+        DecodedJob job = Decoded(LbrnXml.Layer(0), LbrnXml.Ellipse(0, radiusX: 10, radiusY: 10, centerX: 100, centerY: 100));
+        Point2 center = new(Px(100) + XOffset, Px(458 - 100));
+
+        Assert.True(job.Cuts.Count > 100);
+        Assert.All(job.CutPoints(1), p =>
+        {
+            double radius = Math.Sqrt(Math.Pow(p.X - center.X, 2) + Math.Pow(p.Y - center.Y, 2));
+            Assert.InRange(radius, 10 * PxPerMm - 1.5, 10 * PxPerMm + 1.5);
+        });
+    }
+
+    // ---- the job and its report ----
+
+    [Fact]
+    public void The_job_is_named_after_the_file()
+    {
+        Assert.Equal("Test", Decoded(LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10)).Name);
+    }
+
+    [Fact]
+    public void The_report_lists_each_pen_and_how_the_file_was_read()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 2), LbrnXml.Layer(1, type: "Scan", power: 40, speed: 100, priority: 1),
+            LbrnXml.Square(0, 100, 100, 20), LbrnXml.Square(1, 200, 100, 20));
+
+        Assert.Contains("Pen  Name        Kind     Power  Speed  Passes  Work", job.Report);
+        Assert.Contains("  1  C00         Line       100      2       1  cut 1 path(s)", job.Report);
+        Assert.Contains("  2  C01         Fill        40    100       1  engrave 20", job.Report);
+        Assert.Contains("Drawing: 120 x 20 mm, top-left corner at 100, 338 mm from the laser's home corner. 500 DPI.", job.Report);
+        Assert.Contains("Note: Read as: LightBurn 2.2.02 file, origin bottomLeft, workspace 635 x 458 mm, speed number used as percent.", job.Report);
+    }
+
+    [Fact]
+    public void A_file_saved_with_a_mirrored_origin_gets_a_warning()
+    {
+        string xml = LbrnXml.Project(mirrorY: true, LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
+        LaserJob job = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(xml));
+
+        Assert.Contains("mirrored device origin", job.Report);
+    }
+
+    [Fact]
+    public void A_file_saved_with_no_machine_chosen_gets_a_warning()
+    {
+        string xml = LbrnXml.ProjectSavedFor("No Machine", LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
+        LaserJob job = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(xml));
+
+        Assert.Contains(job.Notes, note => note.StartsWith("This file was saved with no machine chosen in LightBurn."));
+        Assert.Contains("Note: This file was saved with no machine chosen in LightBurn.", job.Report);
+    }
+
+    [Theory]
+    [InlineData("Mercury")]
+    [InlineData("GCC LaserPro")]
+    public void A_file_saved_for_a_named_machine_gets_no_such_warning(string deviceName)
+    {
+        string xml = LbrnXml.ProjectSavedFor(deviceName, LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
+        LaserJob job = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(xml));
+
+        Assert.DoesNotContain("no machine chosen", job.Report);
+    }
+
+    [Fact]
+    public void A_file_that_does_not_name_its_machine_gets_no_such_warning()
+    {
+        // Older LightBurn versions did not write the device name.
+        Assert.DoesNotContain("no machine chosen", Convert(LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10)).Report);
+    }
+
+    [Fact]
+    public void Notes_from_the_reader_reach_the_report()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10),
+            """<Shape Type="Bitmap" CutIndex="0" W="10" H="10" Data="AAAA"/>""");
+
+        Assert.Contains("Note: Skipped 1 image(s)", job.Report);
+    }
+
+    // ---- refusals ----
+
+    [Fact]
+    public void A_drawing_that_leaves_the_table_is_refused()
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => Convert(LbrnXml.Layer(0), LbrnXml.Square(0, left: 630, bottom: 100, size: 20)));
+
+        Assert.Contains("off the 635 x 458 mm table", error.Message);
+    }
+
+    [Fact]
+    public void A_file_with_nothing_to_do_is_refused()
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => Convert(LbrnXml.Layer(0, output: false), LbrnXml.Square(0, 100, 100, 10)));
+
+        Assert.Contains("Nothing to do", error.Message);
+    }
+
+    [Fact]
+    public void Sixteen_layers_fit_in_a_job()
+    {
+        List<string> elements = [];
+        for (int i = 0; i < 16; i++)
+        {
+            elements.Add(LbrnXml.Layer(i, priority: i));
+            elements.Add(LbrnXml.Square(i, left: 10 + i * 20, bottom: 100, size: 10));
+        }
+
+        Assert.Equal(Enumerable.Range(1, 16).ToList(), PensUsed(Decoded([.. elements])));
+    }
+
+    [Fact]
+    public void Seventeen_layers_are_refused()
+    {
+        List<string> elements = [];
+        for (int i = 0; i < 17; i++)
+        {
+            elements.Add(LbrnXml.Layer(i, priority: i));
+            elements.Add(LbrnXml.Square(i, left: 10 + i * 20, bottom: 100, size: 10));
+        }
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Convert([.. elements]));
+        Assert.Contains("The laser can hold 16 in one job", error.Message);
+    }
+
+    [Fact]
+    public void A_bad_origin_setting_is_refused_before_anything_else()
+    {
+        LaserSettings settings = new() { LightBurnOrigin = "sideways" };
+
+        Assert.Throws<InvalidOperationException>(() => Convert(settings, LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10)));
+    }
+}

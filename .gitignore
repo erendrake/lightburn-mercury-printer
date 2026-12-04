@@ -2,5 +2,12 @@ bin/
 obj/
 .vs/
 *.user
+TestResults/
+__pycache__/
+
+# Generated laser jobs
 *.prn
-!MercuryTest/test-pattern.prn
+*.legend.txt
+
+# Written by "python tools/make_icon.py preview"
+tools/icon-preview.png

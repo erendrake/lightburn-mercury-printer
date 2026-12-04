@@ -1,0 +1,81 @@
+using System.Text.Json;
+using MercuryLaser.Machine;
+
+namespace MercuryLaser.Configuration;
+
+/// <summary>
+/// Everything in the settings file (pattern.json). Property names match the JSON keys,
+/// ignoring case. Each group is used by a different part of the program.
+/// </summary>
+public sealed class LaserSettings
+{
+    public const string FileName = "pattern.json";
+
+    // ---- where the laser is ----
+    public string Host { get; set; } = "192.168.1.43";
+    public string SendMethod { get; set; } = "lpr";         // "lpr" or "raw"
+    public string LprQueue { get; set; } = "PS-XXXXXX-P1";
+    public int LprPort { get; set; } = 515;
+    public int RawPort { get; set; } = 9100;
+
+    // ---- every job ----
+    public int Dpi { get; set; } = 500;
+    public bool ParkTopRight { get; set; } = true;
+
+    // ---- the test pattern ----
+    public double OriginXmm { get; set; } = 30;
+    public double OriginYmm { get; set; } = 20;
+    public double CellMm { get; set; } = 20;
+    public double GapMm { get; set; } = 5;
+    public double MarginMm { get; set; } = 5;
+    public GridSpec Fill { get; set; } = new() { Powers = [20, 40, 60], Speeds = [50, 100] };
+    public GridSpec Outline { get; set; } = new() { Powers = [10, 20, 40], Speeds = [5, 15] };
+    public CutoutSpec Cutout { get; set; } = new();
+
+    // ---- XPS printouts ----
+    // The order here is the order things are done: engraving first (in pen order),
+    // then cuts (in pen order), so list the outer cut last.
+    public List<PenSpec> Pens { get; set; } = PenSpec.Defaults();
+
+    // By default the printed page's top-left corner is the table's home corner. Set both
+    // of these to instead put the drawing's own top-left corner at a fixed spot.
+    public double? MoveTopLeftToXmm { get; set; }
+    public double? MoveTopLeftToYmm { get; set; }
+
+    // ---- LightBurn files ----
+    // These must match the device profile in LightBurn: its workspace size, and which
+    // corner LightBurn measures from (bottomLeft, topLeft, bottomRight, topRight).
+    public double WorkspaceWidthMm { get; set; } = MercuryMachine.TableXmm;
+    public double WorkspaceHeightMm { get; set; } = MercuryMachine.TableYmm;
+    public string LightBurnOrigin { get; set; } = "bottomLeft";
+
+    /// <summary>
+    /// Reads a settings file. With no path it looks for pattern.json in the current
+    /// folder, then beside the program, and falls back to the built-in defaults.
+    /// Comments and trailing commas are allowed in the file.
+    /// </summary>
+    public static LaserSettings Load(string? path)
+    {
+        if (path is null)
+        {
+            string beside = Path.Combine(AppContext.BaseDirectory, FileName);
+            if (File.Exists(FileName)) path = FileName;
+            else if (File.Exists(beside)) path = beside;
+            else return new LaserSettings();
+        }
+        return Parse(File.ReadAllText(path), path);
+    }
+
+    /// <summary>Reads settings from JSON text. <paramref name="source"/> is only used in error messages.</summary>
+    public static LaserSettings Parse(string json, string source = "settings")
+    {
+        JsonSerializerOptions options = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            ReadCommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
+        };
+        return JsonSerializer.Deserialize<LaserSettings>(json, options)
+               ?? throw new InvalidOperationException($"{source} is empty.");
+    }
+}

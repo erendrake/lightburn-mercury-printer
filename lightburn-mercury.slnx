@@ -1,4 +1,17 @@
 <Solution>
-  <Project Path="MercuryTest/MercuryTest.csproj" />
-  <Project Path="LaserSend/LaserSend.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/MercuryLaser/MercuryLaser.csproj" />
+    <Project Path="src/MercuryLaser.Cli/MercuryLaser.Cli.csproj" />
+    <Project Path="src/LaserSend/LaserSend.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MercuryLaser.Tests/MercuryLaser.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="pattern.json" />
+    <File Path="README.md" />
+    <File Path="CLAUDE.md" />
+  </Folder>
 </Solution>

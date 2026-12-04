@@ -123,11 +123,14 @@ Bitmap rules:
 - 1 bit per pixel, 1 = burn, most significant bit is the leftmost pixel.
 - Row length is a multiple of 8 bytes (64 px). Rows are padded with zero bytes on
   both sides of the content; in the capture the content starts 144 px in.
-- Rows alternate direction. A right-to-left row is the same pixels with the byte
-  order reversed and the bits in each byte reversed, followed by a negative `PR`.
+- Rows go back and forth. Each row starts from whichever of its ends is nearer
+  the head, so they alternate except where the row width changes. A
+  right-to-left row is the same pixels with the byte order reversed and the bits
+  in each byte reversed, followed by a negative `PR`.
 - Blank bands are skipped with one combined move, for example `PR120,501;` in
   place of `PR0,1;`, which also shifts X to the next band's row start.
-- Each band of rows has one fixed width; a new band can change it.
+- A row is as wide as its own content plus padding. In the capture that gives
+  five widths (576, 832, 1600, 1792 and 1856 px), one per band of the drawing.
 
 Example, a 500 px wide solid bar, left to right then right to left:
 
@@ -205,33 +208,54 @@ SP14;PR;PU-1000,0;PD500,0;PD0,500;PD-500,0;PD0,-500;
 PU;PR4001,-248;PG;
 ```
 
-## 10. Where our writer differs from the old driver
+## 10. Our writer compared with the old driver
 
-`JobWriter` in `MercuryTest/Program.cs` follows the sections above. Known
-differences, all untested on the laser:
+`JobWriter` (in `src/MercuryLaser/Machine`) follows the sections above.
+
+**What matches.** A unit test rebuilds the captured drawing from its decoded
+pixels and cut paths, with the capture's own pen settings and job name, and
+compares our output with the real file. They are identical byte for byte from
+the header through the last cut (`CapturedJobTests`). That covers, on this one
+drawing:
+
+- the header and pen table
+- the raster start sequence
+- row trimming: each row is sent from its first to its last non-blank byte plus
+  run-up padding, which gives the capture's five different row widths
+- row direction: each row starts from the end nearer the head. This is mostly
+  alternating, but once in the capture, where a narrow band is followed by a
+  wide one, two rows in a row run left to right. An earlier version of this
+  document said the driver strictly alternates. It does not.
+- the moves between rows and across blank bands
+- run-length coding of every one of the 1000 rows
+- leaving raster mode and the cut section, including the pen change
+
+**What differs on purpose.**
 
 | What | Old driver | Ours |
 |---|---|---|
 | Unused pens in the header | defaults, `VS500;FS50;` | `VS500;FS0;` (zero power) |
-| Row width | one width per band of rows (as far as the capture shows) | each row trimmed to its own first and last non-blank byte, then padded |
-| Row direction | strictly alternating | starts each row from whichever end the head is nearer |
-| Row-to-row move | `PR<±width>,0;PR0,1;` | `PR<±width>,0;` then one `PR<dx>,<dy>;` to the next row's start. Identical to the driver when consecutive rows have the same width. |
-| Several engrave pens | not seen | `SP<n>;` between rows, one pen's area after another |
-| Passes on engraving | not a driver feature we mapped | the same area is sent again, row by row |
-| End-of-job park | to the page's right edge, top | 10 mm right of the work, top, if `parkTopRight` is on |
+| End-of-job park | to the page's right edge, top (`PR4001,-248;` in the capture) | 10 mm right of the work, top, if `parkTopRight` is on |
 | PPI | Auto or a number | always `PIAuto;` |
 | `RS` | from checkboxes | always `RS65535;` |
 
-If the laser misbehaves on engraving, the row-width and row-move differences are
-the first things to make identical to the capture.
+**What the capture cannot tell us**, because it does not contain it:
+
+| What | Ours | Basis |
+|---|---|---|
+| Several engrave pens | `SP<n>;` between rows, one pen's area after another | driver code |
+| Passes on engraving | the same area is sent again, row by row | our choice |
+| A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code |
+| Pen settings other than speed 50, power 50 | `VS` = speed x 10, `FS` = power | driver UI defaults only |
 
 ## 11. Still open
 
-1. Whether the laser applies a different power after `SP<n>;`. Every pen in the
+1. Nothing we generate has run on the laser.
+2. Whether the laser applies a different power after `SP<n>;`. Every pen in the
    capture had the same settings, so this is untested. The test pattern exists to
    answer it.
-2. `VS` / `FS` values other than the defaults (confirm 0.1% and 1% units).
-3. Meaning of `RS`.
-4. The vector-only start sequence (section 7, second form).
-5. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
-6. DPIs other than 500.
+3. `VS` / `FS` values other than the defaults (confirm 0.1% and 1% units).
+4. Meaning of `RS`.
+5. The vector-only start sequence (section 7, second form).
+6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
+7. DPIs other than 500.

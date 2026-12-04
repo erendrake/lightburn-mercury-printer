@@ -6,39 +6,48 @@ format itself, and sends it to the print server over the network.
 
 ## Status
 
-Nothing here has run on the real laser yet. The job format was decoded from the
-32-bit driver and checked byte for byte against one real job captured from it.
-The LightBurn reader was checked against real files from LightBurn 0.9 to 2.2.
-The LaserSend window has only been compiled against stand-ins for Windows Forms,
-never built or run on Windows.
+Nothing here has run on the real laser yet.
 
-## Notes
+- The job format was decoded from the 32-bit driver. Our writer reproduces one
+  real job captured from that driver byte for byte.
+- The LightBurn reader was checked against real files from LightBurn 0.9 to 2.2.
+- About 455 unit tests were written and passed through a stand-in test runner.
+  `dotnet test` itself has not been run yet (no package feed where they were
+  written).
+- "Follow LightBurn" uses LightBurn 2.2's local API. Following a file and
+  reading the device's size have been seen working on one PC.
 
-`docs/` holds the full notes: history, decisions, the laser's job format, the
-LightBurn file format, architecture, and the test plan. Start at
-`docs/README.md`. `CLAUDE.md` is the short guide for working on the code.
+## Layout
 
-## Projects
-
-- `MercuryTest` command line: test pattern, convert, send. Holds all the real code.
-- `LaserSend` the window dad uses. Links the same source files. Open or drop a
-  `.lbrn2`, read the list, click Send to laser, press Start on the laser.
+- `src/MercuryLaser` the library: job format, LightBurn and XPS readers,
+  conversion, sending. No packages.
+- `src/MercuryLaser.Cli` command line (`mercury`): test pattern, convert, send.
+- `src/LaserSend` the window dad uses. Open or drop a `.lbrn2`, or tick Follow
+  LightBurn to load whatever LightBurn has open. Read the list, click Send to
+  laser, press Start on the laser. The Settings button sets where the
+  laser is on the network (saved per Windows user, not in `pattern.json`).
+- `tests/MercuryLaser.Tests` unit tests (xUnit).
 - `tools/render_job.py` decodes a job file back into a summary and a picture.
-  This is how output is checked without the laser.
+- `tools/make_icon.py` draws the LaserSend icon (`src/LaserSend/LaserSend.ico`).
+- `docs/` the full notes: history, decisions, the laser's job format, the
+  LightBurn file format, architecture, and the test plan. Start at
+  `docs/README.md`. `CLAUDE.md` is the short guide for working on the code.
 
-## Run
+## Build, test, run
 
-    cd MercuryTest
-    dotnet run -- make                           # writes test-pattern.prn
-    dotnet run -- convert some-file.lbrn2        # writes some-file.prn and prints the pen list
-    dotnet run -- convert some-file.lbrn2 --send
-    dotnet run -- send some-file.prn
+    dotnet build lightburn-mercury.slnx
+    dotnet test
 
-    cd LaserSend
-    dotnet run
+    dotnet run --project src/MercuryLaser.Cli -- make                        # writes test-pattern.prn
+    dotnet run --project src/MercuryLaser.Cli -- convert some-file.lbrn2     # writes some-file.prn, prints the pen list
+    dotnet run --project src/MercuryLaser.Cli -- convert some-file.lbrn2 --send
+    dotnet run --project src/MercuryLaser.Cli -- send some-file.prn
+    dotnet run --project src/MercuryLaser.Cli -- lightburn                   # what LightBurn has open, and whether its machine is set up right
 
-Before the first send, set `lprQueue` in `MercuryTest/pattern.json` to the print
-server's real queue name. `host` is the TRENDnet TEW-P1PG (192.168.1.43).
+    dotnet run --project src/LaserSend
+
+Before the first send, set `lprQueue` in `pattern.json` to the print server's
+real queue name. `host` is the TRENDnet TEW-P1PG (192.168.1.43).
 
 ## How LightBurn layers are used
 
@@ -56,6 +65,11 @@ server's real queue name. `host` is the TRENDnet TEW-P1PG (192.168.1.43).
 Create a device with a 635 x 458 mm work area and origin at the bottom left.
 If a job comes out mirrored top to bottom, change `lightBurnOrigin` in
 pattern.json to `topLeft` instead of changing LightBurn.
+
+## Code style
+
+See `.editorconfig`. One type per file. The type is written out on every line:
+`var` only where the right-hand side already names it.
 
 ## First test at the laser, in this order
 
