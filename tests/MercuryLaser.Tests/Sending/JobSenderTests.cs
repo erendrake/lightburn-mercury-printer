@@ -59,55 +59,206 @@ public class JobSenderTests
         Assert.Equal("raw port 9100", JobSender.Describe(new LaserSettings { SendMethod = "raw" }));
     }
 
-    // ---- checking the connection without sending anything ----
+    // ---- ready or not, from the settings alone ----
+
+    [Fact]
+    public void Settings_with_an_address_and_a_real_queue_name_are_ready()
+    {
+        Assert.Null(JobSender.WhyNotReady(new LaserSettings { LprQueue = "PS-ABCDEF-P1" }));
+        Assert.Null(JobSender.WhyNotReady(new LaserSettings { SendMethod = "raw" }));        // raw needs no queue
+        Assert.Null(JobSender.WhyNotReady(new LaserSettings { SendMethod = "RAW", LprQueue = "" }));
+    }
 
     [Theory]
-    [InlineData("lpr")]
-    [InlineData("raw")]
-    public void CheckConnection_reaches_the_print_server_and_sends_it_nothing(string method)
+    [InlineData("PS-XXXXXX-P1")]    // the placeholder the settings file ships with
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Lpr_without_a_real_queue_name_is_not_ready(string queue)
     {
-        using FakePrintServer server = FakePrintServer.Raw();       // records every byte that arrives
-        LaserSettings settings = new() { Host = "127.0.0.1", SendMethod = method, LprPort = server.Port, RawPort = server.Port };
+        string? reason = JobSender.WhyNotReady(new LaserSettings { LprQueue = queue });
 
-        string message = JobSender.CheckConnection(settings);
-        server.WaitUntilDone();
-
-        Assert.Equal($"Reached 127.0.0.1 on port {server.Port}. Nothing was sent to the laser.", message);
-        Assert.Empty(server.Data);
+        Assert.NotNull(reason);
+        Assert.Contains("queue name has not been set yet", reason);
     }
 
     [Fact]
-    public void CheckConnection_uses_the_port_that_goes_with_the_send_method()
+    public void No_address_is_not_ready()
     {
-        using FakePrintServer lpr = FakePrintServer.Raw();
-        int closedPort = PortWithNothingListening();
-        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = lpr.Port, RawPort = closedPort };
-
-        Assert.Contains($"port {lpr.Port}", JobSender.CheckConnection(settings));
-
-        settings.SendMethod = "raw";
-        Assert.Throws<IOException>(() => JobSender.CheckConnection(settings));
+        Assert.Contains("address has not been set yet", JobSender.WhyNotReady(new LaserSettings { Host = " ", LprQueue = "PS-ABCDEF-P1" }));
     }
 
     [Fact]
-    public void CheckConnection_says_where_it_could_not_get_to()
+    public void An_unknown_send_method_is_not_ready()
+    {
+        Assert.Contains("sendMethod must be", JobSender.WhyNotReady(new LaserSettings { SendMethod = "carrier pigeon" }));
+    }
+
+    [Fact]
+    public void Send_refuses_with_the_same_reason()
+    {
+        LaserSettings settings = new();
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => JobSender.Send(settings, Job));
+
+        Assert.StartsWith(JobSender.WhyNotReady(settings)!, error.Message);
+        Assert.Equal("The print server's queue name has not been set yet.", JobSender.WhyNotReady(settings));
+    }
+
+    // ---- checking the connection without sending a job ----
+
+    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(400);
+
+    private static IReadOnlyList<string> NoPages(string host) => [];
+
+    [Fact]
+    public void A_print_server_that_knows_our_queue_and_refuses_a_made_up_one_confirms()
+    {
+        using FakeQueueChecker server = FakeQueueChecker.Knowing("PS-ABCDEF-P1");
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-ABCDEF-P1" };
+
+        ConnectionCheck check = JobSender.CheckConnection(settings, Short, NoPages);
+
+        Assert.True(check.Confirmed);
+        Assert.Equal("The print server at 127.0.0.1 answered and knows the queue PS-ABCDEF-P1. Nothing was sent to the laser.", check.Message);
+        Assert.Equal("PS-ABCDEF-P1 " + JobSender.MadeUpQueueName, string.Join(" ", server.Asked));
+    }
+
+    [Fact]
+    public void The_check_cancels_what_it_opened_and_sends_nothing_else()
+    {
+        using FakeQueueChecker server = FakeQueueChecker.Knowing("PS-ABCDEF-P1");
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-ABCDEF-P1" };
+
+        JobSender.CheckConnection(settings, Short, NoPages);
+        server.Dispose();               // waits for the last conversation to finish
+
+        Assert.Equal(1, server.Aborted);
+        Assert.Empty(server.Unexpected);
+    }
+
+    [Fact]
+    public void A_print_server_that_does_not_know_the_queue_fails_the_check()
+    {
+        using FakeQueueChecker server = FakeQueueChecker.Knowing("PS-ABCDEF-P1");
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-WRONG1-P1" };
+
+        IOException error = Assert.Throws<IOException>(() => JobSender.CheckConnection(settings, Short, NoPages));
+
+        Assert.Contains("did not accept the queue name PS-WRONG1-P1", error.Message);
+        Assert.Equal("PS-WRONG1-P1", string.Join(" ", server.Asked));          // no point asking further
+    }
+
+    [Fact]
+    public void A_machine_that_accepts_any_queue_name_does_not_confirm()
+    {
+        // What happened on Chris's network on 2026-12-04: a Windows PC at the laser's address said
+        // yes to the invented queue "PS-12345-P1", and the check went green. It must not.
+        using FakeQueueChecker windowsPc = FakeQueueChecker.AcceptingAnything();
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = windowsPc.Port, LprQueue = "PS-12345-P1" };
+
+        ConnectionCheck check = JobSender.CheckConnection(settings, Short, NoPages);
+
+        Assert.False(check.Confirmed);
+        Assert.Equal(
+            "Something at 127.0.0.1 takes print jobs, but it accepts any queue name, even a made-up one, so that proves " +
+            "nothing. Its own page does not show PS-12345-P1 either. This may not be the laser's print server. " +
+            "Check the address and the queue name.", check.Message);
+    }
+
+    [Fact]
+    public void A_print_server_that_accepts_any_name_still_confirms_if_its_own_page_shows_our_queue()
+    {
+        // In case the TRENDnet box turns out not to check names: its setup page is then the evidence.
+        using FakeQueueChecker server = FakeQueueChecker.AcceptingAnything();
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-ABCDEF-P1" };
+
+        ConnectionCheck check = JobSender.CheckConnection(settings, Short, _ => ["PS-ABCDEF-P1"]);
+
+        Assert.True(check.Confirmed);
+        Assert.Contains("its own page shows the queue PS-ABCDEF-P1", check.Message);
+    }
+
+    [Fact]
+    public void If_its_page_shows_a_different_queue_name_the_message_says_which()
+    {
+        using FakeQueueChecker server = FakeQueueChecker.AcceptingAnything();
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-abcdef-P1" };
+
+        ConnectionCheck check = JobSender.CheckConnection(settings, Short, _ => ["PS-ABCDEF-P1"]);
+
+        Assert.False(check.Confirmed);                              // capital letters matter
+        Assert.Contains("Its own page shows PS-ABCDEF-P1 instead.", check.Message);
+    }
+
+    [Fact]
+    public void The_pages_are_only_read_when_the_queue_answers_settle_nothing()
+    {
+        using FakeQueueChecker server = FakeQueueChecker.Knowing("PS-ABCDEF-P1");
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-ABCDEF-P1" };
+        bool pagesRead = false;
+
+        JobSender.CheckConnection(settings, Short, _ =>
+        {
+            pagesRead = true;
+            return [];
+        });
+
+        Assert.False(pagesRead);
+    }
+
+    [Fact]
+    public void Some_other_machine_that_takes_the_connection_but_is_not_a_print_server_fails_the_check()
+    {
+        // What happened on Chris's network: a Windows PC sat at the laser's address and accepted
+        // the connection. It says nothing back, which a print server never does.
+        using FakePrintServer notAPrintServer = FakePrintServer.Raw();
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = notAPrintServer.Port, LprQueue = "PS-ABCDEF-P1" };
+
+        IOException error = Assert.Throws<IOException>(() => JobSender.CheckConnection(settings, Short));
+
+        Assert.Contains("does not answer like a print server", error.Message);
+        Assert.Contains("Check the address", error.Message);
+    }
+
+    [Fact]
+    public void Nothing_listening_fails_the_check_and_says_where()
     {
         int closedPort = PortWithNothingListening();
-        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = closedPort };
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = closedPort, LprQueue = "PS-ABCDEF-P1" };
 
-        IOException error = Assert.Throws<IOException>(() => JobSender.CheckConnection(settings));
+        IOException error = Assert.Throws<IOException>(() => JobSender.CheckConnection(settings, Short));
 
         Assert.Contains($"Could not reach 127.0.0.1 on port {closedPort}", error.Message);
     }
 
-    [Fact]
-    public void CheckConnection_does_not_need_the_queue_name()
+    [Theory]
+    [InlineData("PS-XXXXXX-P1")]
+    [InlineData("")]
+    public void Without_a_real_queue_name_the_check_cannot_confirm_and_says_so(string queue)
     {
-        // The placeholder queue name stops Send, but the address can still be checked.
         using FakePrintServer server = FakePrintServer.Raw();
-        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port };
+        LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = queue };
 
-        Assert.StartsWith("Reached 127.0.0.1", JobSender.CheckConnection(settings));
+        ConnectionCheck check = JobSender.CheckConnection(settings, Short);
+        server.WaitUntilDone();
+
+        Assert.False(check.Confirmed);
+        Assert.Contains("the queue name is not set", check.Message);
+        Assert.Empty(server.Data);                  // connected and hung up, nothing written
+    }
+
+    [Fact]
+    public void Raw_can_only_say_that_something_answers()
+    {
+        using FakePrintServer server = FakePrintServer.Raw();
+        LaserSettings settings = new() { Host = "127.0.0.1", SendMethod = "raw", RawPort = server.Port };
+
+        ConnectionCheck check = JobSender.CheckConnection(settings, Short);
+        server.WaitUntilDone();
+
+        Assert.False(check.Confirmed);
+        Assert.Contains($"Something answers at 127.0.0.1 on port {server.Port}", check.Message);
+        Assert.Empty(server.Data);
     }
 
     [Fact]

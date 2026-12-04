@@ -37,6 +37,24 @@ XML. One root element, then settings, layers, and shapes as siblings.
 - `FormatVersion="1"` is `.lbrn2`. `FormatVersion="0"` is the older `.lbrn`,
   which spells geometry out differently. The reader rejects it with a message to
   re-save as `.lbrn2`.
+- `CurrentPage` and `Page0Name` belong to LightBurn 2.2's pages: one file can
+  hold several pages, shown as tabs. How they are stored, from Chris's two-page
+  and three-page files (2026-12-04, both kept as fixtures):
+  - The first page's name is the root attribute `Page0Name`, and its shapes
+    are the ordinary top-level `Shape` elements. There is no `Page1Name`.
+  - Every further page is a top-level
+    `<Shape Type="Group" SubType="Page" Name="Page 2">` with an identity
+    `XForm` and that page's shapes in its `Children`, in page order.
+  - `CurrentPage` counts from 0 and is the page that was showing at the save
+    (`1` in the two-page file saved on page 2, `2` in the three-page file).
+  - The `Thumbnail` shows only the current page.
+  - Copies on another page share point lists by `VertID` / `PrimID` like any
+    other copy.
+  Our reader reads every page's shapes into the layers together, so a file
+  with more than one page is refused (decisions D40, D47). The page count is
+  `Page0Name` plus the page groups. Two nets sit under that: `Page1Name`,
+  `Page2Name`, ... count if they ever appear, and a `CurrentPage` past the
+  pages found counts as more pages.
 - `DeviceName` is the LightBurn device the file was saved with. "No Machine"
   means LightBurn had no device set up (seen in Chris's first file). The
   converter adds a note for that, because the drawing's place on the table
@@ -202,12 +220,11 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
   and LightBurn does not rewrite them when the origin changes.
 - Consequence: with the device at back left, the right setting is
   `lightBurnOrigin: topLeft`, which is also the laser's own home corner, so
-  LightBurn's numbers and the laser's agree with no flip at all. Until that is
-  set, a job from such a file is upside down compared with LightBurn's screen.
-  **Not changed yet.** Still unseen: which flag LightBurn wrote for back left
-  (expected `MirrorY`). Once the re-saved file has been read, the plan is to
-  check the file's flags against the setting and warn only when they disagree,
-  instead of warning whenever a flag is set.
+  LightBurn's numbers and the laser's agree with no flip at all.
+- Done on 2026-12-04 (decisions D41): `topLeft` is the default, and the reader
+  warns only when the file's flags disagree with the setting. Neither flag set
+  is taken as "saved for front left"; any flag set as "some other corner".
+  Still unseen: which flag LightBurn writes for back left (expected `MirrorY`).
 
 ## From shapes to laser work
 
@@ -277,6 +294,10 @@ LightBurn (below).
   in millimetres even when `units.distance` names inches.** We use `filename`,
   `modified`, `shape_count`, `device.name`, and `workspace.machine_size` read as
   millimetres, for the machine setup check (decisions D37).
+- **Nothing in the API mentions windows, instances, documents or pages.** The
+  port is fixed, so with two LightBurn windows open only one can be answering,
+  and the API does not say which. That is why following stops when more than
+  one LightBurn is running (decisions D40).
 - **Nothing reports the device's origin corner.** `/api/status` (capability
   `state`, which we do not ask for) adds only `connected`, `device_name`,
   `supports_z` and `supports_overrides`.

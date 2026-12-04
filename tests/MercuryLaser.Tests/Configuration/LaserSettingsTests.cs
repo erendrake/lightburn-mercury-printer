@@ -17,7 +17,7 @@ public class LaserSettingsTests
         Assert.Equal(500, settings.Dpi);
         Assert.Equal(635, settings.WorkspaceWidthMm);
         Assert.Equal(458, settings.WorkspaceHeightMm);
-        Assert.Equal("bottomLeft", settings.LightBurnOrigin);
+        Assert.Equal("topLeft", settings.LightBurnOrigin);        // "back left" in LightBurn: the laser's home corner
         Assert.Null(settings.MoveTopLeftToXmm);
     }
 

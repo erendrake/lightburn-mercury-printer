@@ -19,8 +19,14 @@ namespace LaserSend;
 /// LightBurn saved in the file, and the details: where the drawing sits on the table and
 /// anything that was skipped. The Send button is the wide green one along the bottom.
 ///
+/// On the right is a picture of the job on the laser's table (<see cref="JobPictureView"/>),
+/// with LightBurn's own picture under it. Anything skipped or changed in the drawing shows
+/// in an amber strip. Before sending, one question covers whatever needs a second thought
+/// (<see cref="SendConcerns"/>), and every send is written to a log (<see cref="SendLog"/>).
+///
 /// While following, it also checks that the machine set up in LightBurn matches the
-/// laser. If it does not, a red strip says so and Send asks before going ahead.
+/// laser. If it does not, a red strip says so and Send asks before going ahead. If more
+/// than one LightBurn window is open, nothing can be sent until all but one are closed.
 ///
 /// Colors follow Windows' light or dark setting (see <see cref="Theme"/>). The Settings
 /// button opens <see cref="SettingsForm"/>, where the laser's network address is set.
@@ -41,29 +47,40 @@ internal sealed class MainForm : Form
     /// <summary>Space between the panels.</summary>
     private const int PanelGap = 12;
 
+    // The picture takes a share of the window's width, so it grows when the window does,
+    // between these two widths.
+    private const int NarrowestPicture = 340;
+    private const int WidestPicture = 580;
+    private const int PictureShareOfWidthPercent = 30;
+    private const int CardPadding = 10;
+    private const int TableLabelRoom = 26;      // the same room JobPictureView leaves for its labels
+
     // ---- the bar across the top: plain Windows controls, so it matches the title bar ----
     private readonly Button _open = new()
     {
         Text = "Open LightBurn file...", AutoSize = true, Padding = new Padding(10, 3, 10, 3), Font = Theme.BoldFont,
     };
     private readonly Button _settings = new() { Text = "Settings...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
-    private readonly CheckBox _follow = new() { Text = "Follow LightBurn", AutoSize = true, Margin = new Padding(14, 9, 0, 0) };
+    private readonly CheckBox _follow = new() { Text = "Follow LightBurn", AutoSize = true, Margin = new Padding(16, 9, 0, 0) };
     private readonly Label _fileLabel = new()
     {
-        Text = "No file open", AutoSize = true, Margin = new Padding(18, 10, 0, 0), Font = Theme.BoldFont, UseMnemonic = false,
+        Text = "No file open", AutoSize = true, Margin = new Padding(20, 11, 0, 0), Font = Theme.BoldFont, UseMnemonic = false,
     };
     private readonly Panel _barEdge = new() { Dock = DockStyle.Top, Height = 1 };
 
     // ---- messages. Each hides itself when it has nothing to say, except the status line. ----
 
     /// <summary>The machine in LightBurn does not match the laser. Tall enough for two lines.</summary>
-    private readonly MessageStrip _setupNote = new(DockStyle.Top, height: 52, hideWhenEmpty: true);
+    private readonly MessageStrip _setupNote = new(DockStyle.Top, MessageStrip.TwoLines, hideWhenEmpty: true);
+
+    /// <summary>Something in the drawing was skipped, changed or cannot be trusted.</summary>
+    private readonly MessageStrip _warningNote = new(DockStyle.Top, MessageStrip.TwoLines, hideWhenEmpty: true);
 
     /// <summary>What LightBurn is doing.</summary>
-    private readonly MessageStrip _lightBurnNote = new(DockStyle.Top, height: 32, hideWhenEmpty: true);
+    private readonly MessageStrip _lightBurnNote = new(DockStyle.Top, MessageStrip.OneLine, hideWhenEmpty: true);
 
     /// <summary>Ready, sending, sent or not sent. Always there, just above the Send button.</summary>
-    private readonly MessageStrip _status = new(DockStyle.Bottom, height: 32, hideWhenEmpty: false);
+    private readonly MessageStrip _status = new(DockStyle.Bottom, MessageStrip.OneLine, hideWhenEmpty: false);
 
     // ---- the body ----
     private readonly PenListView _pens = new() { Dock = DockStyle.Fill };
@@ -73,10 +90,19 @@ internal sealed class MainForm : Form
         Dock = DockStyle.Fill,
         Text = "Open a LightBurn file, drag one onto this window, or tick Follow LightBurn.",
     };
+    /// <summary>The job on the laser's table: what will actually be worked, and where.</summary>
+    private readonly JobPictureView _jobPicture = new() { Dock = DockStyle.Top, Height = 280 };
+
+    /// <summary>LightBurn's own small picture of the drawing, under the picture of the job.</summary>
     private readonly PictureBox _thumbnail = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom };
+    private readonly Label _thumbnailCaption = new()
+    {
+        Text = "As saved in LightBurn", Dock = DockStyle.Bottom, Height = 30,
+        TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.PaperCaption,
+    };
 
     /// <summary>Holds the picture and its gap to the list. Hidden when the file has no picture.</summary>
-    private readonly Panel _preview = new() { Dock = DockStyle.Right, Width = 320 + PanelGap, Padding = new Padding(PanelGap, 0, 0, 0), Visible = false };
+    private readonly Panel _preview = new() { Dock = DockStyle.Right, Width = NarrowestPicture + PanelGap, Padding = new Padding(PanelGap, 0, 0, 0), Visible = false };
 
     /// <summary>The big green button along the bottom: the one control that reaches the laser.</summary>
     private readonly Button _send = new() { Text = "Send to laser", Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat, Font = Theme.SendFont };
@@ -91,11 +117,17 @@ internal sealed class MainForm : Form
     private bool _askingLightBurn;          // a question to LightBurn is in flight
     private bool _settingFollowBox;         // we are ticking the box ourselves, not the person
     private bool _showingProblem;           // the details box holds an error, not a job
+    private bool _jobReady;                 // a file is loaded and converted without trouble
+    private bool _sending;                  // a job is on its way to the laser
+    private string? _blockReason;           // why nothing may be sent right now, if so
+    private string? _notReadyReason;        // what is missing from the settings before anything can be sent
     private string? _setupProblem;          // what is wrong with LightBurn's machine, if anything is
+    private bool _unsavedChanges;           // LightBurn has changes to the drawing that are not in the file
+    private readonly SendLog _sendLog = new(SendLog.DefaultFolder);
 
     public MainForm(string? initialFile)
     {
-        _follower = new LightBurnFollower(_lightBurnApi);
+        _follower = new LightBurnFollower(_lightBurnApi, LightBurnWindows.Count);
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96f, 96f);
@@ -103,8 +135,8 @@ internal sealed class MainForm : Form
         Text = ApplicationName;
         Icon = LoadIcon() ?? Icon;
         Font = Theme.BodyFont;
-        ClientSize = new Size(1080, 720);
-        MinimumSize = new Size(820, 560);
+        ClientSize = new Size(1200, 800);
+        MinimumSize = new Size(940, 640);
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
 
@@ -116,33 +148,37 @@ internal sealed class MainForm : Form
         bar.Controls.Add(_follow);
         bar.Controls.Add(_fileLabel);
 
-        // The picture sits on a white card with an edge, like a sheet of paper.
-        Label previewCaption = new()
+        // The pictures sit on a white card with an edge, like a sheet of paper. From the top:
+        // a heading, the job on the laser's table, then LightBurn's own picture and its caption.
+        Label tableCaption = new()
         {
-            Text = "As saved in LightBurn", Dock = DockStyle.Bottom, Height = 24,
+            Text = "What the laser will do", Dock = DockStyle.Top, Height = 32, Font = Theme.BoldFont,
             TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.PaperCaption,
         };
-        Panel card = new() { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(10), BackColor = Theme.PaperBack };
+        Panel card = new() { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(CardPadding), BackColor = Theme.PaperBack };
         card.Controls.Add(_thumbnail);
-        card.Controls.Add(previewCaption);
+        card.Controls.Add(_thumbnailCaption);
+        card.Controls.Add(_jobPicture);
+        card.Controls.Add(tableCaption);
         _preview.Controls.Add(card);
 
-        Panel detailsHolder = new() { Dock = DockStyle.Bottom, Height = 150 + PanelGap, Padding = new Padding(0, PanelGap, 0, 0) };
+        Panel detailsHolder = new() { Dock = DockStyle.Bottom, Height = 176 + PanelGap, Padding = new Padding(0, PanelGap, 0, 0) };
         detailsHolder.Controls.Add(_details);
 
         _send.FlatAppearance.BorderSize = 1;
-        Panel sendHolder = new() { Dock = DockStyle.Bottom, Height = 64 + PanelGap, Padding = new Padding(0, PanelGap, 0, 0) };
+        Panel sendHolder = new() { Dock = DockStyle.Bottom, Height = 70 + PanelGap, Padding = new Padding(0, PanelGap, 0, 0) };
         sendHolder.Controls.Add(_send);
 
         // Everything under the bar sits inside a margin, so nothing touches the window's edge.
         // Docked controls claim their edges in reverse order of adding: the Send button
-        // along the bottom, the status line above it, the two message strips at the top
-        // (the machine warning first), the picture on the right, the details under the
-        // list. The pen list fills what is left.
+        // along the bottom, the status line above it, the three message strips at the top
+        // (the machine warning first, then LightBurn, then things to check in the drawing),
+        // the pictures on the right, the details under the list. The pen list fills what is left.
         Panel body = new() { Dock = DockStyle.Fill, Padding = new Padding(OuterMargin, PanelGap, OuterMargin, OuterMargin) };
         body.Controls.Add(_pens);
         body.Controls.Add(detailsHolder);
         body.Controls.Add(_preview);
+        body.Controls.Add(_warningNote);
         body.Controls.Add(_lightBurnNote);
         body.Controls.Add(_setupNote);
         body.Controls.Add(_status);
@@ -153,7 +189,6 @@ internal sealed class MainForm : Form
         Controls.Add(bar);
         ResumeLayout(performLayout: true);
 
-        SetSendEnabled(false);
         ShowStatus("", MessageKind.Neutral);
         ApplyColors();
 
@@ -181,6 +216,19 @@ internal sealed class MainForm : Form
             _lightBurnApi.Dispose();
             _thumbnail.Image?.Dispose();
         };
+    }
+
+    /// <summary>Lets the picture grow with the window: a share of the width, within limits.</summary>
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        int share = ClientSize.Width * PictureShareOfWidthPercent / 100;
+        int width = Math.Clamp(share, LogicalToDeviceUnits(NarrowestPicture), LogicalToDeviceUnits(WidestPicture));
+        _preview.Width = width + LogicalToDeviceUnits(PanelGap);
+
+        // The table picture is as wide as the card allows and exactly as tall as the table needs.
+        int insideCard = width - 2 * LogicalToDeviceUnits(CardPadding) - 2;
+        _jobPicture.Height = JobPictureView.HeightFor(insideCard, LogicalToDeviceUnits(TableLabelRoom));
     }
 
     /// <summary>The icon for the title bar, carried inside the program. Null if it is missing.</summary>
@@ -231,6 +279,7 @@ internal sealed class MainForm : Form
             LaserSettings settings = LaserSettings.Load(null);
             _state.ApplyTo(settings);           // where the laser is, if set on the Settings page
             LaserJob job = DrawingConverter.ConvertFile(settings, _path);
+            _notReadyReason = JobSender.WhyNotReady(settings);
             ShowJob(job);
             return (settings, job);
         }
@@ -244,13 +293,29 @@ internal sealed class MainForm : Form
     private void ShowJob(LaserJob job)
     {
         _pens.ShowPens(job.Pens);
-        IEnumerable<string> lines = job.Notes.Select(note => "Note: " + note).Prepend("").Prepend(job.Placement);
-        _details.Text = string.Join(Environment.NewLine, lines);
+
+        // Things to check come first and are marked, then the plain notes.
+        IEnumerable<string> checks = job.Warnings.Select(warning => "Check: " + warning);
+        IEnumerable<string> notes = job.Notes.Except(job.Warnings).Select(note => "Note: " + note);
+        _details.Text = string.Join(Environment.NewLine, [job.Placement, "", .. checks, .. notes]);
         _showingProblem = false;
         ColorDetails();
+
+        _warningNote.ShowMessage(job.Warnings.Count switch
+        {
+            0 => "",
+            1 => job.Warnings[0],
+            _ => $"{job.Warnings.Count} things to check before sending. They are listed below, each marked \"Check\".",
+        }, MessageKind.Warning);
+
+        _jobPicture.ShowPicture(job.Picture);
         ShowThumbnail(job.Thumbnail);
-        SetSendEnabled(true);
-        ShowStatus("Ready. Check the list, then click Send to laser.", MessageKind.Ready);
+        _preview.Visible = true;
+        _jobReady = true;
+        UpdateSendButton();
+        if (_blockReason is not null) ShowStatus(BlockedStatus, MessageKind.Error);
+        else if (_notReadyReason is not null) ShowStatus($"Not ready to send. {_notReadyReason} Click Settings.", MessageKind.Warning);
+        else ShowStatus("Ready. Check the list, then click Send to laser.", MessageKind.Ready);
     }
 
     private void ShowProblem(string message)
@@ -259,8 +324,12 @@ internal sealed class MainForm : Form
         _details.Text = "This file can't be sent:" + Environment.NewLine + Environment.NewLine + message;
         _showingProblem = true;
         ColorDetails();
+        _warningNote.ShowMessage("", MessageKind.Warning);
+        _jobPicture.ShowPicture(null);
         ShowThumbnail(null);
-        SetSendEnabled(false);
+        _preview.Visible = false;
+        _jobReady = false;
+        UpdateSendButton();
         ShowStatus("", MessageKind.Neutral);
     }
 
@@ -270,7 +339,7 @@ internal sealed class MainForm : Form
         Image? previous = _thumbnail.Image;
         _thumbnail.Image = png is null ? null : LoadPicture(png);
         previous?.Dispose();
-        _preview.Visible = _thumbnail.Image is not null;
+        _thumbnailCaption.Visible = _thumbnail.Image is not null;
     }
 
     private static Image? LoadPicture(byte[] png)
@@ -292,28 +361,47 @@ internal sealed class MainForm : Form
 
     private async Task SendAsync()
     {
-        if (_setupProblem is not null && !ConfirmSendWithWrongMachine(_setupProblem)) return;
+        // Look again right now: a second LightBurn window may have been opened since the last look.
+        if (_follow.Checked && LightBurnWindows.Count() is int windows and > 1)
+        {
+            BlockSending(LightBurnFollower.SeveralWindowsMessage(windows));
+            ShowLightBurnNote(_blockReason!, MessageKind.Error);
+        }
+        if (_blockReason is not null) return;
 
         (LaserSettings Settings, LaserJob Job)? prepared = Prepare();     // re-read, so we send what was last saved
-        if (prepared is null) return;
+        if (prepared is null || _path is not string path) return;
         (LaserSettings settings, LaserJob job) = prepared.Value;
 
-        SetSendEnabled(false);
+        // One question for everything worth a second thought, with No as the answer if Enter is hit.
+        IReadOnlyList<string> concerns = SendConcerns.For(
+            _setupProblem, _follow.Checked && _unsavedChanges, Path.GetFileName(path),
+            _sendLog.SentJustNow(job.Bytes, SendConcerns.JustSentWindow));
+        if (concerns.Count > 0 && !Confirm(SendConcerns.Question(concerns))) return;
+
+        string target = $"{settings.Host} ({JobSender.Describe(settings)})";
+
+        _sending = true;
+        UpdateSendButton();
         _open.Enabled = false;
         _settings.Enabled = false;
         ShowStatus("Sending...", MessageKind.Neutral);
         try
         {
             await Task.Run(() => JobSender.Send(settings, job.Bytes));
+            _sendLog.Record(path, job.Bytes, job.Report, target, sent: true, "Sent");
             ShowStatus($"Sent at {DateTime.Now:t}. Press Start on the laser.", MessageKind.Good);
         }
         catch (Exception e)
         {
-            ShowStatus("Not sent: " + (e.InnerException?.Message ?? e.Message), MessageKind.Error);
+            string why = e.InnerException?.Message ?? e.Message;
+            _sendLog.Record(path, job.Bytes, job.Report, target, sent: false, why);
+            ShowStatus("Not sent: " + why, MessageKind.Error);
         }
         finally
         {
-            SetSendEnabled(true);
+            _sending = false;
+            UpdateSendButton();
             _open.Enabled = true;
             _settings.Enabled = true;
         }
@@ -330,13 +418,15 @@ internal sealed class MainForm : Form
             return;
         }
         using SettingsForm page = new(_state, fromFile);
-        if (page.ShowDialog(this) == DialogResult.OK) ShowStatus("Settings saved.", MessageKind.Good);
+        if (page.ShowDialog(this) != DialogResult.OK) return;
+
+        if (_path is null) ShowStatus("Settings saved.", MessageKind.Good);
+        else Prepare();                         // read again with the new settings: Ready, or what is still missing
     }
 
-    /// <summary>The machine in LightBurn does not match the laser. Sending is still possible, but only on purpose.</summary>
-    private bool ConfirmSendWithWrongMachine(string problem)
+    /// <summary>Asks a yes-or-no question about sending. No is the default, so sending is always on purpose.</summary>
+    private bool Confirm(string question)
     {
-        string question = problem + Environment.NewLine + Environment.NewLine + "Send to the laser anyway?";
         DialogResult answer = MessageBox.Show(this, question, ApplicationName,
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
         return answer == DialogResult.Yes;
@@ -389,6 +479,8 @@ internal sealed class MainForm : Form
         SetFollowBox(false);
         ShowLightBurnNote("", MessageKind.Neutral);
         ShowSetupProblem(null);                 // not following, so LightBurn's machine is not known
+        BlockSending(null);                     // a file opened by hand is that file, whatever LightBurn has open
+        _unsavedChanges = false;
         if (remember && _state.FollowLightBurn)
         {
             _state.FollowLightBurn = false;
@@ -429,8 +521,11 @@ internal sealed class MainForm : Form
                 StopFollowing(remember: false);
                 break;
         }
+        _unsavedChanges = update.State == FollowState.FileFound && update.HasUnsavedChanges;
+        bool severalWindows = update.State == FollowState.SeveralWindows;
         bool allIsWell = update.State == FollowState.FileFound && !update.HasUnsavedChanges;
-        ShowLightBurnNote(update.Message, allIsWell ? MessageKind.Good : MessageKind.Warning);
+        ShowLightBurnNote(update.Message, severalWindows ? MessageKind.Error : allIsWell ? MessageKind.Good : MessageKind.Warning);
+        BlockSending(severalWindows ? update.Message : null);
 
         // Only a real answer from LightBurn changes the verdict on its machine. If LightBurn
         // has been closed since, the last verdict stands: the file was still drawn on that machine.
@@ -470,8 +565,31 @@ internal sealed class MainForm : Form
         _setupNote.ShowMessage(problem ?? "", MessageKind.Error);
     }
 
-    private void SetSendEnabled(bool enabled)
+    private const string BlockedStatus = "Nothing can be sent until only one LightBurn window is open.";
+
+    /// <summary>
+    /// Stops sending, or allows it again when <paramref name="reason"/> is null. Used while
+    /// more than one LightBurn window is open, when it is not clear which drawing is meant.
+    /// </summary>
+    private void BlockSending(string? reason)
     {
+        if (reason == _blockReason) return;
+        bool wasBlocked = _blockReason is not null;
+        _blockReason = reason;
+        UpdateSendButton();
+
+        if (reason is not null) ShowStatus(BlockedStatus, MessageKind.Error);
+        else if (wasBlocked && _path is not null) Prepare();           // read the file again and say "Ready"
+        else if (wasBlocked) ShowStatus("", MessageKind.Neutral);
+    }
+
+    /// <summary>
+    /// The Send button works only with a good file loaded, settings that can reach the laser,
+    /// nothing blocking, and no job on its way.
+    /// </summary>
+    private void UpdateSendButton()
+    {
+        bool enabled = _jobReady && !_sending && _blockReason is null && _notReadyReason is null;
         _send.Enabled = enabled;
         _send.BackColor = enabled ? Theme.SendBack : Theme.SendDisabledBack;
         _send.ForeColor = enabled ? Theme.SendText : Theme.SendDisabledText;
@@ -497,7 +615,7 @@ internal sealed class MainForm : Form
         _setupNote.Recolor();
         _lightBurnNote.Recolor();
         _status.Recolor();
-        SetSendEnabled(_send.Enabled);
+        UpdateSendButton();
     }
 
     /// <summary>Windows switched between light and dark (or changed its colors) while the window was open.</summary>

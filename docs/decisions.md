@@ -94,8 +94,8 @@ to convert it to a path.
 The drawing's position in LightBurn's workspace is its position on the table.
 No "current position" or "user origin" modes.
 This requires the LightBurn device to be 635 x 458 mm. The corner LightBurn
-measures from is a setting (`lightBurnOrigin`, default bottom left) so a mirrored
-first job is a one-word fix.
+measures from is a setting (`lightBurnOrigin`). Its default was bottom left
+until D41 made it back left.
 
 ## Process
 
@@ -176,7 +176,7 @@ Choices inside this:
 Chris asked whether the API could create the device. It cannot: the API reads
 state and project data, changes layer cut settings, and imports files. It has
 nothing for devices. The route instead: create the device once in LightBurn
-(635 x 458 mm, origin bottom left), export it from the Devices window, keep that
+(635 x 458 mm, origin back left, see D41), export it from the Devices window, keep that
 file in the repo, and import it on dad's PC. Not done yet.
 
 ### D35. The window follows Windows' light or dark setting, and nothing touches its edge (Chris)
@@ -248,8 +248,7 @@ LightBurn uses for inches ("in", "inch" and "inches" are recognised).
 Dad needs to be able to fix the laser's address without editing a file. The
 window has a Settings button that opens a small page with three things: the
 print server's address, its queue name, and LPR or raw. A "Check connection"
-button connects to the print server and hangs up without sending anything, so
-it proves the address and port but not the queue name.
+button tests them without sending a job (D42).
 - **Where it is saved:** in `LocalState` (`%LocalAppData%\LaserSend\state.json`),
   not in `pattern.json`. These three values belong to one network, and
   `pattern.json` is replaced every time a new copy of the program is installed.
@@ -268,10 +267,148 @@ Cost: the address can now come from two places. The page shows what is in use.
 ### D39. The icon
 A laser head firing down onto wood, with a spark and the line already cut.
 Drawn by `tools/make_icon.py` (Pillow) into `src/LaserSend/LaserSend.ico`, sizes
-16 to 256. Sizes of 32 and under use a simpler version. The `.ico` is checked
-in; the script only needs running if the drawing changes.
+16 to 256. Sizes of 32 and under use a simpler version. The same script writes
+each size as its own PNG into `assets/` (Chris asked for them in the repo), for
+a shortcut, a README or a Mac build later. The program itself uses only the
+`.ico`. All of it is checked in; the script only needs running if the drawing
+changes.
 
-### D23. Send straight to the print server; no Windows printer
+### D40. Block when it is not clear which drawing is meant (Chris)
+Chris asked whether to flag, offer a choice, or block when several LightBurn
+windows or documents are open, and chose block. Two cases:
+- **More than one LightBurn window.** Each LightBurn window is a running copy
+  of its own with one drawing (File > New Window starts another). LightBurn's
+  API listens on one fixed port, so only one window answers, and nothing says
+  which. While Follow LightBurn is ticked and more than one LightBurn is
+  running, the window shows a red note, turns the Send button off, and asks
+  LightBurn nothing. It clears by itself when one window is left. The count is
+  checked again at the moment Send is clicked. Counting is by running programs
+  named `LightBurn` (`LightBurnWindows`). A file opened by hand is not blocked:
+  that choice was explicit.
+- **More than one page in the file.** LightBurn 2.2 files can hold several
+  pages (the tabs in LightBurn). We do not know how the file says which shape
+  is on which page, so the reader would pile every page into one job. A file
+  that lists more than one page is refused with a message naming the pages.
+A choice list was not built: with two windows the API can only speak for one
+of them, so there is nothing reliable to choose between.
+Not verified: that the program is called `LightBurn` on dad's PC (the
+`mercury lightburn` command prints the count, which shows it), which window
+answers the API when two are open. How a real multi-page file lists its pages
+was assumed here (`Page0Name`, `Page1Name`, ...) and the assumption was wrong:
+see D47.
+
+### D41. LightBurn's origin is back left (Chris)
+Chris set his LightBurn device's origin to back left, and said that is what dad
+would pick too. Back left is the laser's own home corner, so with it LightBurn's
+numbers are the laser's numbers: x to the right, y toward the front, nothing
+flipped. `lightBurnOrigin` now defaults to `topLeft` in the code and in
+`pattern.json`.
+The old warning ("saved with a mirrored device origin") fired on every file
+from such a device. It is replaced by a comparison: the file's `MirrorX` /
+`MirrorY` flags say whether it was saved for front left (neither set) or for
+some other corner, and a note appears only when that disagrees with the
+setting. The note tells the person to open the file in LightBurn with the laser
+chosen, check it, and save it again.
+Limits: which flag goes with which corner is still not verified, so a file
+saved for back right would not be told apart from back left. And nothing has
+been cut yet, so "back left needs no flip" rests on LightBurn's own before and
+after pictures (lightburn-file-format.md, "Coordinates"), not on the laser.
+
+### D42. Check connection asks the print server a real question (Chris)
+The first version only opened a connection. On Chris's network a Windows PC sat
+at the laser's address and accepted it, so the check said all was well.
+The second version named the queue and read the one-byte answer. The same
+Windows PC said yes to an invented queue name ("PS-12345-P1") and the check went
+green again. So a "yes" alone proves nothing: some machines accept any name.
+The check now, for LPR, in up to three steps:
+1. Name our queue and read the answer, then cancel with LPD's "abort job"
+   before any file is announced. No answer or "no" is red.
+2. Do the same with a made-up queue name. "No" to that and "yes" to ours means
+   the machine really knows our queue: green.
+3. If it says yes to the made-up name too, read the machine's own web pages for
+   our queue name (`QueueNameFinder`). Found: green. Not found: amber, with a
+   message that it accepts any name and may not be the laser's print server.
+Amber also when the queue name is not set yet, or the method is Raw: then all
+that can be said is that something accepts connections.
+No job is sent at any step.
+Cost and unknowns: this opens a job on the print server (twice, in step 2) and
+cancels it. That is the same first step every real send makes, but it has not
+been tried on the TRENDnet box. The first use on site should be watched: the
+laser should do nothing. Whether the TRENDnet box refuses unknown names is not
+known. If it accepts any name, green then depends on step 3, which depends on
+its pages being readable (D45). If neither works on the real box, the check
+will sit at amber for a correct setup, and will need rethinking with the box
+in hand.
+
+### D43. "Ready" only when a job could actually go (Chris)
+The status line said "Ready" with the placeholder queue name still in place,
+where Send would have been refused. Now the settings are checked when a file is
+loaded (`JobSender.WhyNotReady`): no address, or no real queue name for LPR,
+gives an amber "Not ready to send. ... Click Settings." and a gray Send button.
+Saving the Settings page loads the file again, so the line updates.
+This looks at the settings only. A queue name that is filled in but wrong still
+says Ready; Check connection is what catches that.
+
+### D44. Larger text, a picture that grows, and a plainer Settings page (Chris)
+- Text is 12 pt (was 10), the Send button 18 pt. Strip heights, list columns
+  and the details box grew to match.
+- The picture takes 30 % of the window's width, between 340 and 580 px, so it
+  grows when the window does.
+- Chris disliked how Windows marks the text box being typed in (a colored
+  underline). The Settings page now uses its own box (`FieldBox`): a thin edge
+  all round that becomes a thicker one in Windows' highlight color. The page
+  sizes itself to its contents instead of leaving a gap, and has a line above
+  Save and Cancel.
+
+### D45. "Find it for me" reads the queue name off the print server (Chris)
+Chris asked why the program could not get the queue name itself. It can try.
+The print server shows the name on its own setup pages, and the name has a
+fixed shape (`PS-`, six letters or digits, `-P1`). `QueueNameFinder` opens the
+front page at the address, follows the links and frames on it (same machine
+only, 25 pages at most), and takes anything of that shape. One name found is
+put in the box; none, or more than one, says so and falls back to the by-hand
+instructions. It only reads pages. Check connection then confirms the name.
+Not verified: the real box's pages have never been seen, so this is built on
+the name's shape rather than on a known page. If the page builds the name with
+script instead of carrying it in the text, or needs a password, it will find
+nothing. On site, if it finds nothing, save the System page from a browser so
+the finder can be taught where to look.
+
+### D46. Six guardrails (Chris)
+Asked what else would make this safer for dad, Chris took all six suggested:
+1. **A picture of the job on the laser's table.** `JobBuilder` hands back the
+   placed shapes in millimetres from the home corner (`JobPicture`), and the
+   window draws them on the table's outline with the home corner and the front
+   marked (`JobPictureView`). It is made from the same shapes the job is made
+   from, after placement, so a flip or an offset shows. It is not decoded from
+   the job's bytes, so it would not show a fault in the writer itself.
+   LightBurn's own picture stays, smaller, underneath.
+2. **Unsaved changes ask before sending.** While following, if LightBurn says
+   the drawing has unsaved changes, Send asks first: the laser would get the
+   last saved version.
+3. **A send log.** Every attempt is a line in
+   `%LocalAppData%\LaserSend\sent\sends.jsonl` (time, file, a fingerprint of
+   the job, size, where it went, whether it went). The last 20 jobs are kept
+   beside it as `.prn` with the report shown for each. The Settings page has a
+   "Sent jobs..." button that opens the folder. Nothing in the log can stop a
+   send: if it cannot be written it is skipped.
+4. **Double-send question.** If the very same job (same bytes) was the last
+   thing sent, within 10 minutes, Send asks before sending it again. Ten
+   minutes is a guess at "by mistake" versus "making another one"; it is
+   `SendConcerns.JustSentWindow`.
+5. **Newer LightBurn warning.** A file saved by a LightBurn newer than the one
+   the reader was checked with (2.2.02, `LightBurnConverter.NewestCheckedVersion`)
+   gets a warning. Raise the constant after checking a newer version's file.
+6. **Skipped work is loud.** Notes that mean "this may not be what you expect"
+   (skipped layers, changed speeds, origin mismatch, no machine, newer
+   LightBurn) are now the job's `Warnings`. One shows in an amber strip; more
+   than one shows a count, with each marked "Check:" at the top of the details.
+   "Read as: ..." stays a plain note.
+The three questions (machine mismatch from D37, unsaved changes, double send)
+are asked together in one box with No as the default (`SendConcerns`), so he is
+asked once.
+
+### D23. Send straight to the print server; no Windows printer### D23. Send straight to the print server; no Windows printer
 LPR (port 515) by default, raw TCP (port 9100) as the alternative. The print
 server is the existing TRENDnet TEW-P1PG.
 Why: no driver, no spooler, works the same from any PC on the network.
@@ -340,3 +477,27 @@ suggestions.
 - Whether dad needs a picture preview in LaserSend before sending.
 - What to do if the laser turns out not to honor pen changes inside engraving:
   one engrave layer per job, or one job per engrave layer sent back to back.
+
+### D47. The page block, rebuilt on real files (Chris)
+The page block of D40 never fired. Chris added a second page to his test
+drawing, and Laser Send loaded it and stacked both pages into one job. He saw
+it in the new job picture (D46): it showed shapes that LightBurn's own picture
+did not. The check had looked for `Page1Name`, a guess from a one-page file.
+LightBurn stores later pages as groups marked `SubType="Page"` instead (see
+lightburn-file-format.md).
+- **Now:** the pages are `Page0Name` plus every page group. More than one is
+  refused, with the page names in the message. Still a block, as Chris chose
+  in D40.
+- **Nets:** `Page1Name`-style attributes still count, and a `CurrentPage`
+  past the pages found counts as more pages. The second would have caught
+  this file even with the wrong guess.
+- **Fixtures:** Chris's two-page and three-page files are in the test
+  fixtures, so the real layout is what the tests run against.
+- **Possible later:** send only the current page. The files show which page
+  that is and LightBurn's picture shows the same page, so the two pictures
+  would agree. Not built: Chris asked for a block.
+Lesson kept: a guard built on an unseen file format is not a guard until a
+real file has gone through it. The same holds for the queue finder (D45) and
+the made-up-queue step (D42), which have not met the real print server.
+Also learned from these files: a device with its origin at back left saves
+`MirrorY="True"` and `MirrorX="False"`.

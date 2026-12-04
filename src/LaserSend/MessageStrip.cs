@@ -12,6 +12,15 @@ internal sealed class MessageStrip : Panel
     /// <summary>Space between the strip and its neighbor.</summary>
     private const int Gap = 8;
 
+    /// <summary>Height for a message that fits on one line.</summary>
+    public const int OneLine = 38;
+
+    /// <summary>Height for a message that may wrap onto a second line.</summary>
+    public const int TwoLines = 62;
+
+    /// <summary>Height for a longer explanation in a narrow place.</summary>
+    public const int ThreeLines = 88;
+
     private readonly Label _label = new()
     {
         Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(10, 0, 10, 0),
@@ -21,7 +30,7 @@ internal sealed class MessageStrip : Panel
     private MessageKind _kind = MessageKind.Neutral;
 
     /// <param name="dock">Top or Bottom. The gap goes on the side facing the middle of the window.</param>
-    /// <param name="height">Height of the colored part. About 32 for one line of text, 52 for two.</param>
+    /// <param name="height">Height of the colored part: <see cref="OneLine"/> or <see cref="TwoLines"/>.</param>
     /// <param name="hideWhenEmpty">Take up no room while there is nothing to say.</param>
     public MessageStrip(DockStyle dock, int height, bool hideWhenEmpty)
     {

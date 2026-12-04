@@ -10,6 +10,7 @@ the namespace.
     tests/MercuryLaser.Tests/    xUnit tests
     tools/render_job.py          decode a job to a summary and a picture
     tools/make_icon.py           draws the LaserSend icon
+    assets/                      the icon as one PNG per size (16 to 256)
     pattern.json                 settings, copied beside each program by the build
     .editorconfig                style rules
     Directory.Build.props        settings shared by every project
@@ -59,7 +60,7 @@ and a text report.
 | `LbrnPathParser` | Parses a path's two text lists |
 | `LbrnVertex`, `LbrnPrimitive` | A path point with its handles; a segment joining two points |
 | `LbrnOutlines` | Builds outlines for rectangles, ellipses and curves |
-| `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, plus notes |
+| `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, the page names, plus notes. The converter refuses a file with more than one page |
 | `LightBurnOrigin` | The corner LightBurn measures from |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
@@ -74,9 +75,10 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `LightBurnApiToken` | The per-minute token computed from the secret |
 | `OpenProjectInfo` | LightBurn's answer: file name, unsaved-changes flag, shape count, and the device |
 | `LightBurnDeviceInfo` | The device's name, working-area size and distance units, exactly as LightBurn reported them |
+| `LightBurnWindows` | Counts running copies of LightBurn. More than one means following has no single answer |
 | `MachineSetupCheck` | Decides what the reported size means (millimetres) and compares it with the settings. Returns the problem in plain words, or null |
 | `OpenFileLocator` | Turns the reported name into a path on disk |
-| `LightBurnFollower` | One look at LightBurn, turned into a `FollowUpdate`: what happened, which file, what to tell the person, and any machine setup problem |
+| `LightBurnFollower` | One look at LightBurn, turned into a `FollowUpdate`: what happened, which file, what to tell the person, and any machine setup problem. Refuses (`SeveralWindows`) when more than one LightBurn window is open |
 | `FollowState`, `FollowUpdate` | The outcome and its message |
 | `LightBurnApiException`, `LightBurnApiProblem` | What went wrong, in four kinds: not running, not authorized, declined, unexpected |
 
@@ -98,15 +100,21 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `FillRegion` | Outlines filled together, with their fill rule |
 | `JobBuilder` | Validates, checks the table bounds, engraves all fills, cuts all paths, writes the report, parks the head |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
-| `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, and the thumbnail LightBurn saved in the file |
+| `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, warnings, the picture of the job, and the thumbnail LightBurn saved in the file |
+| `JobPicture`, `PictureShape` | The placed shapes in millimetres on the laser's table, for drawing what the job will do |
+| `TableFit` | Fits the table into a rectangle of screen pixels and maps points onto it |
 | `DrawingConverter` | `ConvertFile`: the entry point |
 
 ### `Sending`
 
 | Type | Role |
 |---|---|
-| `JobSender` | Chooses LPR or raw from the settings. Refuses the placeholder queue name. `CheckConnection` connects and hangs up without sending anything |
-| `LprClient` | RFC 1179, job sent as a raw file |
+| `JobSender` | Chooses LPR or raw from the settings. `WhyNotReady` says what is missing from the settings (address, queue name). `CheckConnection` tests the way to the print server without sending a job |
+| `ConnectionCheck`, `QueueAnswer` | The outcome of that check, and what the print server said about the queue |
+| `SendLog`, `SendRecord` | The record of every send: one JSON line per attempt and the last 20 jobs kept as files. Also answers "was this same job just sent?" |
+| `SendConcerns` | Turns a machine mismatch, unsaved changes and a just-sent job into one question to ask before sending |
+| `QueueNameFinder` | Reads the print server's web pages (front page, then its links and frames) looking for a queue name by its shape |
+| `LprClient` | RFC 1179, job sent as a raw file. `AskAboutQueue` names the queue, reads the answer, and aborts |
 | `RawTcpClient` | Connect, write, close |
 | `TcpConnection` | Connects with an 8 second limit and a message that names the address |
 
@@ -143,11 +151,17 @@ when `--config` names a file.
   bottom. `Prepare()` converts and shows the job; `SendAsync()` converts again
   and sends on a background thread, asking first if the machine does not
   match. While following, a timer calls `LightBurnFollower.Check` every 2
-  seconds and loads the file when it changes or is saved again. `ApplyColors()`
+  seconds and loads the file when it changes or is saved again. `BlockSending`
+  turns Send off while more than one LightBurn window is open. `ApplyColors()`
   sets the few colors that are ours and runs again when Windows changes its
   colors.
 - `LaserSend/SettingsForm`: the Settings page. Address, queue name, LPR or raw,
-  a Check connection button, Save and Cancel. Saves into `LocalState`.
+  a Check connection button, Save and Cancel. Saves into `LocalState`. Sizes
+  itself to its contents.
+- `LaserSend/FieldBox`: a one-line box to type in, with an edge we draw
+  ourselves (thicker and in the highlight color while typing).
+- `LaserSend/JobPictureView`: draws the job on the laser's table (outline, home
+  corner, engraved areas, cut lines in layer colors).
 - `LaserSend/PenListView`: the pen list. One row per pen, with the LightBurn
   layer's own color in the first cell.
 - `LaserSend/MessageStrip`: a colored strip with one message and its own gap
@@ -167,7 +181,7 @@ when `--config` names a file.
 
 | Where | Unit | Origin |
 |---|---|---|
-| LightBurn file, `LbrnProject` | mm | LightBurn's origin corner (assumed bottom left, Y up) |
+| LightBurn file, `LbrnProject` | mm | LightBurn's origin corner (back left by default, Y toward the front) |
 | XPS file, `XpsPage` | 1/96 inch | top left of the printed page |
 | `PenWork`, `JobBuilder` | page pixels, fractional (`Point2`) | top left of the table, Y down |
 | `JobWriter` public methods | page pixels, whole (`PixelPoint`) | same |
@@ -188,7 +202,7 @@ Speed and power: people and settings use 0.1 to 100 and 0 to 100. The job uses
 | `dpi` | `500` | all | Job resolution: 1000, 600, 500, 300, 250 or 200. Only 500 has been seen in a real job. |
 | `parkTopRight` | `true` | all | Park the head after the job |
 | `workspaceWidthMm`, `workspaceHeightMm` | `635`, `458` | LightBurn | Must match the LightBurn device |
-| `lightBurnOrigin` | `bottomLeft` | LightBurn | `bottomLeft`, `topLeft`, `bottomRight` or `topRight` |
+| `lightBurnOrigin` | `topLeft` | LightBurn | The device's origin corner in LightBurn: `topLeft` (back left), `bottomLeft`, `topRight` or `bottomRight` |
 | `originXmm`, `originYmm` | `30`, `20` | make | Top-left corner of the test pattern |
 | `cellMm`, `gapMm`, `marginMm` | `20`, `5`, `5` | make | Test pattern geometry |
 | `fill`, `outline` | see file | make | `powers` (3 columns) and `speeds` (2 rows) for each block |

@@ -36,6 +36,9 @@ internal sealed class FakePrintServer : IDisposable
     /// <summary>LPD: the name announced for the data file.</summary>
     public string DataFileName { get; private set; } = "";
 
+    /// <summary>LPD: the client opened a job and then cancelled it ("abort job") without sending a file.</summary>
+    public bool JobAborted { get; private set; }
+
     /// <summary>The job bytes that arrived.</summary>
     public byte[] Data { get; private set; } = [];
 
@@ -80,7 +83,16 @@ internal sealed class FakePrintServer : IDisposable
         if (!Reply()) return;
 
         // Steps 2 and 3: "\x02<length> <name>\n", then the control file and a zero byte.
-        string[] control = ReadLine(stream)[1..].Split(' ');
+        // Or "\x01\n": the client cancels, or it just hangs up.
+        string second = ReadLine(stream);
+        if (second.Length == 0) return;
+        if (second[0] == 1)
+        {
+            JobAborted = true;
+            stream.WriteByte(0);
+            return;
+        }
+        string[] control = second[1..].Split(' ');
         if (!Reply()) return;
         ControlFile = Encoding.ASCII.GetString(ReadExactly(stream, int.Parse(control[0])));
         stream.ReadByte();

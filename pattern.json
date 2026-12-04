@@ -45,7 +45,9 @@
   // as a percent (0.1 to 100), like the old driver.
   // These two must match the device profile in LightBurn:
   , "workspaceWidthMm": 635, "workspaceHeightMm": 458
-  , "lightBurnOrigin": "bottomLeft"      // bottomLeft, topLeft, bottomRight or topRight
+  // The origin is the corner LightBurn measures from. topLeft is "back left" in LightBurn's
+  // Device Settings, which is also the laser's own home corner.
+  , "lightBurnOrigin": "topLeft"         // topLeft, bottomLeft, topRight or bottomRight
 
   // Placement for XPS printouts. Leave these out to use the printed page as the table
   // (page top-left = home corner). Or put the drawing's top-left corner at a fixed spot:

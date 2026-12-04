@@ -11,11 +11,49 @@ namespace MercuryLaser.LightBurn;
 /// </summary>
 public static class LightBurnConverter
 {
+    /// <summary>
+    /// The newest LightBurn whose files this reader has been checked against. LightBurn's
+    /// file format is not documented and changes without notice, so a file from anything
+    /// newer gets a warning. Raise this after checking a file from a newer version.
+    /// </summary>
+    public const string NewestCheckedVersion = "2.2.02";
+
+    /// <summary>True when a version such as "2.3.00" is newer than <see cref="NewestCheckedVersion"/>. Unreadable versions are not.</summary>
+    public static bool IsNewerThanChecked(string appVersion)
+    {
+        if (!TryParseVersion(appVersion, out int[] saved) || !TryParseVersion(NewestCheckedVersion, out int[] known)) return false;
+        for (int i = 0; i < Math.Max(saved.Length, known.Length); i++)
+        {
+            int savedPart = i < saved.Length ? saved[i] : 0, knownPart = i < known.Length ? known[i] : 0;
+            if (savedPart != knownPart) return savedPart > knownPart;
+        }
+        return false;
+    }
+
+    private static bool TryParseVersion(string text, out int[] parts)
+    {
+        string[] pieces = text.Trim().Split('.');
+        parts = new int[pieces.Length];
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            if (!int.TryParse(pieces[i], out parts[i]) || parts[i] < 0) return false;
+        }
+        return pieces.Length > 0;
+    }
+
     /// <summary>What LightBurn writes as the device name when no device is set up.</summary>
     public const string NoDeviceName = "No Machine";
 
     public static LaserJob Convert(LaserSettings settings, LbrnProject project, string name = "LightBurn")
     {
+        if (project.PageNames.Count > 1)
+        {
+            throw new InvalidOperationException(
+                $"This LightBurn file has {project.PageNames.Count} pages ({string.Join(", ", project.PageNames)}). " +
+                "Laser Send only sends files with one page, so there is never a doubt about which page " +
+                "goes to the laser. Put the work you want to send in a file that has a single page.");
+        }
+
         LightBurnOrigin origin = ParseOrigin(settings.LightBurnOrigin);
         List<string> notes = [.. project.Notes];
         List<PenWork> pens = [];
@@ -43,13 +81,17 @@ public static class LightBurnConverter
             notes.Add("This file was saved with no machine chosen in LightBurn. Its place on the table may be wrong. " +
                       "Choose the laser in LightBurn, check the drawing, and save it again.");
         }
-        if (project.MirrorX || project.MirrorY)
-            notes.Add("This file was saved with a mirrored device origin. Check the position before cutting.");
-        notes.Add($"Read as: LightBurn {project.AppVersion} file, origin {settings.LightBurnOrigin}, " +
-                  $"workspace {settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm, " +
-                  "speed number used as percent.");
+        if (OriginNote(project, origin) is string originNote) notes.Add(originNote);
+        if (IsNewerThanChecked(project.AppVersion))
+        {
+            notes.Add($"This file was saved by LightBurn {project.AppVersion}. This program has only been checked with " +
+                      $"LightBurn up to {NewestCheckedVersion}. Look closely at the picture of the job before sending.");
+        }
+        string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {settings.LightBurnOrigin}, " +
+                        $"workspace {settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm, " +
+                        "speed number used as percent.";
 
-        return JobBuilder.Build(settings, name, pens, notes, allowMove: false) with { Thumbnail = project.Thumbnail };
+        return JobBuilder.Build(settings, name, pens, notes, allowMove: false, readAs) with { Thumbnail = project.Thumbnail };
     }
 
     /// <summary>
@@ -67,6 +109,36 @@ public static class LightBurnConverter
     }
 
     /// <summary>Reads the lightBurnOrigin setting. Case, spaces and hyphens do not matter.</summary>
+    /// <summary>
+    /// A warning when the file was saved for a different origin corner than the one the
+    /// settings say to read it with, or null when they agree.
+    ///
+    /// LightBurn records the device's origin in the file as two flags, MirrorX and MirrorY.
+    /// Neither flag set means front left. A file saved with the origin at back left has
+    /// MirrorY set and MirrorX not (seen once). The right-hand corners have not been seen,
+    /// so only "front left or not" is compared.
+    /// </summary>
+    public static string? OriginNote(LbrnProject project, LightBurnOrigin origin)
+    {
+        bool savedForFrontLeft = !project.MirrorX && !project.MirrorY;
+        bool readAsFrontLeft = origin == LightBurnOrigin.BottomLeft;
+        if (savedForFrontLeft == readAsFrontLeft) return null;
+
+        string savedFor = savedForFrontLeft ? "the front left corner" : "a corner other than front left";
+        return $"This file was saved in LightBurn with its origin at {savedFor}, but Laser Send reads drawings " +
+               $"from the {CornerName(origin)} corner. It may come out flipped. Open it in LightBurn with the laser " +
+               "chosen as the device, check how it looks, and save it again.";
+    }
+
+    /// <summary>The corner the way LightBurn's Device Settings shows it: the table seen from above, front toward you.</summary>
+    public static string CornerName(LightBurnOrigin origin) => origin switch
+    {
+        LightBurnOrigin.TopLeft => "back left",
+        LightBurnOrigin.TopRight => "back right",
+        LightBurnOrigin.BottomRight => "front right",
+        _ => "front left",
+    };
+
     public static LightBurnOrigin ParseOrigin(string text)
     {
         string compact = text.Replace("-", "").Replace(" ", "").ToLowerInvariant();

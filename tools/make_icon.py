@@ -1,10 +1,13 @@
 """
-Draws the Laser Send icon and writes src/LaserSend/LaserSend.ico.
+Draws the Laser Send icon. Writes:
 
-    python tools/make_icon.py            # writes the .ico
+    src/LaserSend/LaserSend.ico          every size in one file, the one the program uses
+    assets/laser-send-<size>.png         each size on its own, for anything else that needs it
+
+    python tools/make_icon.py            # writes the .ico and the PNGs
     python tools/make_icon.py preview    # also writes icon-preview.png beside this script
 
-Needs Pillow (pip install pillow). The .ico is checked in, so this only has to be
+Needs Pillow (pip install pillow). The outputs are checked in, so this only has to be
 run when the drawing changes.
 
 The picture: a laser head firing straight down onto a piece of wood, with a spark
@@ -169,6 +172,12 @@ def main() -> None:
     target = here.parent / "src" / "LaserSend" / "LaserSend.ico"
     write_ico(target, images)
     print(f"Wrote {target} ({target.stat().st_size:,} bytes, sizes {SIZES}).")
+
+    assets = here.parent / "assets"
+    assets.mkdir(exist_ok=True)
+    for size, image in zip(SIZES, images):
+        image.save(assets / f"laser-send-{size}.png", "PNG", optimize=True)
+    print(f"Wrote {len(images)} PNG files to {assets}.")
 
     if "preview" in sys.argv[1:]:
         sheet = Image.new("RGBA", (256 + 24 + 128 + 24 + 256, 256 + 40 + 256), (255, 255, 255, 255))

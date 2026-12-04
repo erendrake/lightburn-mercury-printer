@@ -251,6 +251,63 @@ reading holds: the numbers in the file are measured from the device's origin
 corner. With his device at back left, `lightBurnOrigin` should be `topLeft`.
 Not changed yet; see lightburn-file-format.md, "Coordinates".
 
+## 15. Icon files in the repo, and blocking when the drawing is ambiguous
+
+The icon's sizes went into `assets/` as PNG files. Chris then asked for
+several LightBurn windows or documents to be handled, and chose blocking over
+a warning or a choice list (decisions D40): following stops and Send is off
+while more than one LightBurn is running, and a file with more than one page
+is refused. 10 more test cases.
+
+## 16. Back-left origin, an honest "Ready", a real connection check
+
+After a second screenshot Chris asked for larger text and a picture that
+grows, confirmed back left as the origin, and pointed out three things that
+were wrong or weak:
+- "Ready" showed while the queue name was still the placeholder. Fixed (D43).
+- Check connection passed against a Windows PC that happened to be at the
+  laser's address. It now asks the print server about the queue (D42).
+- The Settings page's text boxes looked wrong to him (Windows' colored
+  underline). Rebuilt with our own boxes (D44).
+He also asked for the print server's documentation to be kept, since the box
+will not last: `print-server.md`. 24 more test cases. Job bytes unchanged for
+every sample file under both settings files; the default origin changed, so
+files read with default settings now come out the other way up, on purpose.
+
+## 17. Guardrails, and the connection check wrong a second time
+
+Chris asked what else would make it safer for dad and took six of the
+suggestions (decisions D46): a picture of the job on the table, a question
+before sending with unsaved changes or sending the same job twice, a send log,
+a warning for files from a newer LightBurn, and skipped work shown loudly.
+Automatic updates and an installer were left for later.
+
+While that was being built he tried Check connection with an invented queue
+name against the Windows PC at the laser's address, and it went green. The
+check had assumed a "yes" to a queue name meant the name was known. It now
+asks about a made-up name as well and, if that is accepted too, looks at the
+machine's own web pages (D42, rewritten). He also asked for a straight answer
+on how likely all this is to work; the answer given is in the conversation and
+comes down to: the job format is well supported by the captured job, the
+network path is probably fine, position and orientation are reasoned and not
+cut, and the window gets one small fix per round of testing.
+
+A build error (WFO1000) on the Settings page's new text box was fixed on the
+way. 62 more test cases.
+
+## 18. The page block that never fired
+Chris sent a screenshot of the new job picture. It showed two of most shapes
+and two squares LightBurn's picture did not have. Cause: his file had a second
+page, and the page block (section 15) looked for an attribute that LightBurn
+does not write, so both pages were stacked into one job. He copied the file
+into the repo, then added a third page (named "Hi Claude, here is a 3rd page",
+a face of four ovals). Both files are now fixtures. Pages after the first are
+groups marked `SubType="Page"`; the block counts those (D47). The same
+screenshot showed the list's sideways scroll bar back, caused by a 240 px
+minimum on the last column; lowered to 120. His real printer turned out to sit
+at the laser's address on his own network, behind a login page, which is why
+Check connection had answered at all.
+
 ## Corrections Chris made along the way
 
 Kept because they are easy to get wrong again.

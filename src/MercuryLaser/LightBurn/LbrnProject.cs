@@ -12,6 +12,14 @@ public sealed class LbrnProject
     /// </summary>
     public string DeviceName { get; init; } = "";
 
+    /// <summary>
+    /// The names of the pages in the file, in order. LightBurn 2.2 files can hold several
+    /// pages (the tabs along the bottom of its window). Files from before pages existed
+    /// have none listed, which means one page. The shapes of every page are read into the
+    /// layers together, so a project with more than one page must not be sent as it is.
+    /// </summary>
+    public IReadOnlyList<string> PageNames { get; init; } = [];
+
     public bool MirrorX { get; init; }
     public bool MirrorY { get; init; }
 

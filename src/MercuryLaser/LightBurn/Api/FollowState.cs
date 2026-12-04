@@ -18,6 +18,12 @@ public enum FollowState
     /// <summary>LightBurn no longer accepts our secret. Permission has to be asked again.</summary>
     NotAuthorized,
 
+    /// <summary>
+    /// More than one LightBurn window is open, so it is not clear which drawing is meant.
+    /// Nothing may be sent until all but one are closed.
+    /// </summary>
+    SeveralWindows,
+
     /// <summary>Something else went wrong; the message says what.</summary>
     Failed,
 }

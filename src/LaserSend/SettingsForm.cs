@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using MercuryLaser.Configuration;
@@ -6,8 +8,9 @@ using MercuryLaser.Sending;
 namespace LaserSend;
 
 /// <summary>
-/// The Settings page: where the laser is on the network. Three things, a button to check
-/// them, Save and Cancel.
+/// The Settings page: where the laser is on the network. Three things, a button that finds
+/// the queue name on the print server's own page, a button to check them, Save and Cancel. The page is as big as what is on it, and grows when the check
+/// has something to say.
 ///
 /// What is saved goes into this person's own settings on this computer
 /// (<see cref="LocalState"/>), not into pattern.json, so installing a newer copy of the
@@ -15,18 +18,20 @@ namespace LaserSend;
 /// </summary>
 internal sealed class SettingsForm : Form
 {
-    private const int FieldWidth = 260;
-    private const int TextWidth = 440;
+    private const int FieldWidth = 360;
+    private const int TextWidth = 560;
 
     private static readonly string[] MethodNames = ["lpr", "raw"];
 
-    private readonly TextBox _host = new() { Width = FieldWidth };
-    private readonly TextBox _queue = new() { Width = FieldWidth };
+    private readonly FieldBox _host = new(FieldWidth);
+    private readonly FieldBox _queue = new(FieldWidth);
+    private readonly Button _find = new() { Text = "Find it for me", Size = new Size(170, 42), Margin = new Padding(10, 3, 3, 3) };
     private readonly ComboBox _method = new() { Width = FieldWidth, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly Button _check = new() { Text = "Check connection", AutoSize = true, Padding = new Padding(10, 3, 10, 3), Margin = new Padding(3, 18, 3, 8) };
-    private readonly MessageStrip _result = new(DockStyle.None, height: 52, hideWhenEmpty: true) { Width = TextWidth };
-    private readonly Button _save = new() { Text = "Save", AutoSize = true, Padding = new Padding(16, 3, 16, 3), Font = Theme.BoldFont };
-    private readonly Button _cancel = new() { Text = "Cancel", AutoSize = true, Padding = new Padding(10, 3, 10, 3), DialogResult = DialogResult.Cancel };
+    private readonly Button _check = new() { Text = "Check connection", AutoSize = true, Padding = new Padding(14, 5, 14, 5), Margin = new Padding(3, 22, 3, 10) };
+    private readonly MessageStrip _result = new(DockStyle.None, MessageStrip.ThreeLines, hideWhenEmpty: true) { Width = TextWidth };
+    private readonly Button _save = new() { Text = "Save", Size = new Size(130, 42), Margin = new Padding(10, 0, 0, 0), Font = Theme.BoldFont };
+    private readonly Button _cancel = new() { Text = "Cancel", Size = new Size(130, 42), Margin = new Padding(10, 0, 3, 0), DialogResult = DialogResult.Cancel };
+    private readonly Button _sentJobs = new() { Text = "Sent jobs...", Size = new Size(150, 42), Margin = new Padding(0, 0, 40, 0) };
 
     private readonly LocalState _state;
     private readonly LaserSettings _fromFile;
@@ -43,57 +48,93 @@ internal sealed class SettingsForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Text = "Laser Send settings";
         Font = Theme.BodyFont;
-        ClientSize = new Size(500, 540);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = false;
         ShowIcon = false;
         StartPosition = FormStartPosition.CenterParent;
+        AutoSize = true;                                // the page is exactly as big as its contents
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
 
         _method.Items.Add("LPR (the usual way)");
         _method.Items.Add("Raw");
 
-        FlowLayoutPanel fields = new()
-        {
-            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(16, 12, 16, 0),
-        };
-        fields.Controls.Add(Heading("Address of the laser's print server"));
-        fields.Controls.Add(_host);
-        fields.Controls.Add(Hint("Numbers and dots, like 192.168.1.43. If sending stops working, this is the first thing to check."));
-        fields.Controls.Add(Heading("Queue name"));
-        fields.Controls.Add(_queue);
-        fields.Controls.Add(Hint("It is on the print server's status page and looks like PS-123456-P1."));
-        fields.Controls.Add(Heading("Send using"));
-        fields.Controls.Add(_method);
-        fields.Controls.Add(Hint("Leave this on LPR unless you have been told to change it."));
-        fields.Controls.Add(_check);
-        fields.Controls.Add(_result);
+        Panel rule = new() { Width = TextWidth, Height = 1, Margin = new Padding(3, 20, 3, 16), BackColor = Theme.Edge };
 
-        // Right to left, so Cancel ends up in the corner with Save beside it.
+        // Right to left, so Cancel ends up in the corner with Save beside it. Anchored to the
+        // right so the pair sits under the right-hand end of the page.
         FlowLayoutPanel buttons = new()
         {
-            Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(12),
+            FlowDirection = FlowDirection.RightToLeft, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Anchor = AnchorStyles.Right, Margin = new Padding(0),
         };
         buttons.Controls.Add(_cancel);
         buttons.Controls.Add(_save);
+        buttons.Controls.Add(_sentJobs);
 
-        Controls.Add(fields);
-        Controls.Add(buttons);
+        FlowLayoutPanel page = new()
+        {
+            FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(24, 16, 24, 20),
+        };
+        page.Controls.Add(Words("Where Laser Send finds the laser on your network. These are kept on this computer.", top: 0));
+        page.Controls.Add(Heading("Address of the laser's print server"));
+        page.Controls.Add(_host);
+        page.Controls.Add(Words("Numbers and dots, like 192.168.1.43. If sending stops working, this is the first thing to check."));
+        // The queue box and its "Find it for me" button share a line.
+        FlowLayoutPanel queueLine = new()
+        {
+            FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0),
+        };
+        queueLine.Controls.Add(_queue);
+        queueLine.Controls.Add(_find);
+
+        page.Controls.Add(Heading("Queue name"));
+        page.Controls.Add(queueLine);
+        page.Controls.Add(Words("Find it for me reads it off the print server's own page. To do the same by hand, type the " +
+                                "address above into a web browser, click System, and copy the Port Name. It looks like " +
+                                "PS-123456-P1. Capital letters matter."));
+        page.Controls.Add(Heading("Send using"));
+        page.Controls.Add(_method);
+        page.Controls.Add(Words("Leave this on LPR unless you have been told to change it."));
+        page.Controls.Add(_check);
+        page.Controls.Add(_result);
+        page.Controls.Add(rule);
+        page.Controls.Add(buttons);
+
+        Controls.Add(page);
         AcceptButton = _save;
         CancelButton = _cancel;
         ResumeLayout(performLayout: true);
 
         ShowCurrentValues();
+        _find.Click += async (_, _) => await FindQueueNameAsync();
         _check.Click += async (_, _) => await CheckAsync();
         _save.Click += (_, _) => Save();
+        _sentJobs.Click += (_, _) => ShowSentJobs();
+    }
+
+    /// <summary>Opens the folder with the log of what was sent and the last few jobs, for whoever is helping.</summary>
+    private void ShowSentJobs()
+    {
+        try
+        {
+            Directory.CreateDirectory(SendLog.DefaultFolder);
+            using Process? explorer = Process.Start(new ProcessStartInfo { FileName = SendLog.DefaultFolder, UseShellExecute = true });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            _result.ShowMessage($"Could not open {SendLog.DefaultFolder}.", MessageKind.Error);
+        }
     }
 
     private static Label Heading(string text) =>
-        new() { Text = text, AutoSize = true, Font = Theme.BoldFont, Margin = new Padding(3, 12, 3, 3) };
+        new() { Text = text, AutoSize = true, Font = Theme.BoldFont, Margin = new Padding(3, 20, 3, 5) };
 
-    private static Label Hint(string text) =>
-        new() { Text = text, AutoSize = true, MaximumSize = new Size(TextWidth, 0), Margin = new Padding(3, 2, 3, 0) };
+    private static Label Words(string text, int top = 5) =>
+        new() { Text = text, AutoSize = true, MaximumSize = new Size(TextWidth, 0), Margin = new Padding(3, top, 3, 0) };
 
     /// <summary>Fills the boxes with what is in use now: the settings file, with anything saved here before on top.</summary>
     private void ShowCurrentValues()
@@ -101,25 +142,72 @@ internal sealed class SettingsForm : Form
         LaserSettings inUse = new() { Host = _fromFile.Host, LprQueue = _fromFile.LprQueue, SendMethod = _fromFile.SendMethod };
         _state.ApplyTo(inUse);
 
-        _host.Text = inUse.Host;
-        _queue.Text = inUse.LprQueue;
+        _host.Value = inUse.Host;
+        _queue.Value = inUse.LprQueue;
         _method.SelectedIndex = inUse.SendMethod.Equals("raw", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
     }
 
     private string ChosenMethod => MethodNames[Math.Max(0, _method.SelectedIndex)];
 
-    /// <summary>What is wrong with what has been typed, or null if it can be used.</summary>
-    private string? Mistake()
+    /// <summary>What is wrong with the address as typed, or null if it can be used.</summary>
+    private string? AddressMistake()
     {
-        if (_host.Text.Trim().Length == 0) return "Type the address of the laser's print server.";
-        if (_host.Text.Trim().Contains(' ')) return "The address can't have spaces in it.";
-        if (ChosenMethod == "lpr" && _queue.Text.Trim().Length == 0) return "Type the queue name. LPR needs it.";
+        if (_host.Value.Trim().Length == 0) return "Type the address of the laser's print server.";
+        if (_host.Value.Trim().Contains(' ')) return "The address can't have spaces in it.";
         return null;
+    }
+
+    /// <summary>Reads the queue name off the print server's own web pages and puts it in the box.</summary>
+    private async Task FindQueueNameAsync()
+    {
+        if (AddressMistake() is string mistake)
+        {
+            _result.ShowMessage(mistake, MessageKind.Warning);
+            return;
+        }
+
+        string host = _host.Value.Trim();
+        _find.Enabled = false;
+        _result.ShowMessage("Looking on the print server's page...", MessageKind.Neutral);
+        try
+        {
+            IReadOnlyList<string> names = await Task.Run(() =>
+            {
+                using QueueNameFinder finder = new();
+                return finder.Find(host);
+            });
+            if (IsDisposed) return;
+
+            switch (names.Count)
+            {
+                case 1:
+                    _queue.Value = names[0];
+                    _result.ShowMessage($"Found {names[0]} on the print server's page and filled it in. " +
+                                        "Click Check connection to make sure.", MessageKind.Good);
+                    break;
+                case 0:
+                    _result.ShowMessage($"The queue name was not on the page at {host}. Type {host} into a web browser, " +
+                                        "click System, and copy the Port Name.", MessageKind.Warning);
+                    break;
+                default:
+                    _result.ShowMessage($"Found more than one: {string.Join(", ", names)}. Type in the one for the laser.",
+                                        MessageKind.Warning);
+                    break;
+            }
+        }
+        catch (Exception e) when (e is IOException or UriFormatException)
+        {
+            if (!IsDisposed) _result.ShowMessage(e.Message, MessageKind.Error);
+        }
+        finally
+        {
+            if (!IsDisposed) _find.Enabled = true;
+        }
     }
 
     private async Task CheckAsync()
     {
-        if (Mistake() is string mistake)
+        if (AddressMistake() is string mistake)
         {
             _result.ShowMessage(mistake, MessageKind.Warning);
             return;
@@ -127,14 +215,16 @@ internal sealed class SettingsForm : Form
 
         LaserSettings candidate = new()
         {
-            Host = _host.Text.Trim(), SendMethod = ChosenMethod, LprPort = _fromFile.LprPort, RawPort = _fromFile.RawPort,
+            Host = _host.Value.Trim(), LprQueue = _queue.Value.Trim(), SendMethod = ChosenMethod,
+            LprPort = _fromFile.LprPort, RawPort = _fromFile.RawPort,
         };
         _check.Enabled = false;
         _result.ShowMessage("Checking...", MessageKind.Neutral);
         try
         {
-            string answer = await Task.Run(() => JobSender.CheckConnection(candidate));
-            if (!IsDisposed) _result.ShowMessage(answer, MessageKind.Good);
+            ConnectionCheck check = await Task.Run(() => JobSender.CheckConnection(candidate));
+            // Green only when a print server answered and knew the queue. Anything less is amber.
+            if (!IsDisposed) _result.ShowMessage(check.Message, check.Confirmed ? MessageKind.Good : MessageKind.Warning);
         }
         catch (Exception e) when (e is IOException or InvalidOperationException)
         {
@@ -148,14 +238,16 @@ internal sealed class SettingsForm : Form
 
     private void Save()
     {
-        if (Mistake() is string mistake)
+        string? mistake = AddressMistake();
+        if (mistake is null && ChosenMethod == "lpr" && _queue.Value.Trim().Length == 0) mistake = "Type the queue name. LPR needs it.";
+        if (mistake is not null)
         {
             _result.ShowMessage(mistake, MessageKind.Warning);
             return;
         }
 
-        _state.Host = _host.Text.Trim();
-        _state.LprQueue = _queue.Text.Trim();
+        _state.Host = _host.Value.Trim();
+        _state.LprQueue = _queue.Value.Trim();
         _state.SendMethod = ChosenMethod;
         if (!_state.Save())
         {

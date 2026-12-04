@@ -4,6 +4,7 @@ using System.Xml;
 using MercuryLaser.Calibration;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
+using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Sending;
 
@@ -110,6 +111,14 @@ public static class Program
         LocalState state = LocalState.Load();
         using LightBurnApiClient api = new();
 
+        int windows = LightBurnWindows.Count();
+        Console.WriteLine($"LightBurn windows open: {windows}.");
+        if (windows > 1)
+        {
+            Console.WriteLine("More than one is open. What follows comes from one of them, and it is not clear which. " +
+                              "Laser Send refuses to follow or send until all but one are closed.");
+        }
+
         if (state.LightBurnSecret is null)
         {
             Console.WriteLine("Asking LightBurn for permission. Click Allow in LightBurn within 30 seconds...");
@@ -151,7 +160,8 @@ public static class Program
         string verdict = MachineSetupCheck.Problem(device, settings) is string problem
             ? "NOT SET UP RIGHT. " + problem
             : $"That matches the settings ({settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm). " +
-              $"The origin corner cannot be checked this way: it should be {settings.LightBurnOrigin}.";
+              "The origin corner cannot be checked this way: it should be " +
+              $"{LightBurnConverter.CornerName(LightBurnConverter.ParseOrigin(settings.LightBurnOrigin))} ({settings.LightBurnOrigin}).";
         return machine + Environment.NewLine + verdict;
     }
 

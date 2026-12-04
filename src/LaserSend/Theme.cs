@@ -25,6 +25,10 @@ internal static class Theme
     public static Color PanelBack => SystemColors.Window;
     public static Color PanelText => SystemColors.WindowText;
 
+    /// <summary>The edge of a box to type in, and the edge it gets while it is being typed in.</summary>
+    public static Color FieldEdge => SystemColors.ControlDark;
+    public static Color FocusEdge => SystemColors.Highlight;
+
     /// <summary>For things that are there but not in use, such as a pen with no work.</summary>
     public static Color MutedText => SystemColors.GrayText;
 
@@ -42,9 +46,16 @@ internal static class Theme
     public static Color PaperBack => Color.White;
     public static Color PaperCaption => Color.FromArgb(71, 85, 105);
 
-    public static readonly Font BodyFont = new("Segoe UI", 10f);
-    public static readonly Font BoldFont = new("Segoe UI", 10f, FontStyle.Bold);
-    public static readonly Font SendFont = new("Segoe UI", 16f, FontStyle.Bold);
+    // The laser's table in the picture of the job: a pale sheet with a darker edge.
+    public static Color TableBack => Color.FromArgb(241, 245, 249);
+    public static Color TableEdge => Color.FromArgb(100, 116, 139);
+
+    // Sized for someone who would rather not lean in to read. Heights and column widths
+    // elsewhere in the window were chosen for these sizes; change them together.
+    public static readonly Font BodyFont = new("Segoe UI", 12f);
+    public static readonly Font BoldFont = new("Segoe UI", 12f, FontStyle.Bold);
+    public static readonly Font SendFont = new("Segoe UI", 18f, FontStyle.Bold);
+    public static readonly Font SmallFont = new("Segoe UI", 10f);
 
     /// <summary>Background and text colors for a message of the given kind.</summary>
     public static (Color Back, Color Text) ColorsFor(MessageKind kind) => (kind, Dark) switch
@@ -61,6 +72,16 @@ internal static class Theme
     };
 
     public static Color From(Rgb color) => Color.FromArgb(color.R, color.G, color.B);
+
+    /// <summary>
+    /// A layer's color made fit to draw on the white picture: colors too pale to see
+    /// against white (LightBurn has a white layer) are drawn in mid gray instead.
+    /// </summary>
+    public static Color OnPaper(Color color)
+    {
+        double brightness = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B;
+        return brightness > 235 ? Color.FromArgb(148, 163, 184) : color;
+    }
 
     /// <summary>Black or white, whichever is easier to read on the given background.</summary>
     public static Color TextOn(Color background)

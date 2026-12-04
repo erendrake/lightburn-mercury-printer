@@ -11,6 +11,36 @@ public static class LprClient
 {
     public const int DefaultPort = 515;
 
+    /// <summary>
+    /// Asks the print server whether it knows a queue, without sending a job. It does the
+    /// first step of sending (name the queue, read the one-byte answer) and then cancels
+    /// with LPD's "abort job" before any file is announced, so nothing reaches the laser.
+    ///
+    /// This is what tells a real print server from some other machine that happens to
+    /// accept connections on the same port: only a print server answers with "go on".
+    /// </summary>
+    /// <param name="patience">How long to wait for the answer.</param>
+    public static QueueAnswer AskAboutQueue(string host, int port, string queue, TimeSpan patience)
+    {
+        using TcpClient client = TcpConnection.Open(host, port);
+        NetworkStream stream = client.GetStream();
+        stream.ReadTimeout = (int)patience.TotalMilliseconds;
+        try
+        {
+            stream.Write(Encoding.ASCII.GetBytes($"\x02{queue}\n"));
+            int reply = stream.ReadByte();              // -1 means it hung up
+            if (reply < 0) return QueueAnswer.NoAnswer;
+            if (reply != 0) return QueueAnswer.Refused;
+
+            stream.Write(Encoding.ASCII.GetBytes("\x01\n"));     // abort: we only wanted the answer
+            return QueueAnswer.Accepted;
+        }
+        catch (IOException)
+        {
+            return QueueAnswer.NoAnswer;                // no answer in time, or the connection was dropped
+        }
+    }
+
     public static void Send(string host, int port, string queue, byte[] job)
     {
         string me = new(Environment.MachineName.Where(char.IsLetterOrDigit).Take(31).ToArray());

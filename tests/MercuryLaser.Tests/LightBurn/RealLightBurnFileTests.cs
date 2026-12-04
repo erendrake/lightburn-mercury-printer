@@ -50,7 +50,7 @@ public class RealLightBurnFileTests
     [Fact]
     public void Converting_it_gives_the_job_that_was_checked_by_eye()
     {
-        LaserJob job = DrawingConverter.ConvertFile(new LaserSettings(), FilePath);
+        LaserJob job = DrawingConverter.ConvertFile(AsSaved(), FilePath);
         DecodedJob decoded = JobDecoder.Decode(job.Bytes);
 
         // These numbers are from the conversion whose decoded picture was compared with the
@@ -61,6 +61,27 @@ public class RealLightBurnFileTests
         Assert.Equal(8, decoded.Cuts.Count);
         Assert.Equal((2613, 6797, 4272, 8298), decoded.EngravedBounds(3));
         Assert.Equal("Big_Laser_Test_File", decoded.Name);
+    }
+
+    /// <summary>
+    /// The file was saved before a device was set up in LightBurn, which behaves as a
+    /// front-left origin. That is how it was drawn and how the picture was checked.
+    /// </summary>
+    private static LaserSettings AsSaved() => new() { LightBurnOrigin = "bottomLeft" };
+
+    [Fact]
+    public void Read_with_the_default_back_left_origin_it_is_flagged_as_saved_for_another_corner()
+    {
+        LaserJob job = DrawingConverter.ConvertFile(new LaserSettings(), FilePath);
+
+        Assert.Contains(job.Notes, note => note.StartsWith("This file was saved in LightBurn with its origin at the front left corner"));
+        Assert.DoesNotContain("origin at", DrawingConverter.ConvertFile(AsSaved(), FilePath).Report);
+    }
+
+    [Fact]
+    public void It_has_one_page()
+    {
+        Assert.Equal("Page 1", string.Join(" | ", LbrnReader.Read(FilePath).PageNames));
     }
 
     [Fact]
@@ -75,7 +96,7 @@ public class RealLightBurnFileTests
     [Fact]
     public void The_report_matches_what_LaserSend_shows()
     {
-        string report = DrawingConverter.ConvertFile(new LaserSettings(), FilePath).Report;
+        string report = DrawingConverter.ConvertFile(AsSaved(), FilePath).Report;
 
         Assert.Contains("  1  C00         Line        20    100       1  cut 1 path(s)", report);
         Assert.Contains("  2  C02         Line        20    100       1  cut 1 path(s)", report);

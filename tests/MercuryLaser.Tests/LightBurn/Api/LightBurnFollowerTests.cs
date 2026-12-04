@@ -20,10 +20,10 @@ public sealed class LightBurnFollowerTests : IDisposable
         return path;
     }
 
-    private FollowUpdate Check(FakeLightBurnApi api, LaserSettings? settings = null)
+    private FollowUpdate Check(FakeLightBurnApi api, LaserSettings? settings = null, int windows = 1)
     {
         using LightBurnApiClient client = new(api, new Uri("http://127.0.0.1:19520/"), () => DateTimeOffset.UnixEpoch);
-        return new LightBurnFollower(client).Check(Secret, [_folder], settings ?? new LaserSettings());
+        return new LightBurnFollower(client, () => windows).Check(Secret, [_folder], settings ?? new LaserSettings());
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class LightBurnFollowerTests : IDisposable
         string path = SavedFile("sign.lbrn2");
         using LightBurnApiClient client = new(FakeLightBurnApi.WithMachine(path, 300, 200), new Uri("http://127.0.0.1:19520/"), () => DateTimeOffset.UnixEpoch);
 
-        FollowUpdate update = new LightBurnFollower(client).Check(Secret, [_folder], settings: null);
+        FollowUpdate update = new LightBurnFollower(client, () => 1).Check(Secret, [_folder], settings: null);
 
         Assert.Equal(FollowState.FileFound, update.State);
         Assert.Null(update.SetupProblem);
@@ -182,5 +182,52 @@ public sealed class LightBurnFollowerTests : IDisposable
     {
         Assert.Null(Check(FakeLightBurnApi.NotListening()).SetupProblem);
         Assert.Null(Check(FakeLightBurnApi.Answering(HttpStatusCode.Unauthorized, "")).SetupProblem);
+    }
+
+    // ---- more than one LightBurn window ----
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void More_than_one_LightBurn_window_blocks_and_no_file_is_offered(int windows)
+    {
+        string path = SavedFile("sign.lbrn2");
+
+        FollowUpdate update = Check(FakeLightBurnApi.WithProject(path), windows: windows);
+
+        Assert.Equal(FollowState.SeveralWindows, update.State);
+        Assert.Null(update.FilePath);
+        Assert.Equal($"{windows} LightBurn windows are open. Laser Send can't tell which drawing you mean, " +
+                     "so nothing can be sent. Close all but one.", update.Message);
+    }
+
+    [Fact]
+    public void With_several_windows_open_LightBurn_is_not_even_asked()
+    {
+        FakeLightBurnApi api = FakeLightBurnApi.WithProject(SavedFile("sign.lbrn2"));
+
+        Check(api, windows: 2);
+
+        Assert.Empty(api.Requests);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]     // the count could not be found out: carry on as before
+    public void One_window_or_an_unknown_count_follows_as_usual(int windows)
+    {
+        string path = SavedFile("sign.lbrn2");
+
+        FollowUpdate update = Check(FakeLightBurnApi.WithProject(path), windows: windows);
+
+        Assert.Equal(FollowState.FileFound, update.State);
+        Assert.Equal(path, update.FilePath);
+    }
+
+    [Fact]
+    public void Counting_real_LightBurn_windows_never_throws()
+    {
+        // Whatever is running on this machine, the answer is a count, not an exception.
+        Assert.True(LightBurnWindows.Count() >= 0);
     }
 }

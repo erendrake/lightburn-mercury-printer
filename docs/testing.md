@@ -10,10 +10,11 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 456 test cases pass through a stand-in runner | **`dotnet test` itself has not been run.** See below |
+| Unit tests | 572 test cases pass through a stand-in runner | **`dotnet test` itself has not been run.** See below |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
-| A file saved with a device whose origin is not bottom left | **Open.** LightBurn's thumbnail showed the drawing mirrored left to right while our job would not be. See lightburn-file-format.md, "Coordinates" | Screenshot, 2026-12-03 |
+| LightBurn origin at back left (the default since D41) | Explained by LightBurn's own before and after pictures; the reader now defaults to it and warns when a file disagrees. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
+| Check connection against a real print server | **Not tried.** Checked against a stand-in only, including "some other machine at that address" | It opens a job and cancels it; watch the laser the first time |
 | Our writer's output runs on the laser | **Not tested** | |
 | Laser applies different power per pen, on cuts | **Not tested** | The capture had identical settings on all pens |
 | Laser applies different power per pen, inside engraving | **Not tested** | From driver code only |
@@ -23,10 +24,10 @@ row and add the date.
 | LPR send | Checked against a stand-in server on the same machine | Never against the TRENDnet box; queue name unknown |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |
-| LightBurn reader: position and orientation on the table | **Assumed** | Bottom-left origin, Y up, 635 x 458 mm |
+| LightBurn reader: position and orientation on the table | **Assumed** | Back-left origin, Y toward the front, 635 x 458 mm |
 | LightBurn 2.2 text objects | **Not tested** | No sample contains one |
 | XPS reader | Checked on a CorelDRAW Web printout and a LightBurn printout | Desktop CorelDRAW X8 output never seen |
-| LaserSend window | Ran on Chris's PC in dark mode with margins, edged panels, bounded Send button and the machine warning (screenshot, 2026-12-03). Not seen: light mode, the Send confirmation, the list's last column filling the width, the icon, and the Settings page (all added after the screenshot) | Screenshot |
+| LaserSend window | Ran on Chris's PC in dark mode with margins, edged panels, bounded Send button, the machine check, the icon, the list's last column filling the width, and the first Settings page (screenshots, 2026-12-03 and 12-04). Not seen: light mode, the Send confirmation, 12 pt text, the growing picture, the rebuilt Settings page, "Not ready to send", the block on several LightBurn windows, and the guardrails of D46. The rebuilt Settings page, 12 pt text and the growing picture were seen on 2026-12-04 | Screenshots |
 | Library and console on .NET 10 | Built and run on Linux with the .NET 10 SDK, zero warnings | Not yet on Windows |
 | Restructure changed no behavior | 24 jobs and 48 console outputs identical before and after | Byte comparison |
 
@@ -77,6 +78,9 @@ How they work:
 - `Fixtures/captured-job.bin` is the real job from the old driver. `CapturedJobTests`
   proves the decoder on it, then proves our writer against it.
 - `Fixtures/Big_Laser_Test_File.lbrn2` is Chris's drawing from LightBurn 2.2.02.
+- `Fixtures/Two_Page_Test_File.lbrn2` and `Three_Page_Test_File.lbrn2` are his
+  later drawing with a second and then a third page. They are the only real
+  samples of how LightBurn stores pages; the page block is tested on them.
 - `Support/LbrnXml` and `Support/XpsFile` build small input files inside each
   test, so a test shows the exact XML it depends on.
 - `Support/FakePrintServer` listens on this machine only and plays the print
@@ -97,7 +101,7 @@ command line (`Cli`).
 **How they were run, and the caveat.** NuGet was not reachable where the tests
 were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
-`Assert` methods used, and run by a small reflection runner. All 456 cases
+`Assert` methods used, and run by a small reflection runner. All 572 cases
 passed. The real `dotnet test` has not been run. Expect it to pass, but real
 xUnit is stricter in places (its analyzers, exact exception types, collection
 comparison), so a few assertions may need touching up.
@@ -167,14 +171,74 @@ needs work.
    "No Machine". The old test file still carries "No Machine" and will show
    the note until it is saved again.
 
+## First look at the guardrails (D46)
+
+None of this has been seen running by its author.
+- **Picture of the job.** Top of the right-hand card: a pale table with "Home
+  corner" at the top left and "Front of the laser" underneath, the drawing in
+  layer colors where it will be worked. It should match LightBurn's screen
+  when the device origin is back left. Engraved areas are solid, cuts are
+  lines. LightBurn's own picture sits below it.
+- **Amber strip** when a layer is switched off or an Image layer exists. With
+  two such things it should say "2 things to check" and list them in the
+  details, each starting "Check:".
+- **Unsaved changes.** Change the drawing in LightBurn without saving, click
+  Send: one question, No as the default.
+- **Double send.** Send twice in a row (to a wrong address is enough to see
+  the log; a real send is needed for the question, since only successful
+  sends count). The second time it should ask.
+- **Send log.** Settings > Sent jobs... opens a folder with `sends.jsonl` and a
+  `jobs` folder holding a `.prn` and a `.txt` per send.
+- **Newer LightBurn.** After LightBurn updates past 2.2.02, every file will
+  carry the warning until `NewestCheckedVersion` is raised.
+
+## First try of the block on several LightBurn windows
+
+Not seen running by its author.
+1. `mercury lightburn` prints `LightBurn windows open: N.` With one LightBurn
+   open it must say 1. If it says 0, LightBurn runs under another program
+   name on that PC and `LightBurnWindows.ProcessName` needs changing.
+2. With Follow LightBurn ticked and a file loaded, open a second LightBurn
+   (File > New Window). Within a couple of seconds: a red note, a red status
+   line, and a gray Send button. Close the second window: the note goes and
+   Send turns green again.
+3. Pages: add a second page to a drawing in LightBurn and save. LaserSend
+   should refuse the file and name both pages. On 2026-12-04 it loaded such a
+   file instead, both pages stacked; that file and a three-page one are now
+   fixtures and the check was rebuilt on them (D47). The refusal itself has
+   not been seen in the window yet.
+
 ## First look at the Settings page
 
 Not seen running by its author. Click Settings in the bar and look for: the
 three boxes filled with what is in use, the hints wrapping inside the page, Save
 and Cancel at the bottom right, nothing cut off at the bottom when the result
-strip shows. Check connection with the real address should say it reached it;
-with a wrong address it should say "Could not reach ..." after at most 8
-seconds. Save, close LaserSend, open it again: the values should still be there.
+strip shows. Save, close LaserSend, open it again: the values should still be
+there.
+
+The page was rebuilt on 2026-12-04 and that version has not been seen: boxes
+with a thin edge that thickens in the highlight color while typing, no colored
+underline, the page exactly as tall as its contents, a line above Save and
+Cancel, both buttons at the right. If the buttons sit at the left or the page
+comes up tiny, the automatic sizing is not doing what was assumed.
+
+Find it for me, on site: it should fill in the queue name within a few seconds.
+Compare it with the Port Name on the print server's System page. If it finds
+nothing, save that System page from the browser (File > Save page) and keep it:
+it shows where the name really is. At home, pointed at a PC or router, it
+should say the name was not on the page, or that the page could not be opened.
+
+Check connection, at home with no laser: an address with nothing at it should
+say "Could not reach ..." within 8 seconds. The Windows PC at 192.168.1.43 on
+Chris's network accepts any queue name (seen 2026-12-04, when the check wrongly
+went green for an invented name); it should now give amber, "accepts any queue
+name, even a made-up one".
+On site, with the real queue name, it should go green and the laser should do
+nothing. Then try a wrong queue name: it should go red and say the queue name
+was not accepted. If a wrong name gives amber "accepts any queue name" instead,
+the TRENDnet box does not check names; a correct name is then green only if
+its own page shows the name (the message says which happened). Write down
+which of the two the box does.
 
 ## First look at the reworked window
 
@@ -224,7 +288,7 @@ Bring: scrap 3 mm plywood or MDF, a camera, a USB stick, this repo built.
 | All six fills look the same | Laser ignores pen changes inside engraving | One engrave layer per job, or send one job per engrave layer |
 | All six outlines look the same | Laser does not apply per-pen settings from the header as we think | Stop and rethink: check `VS`/`FS` against what the old driver sends when pens are set differently (capture a new job with distinct pen settings) |
 | Fills and outlines both fine, but shifted left or right | X offset or run-up wrong | Measure the shift; check `Mercury.XOffset` |
-| LightBurn job upside down or mirrored | Origin assumption wrong | Change `lightBurnOrigin` in `pattern.json` |
+| LightBurn job upside down or mirrored | The device's origin in LightBurn and `lightBurnOrigin` disagree, or the reading of the origin is wrong | Make them agree; if they already do, change `lightBurnOrigin` in `pattern.json` and write down which value worked |
 | Engraving has a ragged left or right edge | Run-up padding or our per-row trimming | Make rows fixed-width per band, like the capture |
 | Curves are slow or rough | Too many tiny segments | Raise the flattening step (`LbrnOutlines.CurveStepMm`) |
 

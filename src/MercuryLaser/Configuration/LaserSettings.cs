@@ -47,7 +47,7 @@ public sealed class LaserSettings
     // corner LightBurn measures from (bottomLeft, topLeft, bottomRight, topRight).
     public double WorkspaceWidthMm { get; set; } = MercuryMachine.TableXmm;
     public double WorkspaceHeightMm { get; set; } = MercuryMachine.TableYmm;
-    public string LightBurnOrigin { get; set; } = "bottomLeft";
+    public string LightBurnOrigin { get; set; } = "topLeft";
 
     /// <summary>
     /// Reads a settings file. With no path it looks for pattern.json in the current

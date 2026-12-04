@@ -28,6 +28,52 @@ public class LbrnReaderTests
     }
 
     [Fact]
+    public void Reads_the_page_names_in_order()
+    {
+        Assert.Empty(LbrnReader.Parse(LbrnXml.Project()).PageNames);                                   // before pages existed
+        Assert.Equal("Page 1", string.Join(" | ", LbrnReader.Parse(LbrnXml.ProjectWithPages(["Page 1"])).PageNames));
+        Assert.Equal("Front | Back | Cover",
+                     string.Join(" | ", LbrnReader.Parse(LbrnXml.ProjectWithPages(["Front", "Back", "Cover"])).PageNames));
+    }
+
+    [Fact]
+    public void An_ordinary_group_is_not_a_page()
+    {
+        string group = """<Shape Type="Group"><XForm>1 0 0 1 0 0</XForm><Children></Children></Shape>""";
+
+        Assert.Equal("Page 1", string.Join(" | ", LbrnReader.Parse(LbrnXml.ProjectWithPages(["Page 1"], group)).PageNames));
+    }
+
+    [Fact]
+    public void The_shapes_of_a_later_page_are_inside_its_group()
+    {
+        string xml = LbrnXml.ProjectWithPages(["Page 1"], LbrnXml.Layer(0), LbrnXml.Square(0, 10, 10, 5),
+                                              LbrnXml.PageGroup("Page 2", LbrnXml.Square(0, 50, 50, 5)));
+
+        LbrnProject project = LbrnReader.Parse(xml);
+
+        Assert.Equal("Page 1 | Page 2", string.Join(" | ", project.PageNames));
+        Assert.Equal(2, project.Layers.Single().Paths.Count);       // read together, which is why it must be refused
+    }
+
+    [Fact]
+    public void Pages_listed_only_on_the_root_element_count_too()
+    {
+        // Not how 2.2.02 saves them, but it was the first guess, and counting them costs nothing.
+        string xml = LbrnXml.Project().Replace(" FormatVersion=\"1\"", " FormatVersion=\"1\" Page0Name=\"A\" Page1Name=\"B\"");
+
+        Assert.Equal("A | B", string.Join(" | ", LbrnReader.Parse(xml).PageNames));
+    }
+
+    [Fact]
+    public void A_current_page_past_the_pages_found_means_there_are_more_pages()
+    {
+        string xml = LbrnXml.Project().Replace(" FormatVersion=\"1\"", " FormatVersion=\"1\" CurrentPage=\"2\" Page0Name=\"Page 1\"");
+
+        Assert.Equal("Page 1 | page 2 | page 3", string.Join(" | ", LbrnReader.Parse(xml).PageNames));
+    }
+
+    [Fact]
     public void Reads_the_mirror_flags()
     {
         Assert.False(LbrnReader.Parse(LbrnXml.Project()).MirrorY);

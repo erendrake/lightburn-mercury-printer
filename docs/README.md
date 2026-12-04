@@ -12,6 +12,7 @@ Written 2026-12-03, covering the work from late November 2026 to that date.
 | [architecture.md](architecture.md) | Code map, data flow, settings reference |
 | [testing.md](testing.md) | What is and is not verified, how it was checked, the on-site test plan, open questions |
 | [setup.md](setup.md) | Setting up the 64-bit PC and LightBurn, and dad's day-to-day process |
+| [print-server.md](print-server.md) | The TRENDnet print server: queue name, reset, what to do when it dies, links to its manuals |
 
 ## The short version
 

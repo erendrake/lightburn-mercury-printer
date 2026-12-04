@@ -29,7 +29,8 @@ format, the LightBurn file format, architecture, and testing.
    job sits on a real machine that burns things. Converting and writing `.prn`
    files is always safe. Tests only ever talk to 127.0.0.1, and never to
    LightBurn's port (19520): a test that did would pop a dialog in a running
-   LightBurn.
+   LightBurn. Tests also pass `LightBurnFollower` a fixed window count, so
+   they do not depend on whether LightBurn happens to be running.
 2. **The old 32-bit PC / VM is never exposed to the internet.** No remote access
    tools, port forwards, or cloud sync involving it. Remote access goes to the
    64-bit PC only.
@@ -55,7 +56,8 @@ format, the LightBurn file format, architecture, and testing.
     src/LaserSend/               Windows Forms window for dad
     tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
     tools/render_job.py          decode a .prn back into a summary and a picture
-    tools/make_icon.py           draws src/LaserSend/LaserSend.ico (needs Pillow)
+    tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
+    assets/                      the icon as one PNG per size
     pattern.json                 settings (print server, DPI, test pattern, workspace)
     docs/                        notes: read these before changing behavior
 
@@ -138,10 +140,17 @@ LaserSend can follow the file open in LightBurn through LightBurn's local API
 does not match the settings (LightBurn reports that size in millimetres even
 when set to inches). The window follows Windows' light or dark setting (seen in
 dark mode). The details panel stays visible: Chris's call, do not hide it.
-Open: Chris's LightBurn device has its origin at back left, so `lightBurnOrigin`
-should be `topLeft`; not changed yet (docs/lightburn-file-format.md, "Coordinates").
+LightBurn's origin is back left (`lightBurnOrigin: topLeft`, the default); a
+file saved for another corner gets a note. Check connection opens an LPR job
+and aborts it to see whether the print server knows the queue; not yet tried
+on the real box.
 The window has a Settings page for the laser's address, queue name and send
 method, saved per Windows user (LocalState), which wins over pattern.json.
-About 455 unit tests
+Send is blocked while more than one LightBurn window is open, and a file with
+more than one LightBurn page is refused (D40, rebuilt on real files in D47:
+pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
+(built without ever seeing those pages). Before sending, the window shows the
+job drawn on the table, flags skipped work, asks once about unsaved changes or
+a repeat send, and logs every send (D46). About 570 unit tests
 pass through a stand-in runner; `dotnet test` itself has not been run yet.
 Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.

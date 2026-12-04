@@ -20,6 +20,29 @@ internal static class LbrnXml
     public static string ProjectSavedFor(string deviceName, params string[] elements) =>
         Project(deviceName, mirrorY: false, elements);
 
+    /// <summary>
+    /// A project with the named pages, the way LightBurn 2.2.02 saves them: the first page's name
+    /// on the root element and its shapes at the top level, every further page a group with
+    /// SubType="Page". The elements go on the first page; the other pages are empty.
+    /// </summary>
+    public static string ProjectWithPages(string[] pageNames, params string[] elements)
+    {
+        string first = pageNames.Length > 0 ? $" CurrentPage=\"0\" Page0Name=\"{pageNames[0]}\"" : "";
+        string[] all = [.. elements, .. pageNames.Skip(1).Select(name => PageGroup(name))];
+        return Project(all).Replace(" FormatVersion=\"1\"", $" FormatVersion=\"1\"{first}");
+    }
+
+    /// <summary>A page after the first: a group marked as a page, holding that page's shapes.</summary>
+    public static string PageGroup(string name, params string[] shapes) =>
+        $"""
+        <Shape Type="Group" SubType="Page" Name="{name}">
+          <XForm>1 0 0 1 0 0</XForm>
+          <Children>
+          {string.Join("\n", shapes)}
+          </Children>
+        </Shape>
+        """;
+
     private static string Project(string? deviceName, bool mirrorY, string[] elements) =>
         $"""
         <?xml version="1.0" encoding="UTF-8"?>

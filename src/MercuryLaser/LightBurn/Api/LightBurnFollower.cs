@@ -7,8 +7,18 @@ namespace MercuryLaser.LightBurn.Api;
 /// machine LightBurn is set up for while it is there. All the decisions and wording live
 /// here so the window only has to show the result.
 /// </summary>
-public sealed class LightBurnFollower(LightBurnApiClient api)
+/// <param name="api">The connection to LightBurn.</param>
+/// <param name="countLightBurnWindows">
+/// How many LightBurn windows are open. The apps pass <see cref="LightBurnWindows.Count"/>;
+/// tests pass a fixed number so they do not depend on what is running.
+/// </param>
+public sealed class LightBurnFollower(LightBurnApiClient api, Func<int> countLightBurnWindows)
 {
+    /// <summary>What to tell the person when more than one LightBurn window is open.</summary>
+    public static string SeveralWindowsMessage(int count) =>
+        $"{count} LightBurn windows are open. Laser Send can't tell which drawing you mean, so nothing can be sent. " +
+        "Close all but one.";
+
     /// <param name="secret">The secret from pairing.</param>
     /// <param name="searchFolders">Where to look if LightBurn gives a name without a folder.</param>
     /// <param name="settings">
@@ -17,6 +27,11 @@ public sealed class LightBurnFollower(LightBurnApiClient api)
     /// </param>
     public FollowUpdate Check(string secret, IEnumerable<string?> searchFolders, LaserSettings? settings)
     {
+        // Checked before asking LightBurn anything: with two windows open, whichever one
+        // answers is not necessarily the one the person is looking at.
+        int windows = countLightBurnWindows();
+        if (windows > 1) return new FollowUpdate(FollowState.SeveralWindows, null, false, SeveralWindowsMessage(windows));
+
         OpenProjectInfo project;
         try
         {

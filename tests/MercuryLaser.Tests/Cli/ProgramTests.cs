@@ -146,7 +146,7 @@ public sealed class ProgramTests : IDisposable
 
         Assert.Contains("LightBurn's machine: \"Mercury\", working size reported as 635 x 458, distance units not reported.", text);
         Assert.Contains("That matches the settings (635 x 458 mm).", text);
-        Assert.Contains("The origin corner cannot be checked this way: it should be bottomLeft.", text);
+        Assert.Contains("The origin corner cannot be checked this way: it should be back left (topLeft).", text);
     }
 
     [Fact]

@@ -30,6 +30,7 @@ public static class LbrnReader
         {
             AppVersion = root.Attribute("AppVersion")?.Value ?? "?",
             DeviceName = root.Attribute("DeviceName")?.Value ?? "",
+            PageNames = ReadPageNames(root),
             MirrorX = IsTrue(root.Attribute("MirrorX")?.Value),
             MirrorY = IsTrue(root.Attribute("MirrorY")?.Value),
             Thumbnail = ReadThumbnail(root),
@@ -81,6 +82,30 @@ public static class LbrnReader
 
     private static double Number(XElement cutSetting, string name, double fallback) =>
         Value(cutSetting, name) is string text ? LbrnPathParser.Number(text) : fallback;
+
+    /// <summary>
+    /// The pages, as LightBurn 2.2.02 saves them (seen in a real two-page file): the first
+    /// page's name is the root's Page0Name attribute and its shapes sit at the top level;
+    /// every further page is a group with SubType="Page" and its name in Name.
+    /// See docs/lightburn-file-format.md.
+    /// </summary>
+    private static List<string> ReadPageNames(XElement root)
+    {
+        List<string> names = [];
+        while (root.Attribute($"Page{names.Count}Name") is XAttribute listed) names.Add(listed.Value);
+        foreach (XElement page in root.Descendants("Shape").Where(IsPage))
+            names.Add(page.Attribute("Name")?.Value is { Length: > 0 } given ? given : $"page {names.Count + 1}");
+
+        // A net under a layout not seen yet: the page being looked at cannot be past the last page.
+        if (int.TryParse(root.Attribute("CurrentPage")?.Value, out int current) && current > 0)
+        {
+            while (names.Count <= current) names.Add($"page {names.Count + 1}");
+        }
+        return names;
+    }
+
+    private static bool IsPage(XElement shape) =>
+        shape.Attribute("Type")?.Value == "Group" && shape.Attribute("SubType")?.Value == "Page";
 
     private static bool IsTrue(string? text) => string.Equals(text, "True", StringComparison.OrdinalIgnoreCase);
 }

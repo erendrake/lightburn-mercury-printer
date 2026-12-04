@@ -10,8 +10,11 @@ namespace LaserSend;
 /// </summary>
 internal sealed class PenListView : ListView
 {
-    /// <summary>The last column is never squeezed narrower than this.</summary>
-    private const int NarrowestWorkColumn = 200;
+    /// <summary>
+    /// The last column is never squeezed narrower than this. Kept small: a floor wider than
+    /// the room left brings the sideways scroll bar back, which is worse than a clipped cell.
+    /// </summary>
+    private const int NarrowestWorkColumn = 120;
 
     private IReadOnlyList<PenSummary> _shown = [];
 
@@ -23,13 +26,13 @@ internal sealed class PenListView : ListView
         FullRowSelect = false;
         Font = Theme.BodyFont;
 
-        Columns.Add("Pen", 56);
-        Columns.Add("Layer", 130);
-        Columns.Add("Mode", 80);
-        Columns.Add("Power", 70, HorizontalAlignment.Right);
-        Columns.Add("Speed", 70, HorizontalAlignment.Right);
-        Columns.Add("Passes", 70, HorizontalAlignment.Right);
-        Columns.Add("What it will do", 320);
+        Columns.Add("Pen", 66);
+        Columns.Add("Layer", 156);
+        Columns.Add("Mode", 96);
+        Columns.Add("Power", 86, HorizontalAlignment.Right);
+        Columns.Add("Speed", 86, HorizontalAlignment.Right);
+        Columns.Add("Passes", 92, HorizontalAlignment.Right);
+        Columns.Add("What it will do", 340);
     }
 
     public void ShowPens(IReadOnlyList<PenSummary> pens)

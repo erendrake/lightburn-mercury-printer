@@ -15,7 +15,13 @@ public class LightBurnConverterTests
     private static LaserJob Convert(LaserSettings settings, params string[] elements) =>
         LightBurnConverter.Convert(settings, LbrnReader.Parse(LbrnXml.Project(elements)), "Test");
 
-    private static LaserJob Convert(params string[] elements) => Convert(new LaserSettings(), elements);
+    /// <summary>
+    /// Most tests here place shapes the way a LightBurn device with a front-left origin does
+    /// (y measured up from the front edge), so they say so. The default is back left.
+    /// </summary>
+    private static LaserSettings FrontLeft() => new() { LightBurnOrigin = "bottomLeft" };
+
+    private static LaserJob Convert(params string[] elements) => Convert(FrontLeft(), elements);
 
     private static DecodedJob Decoded(params string[] elements) => JobDecoder.Decode(Convert(elements).Bytes);
 
@@ -314,13 +320,228 @@ public class LightBurnConverterTests
         Assert.Contains("Note: Read as: LightBurn 2.2.02 file, origin bottomLeft, workspace 635 x 458 mm, speed number used as percent.", job.Report);
     }
 
-    [Fact]
-    public void A_file_saved_with_a_mirrored_origin_gets_a_warning()
-    {
-        string xml = LbrnXml.Project(mirrorY: true, LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
-        LaserJob job = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(xml));
+    // ---- warnings: the notes that mean "look before you send" ----
 
-        Assert.Contains("mirrored device origin", job.Report);
+    [Fact]
+    public void How_the_file_was_read_is_a_note_but_not_a_warning()
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Contains(job.Notes, note => note.StartsWith("Read as: LightBurn 2.2.02 file"));
+        Assert.Empty(job.Warnings);
+    }
+
+    [Fact]
+    public void Skipped_and_changed_work_is_a_warning_and_every_warning_is_also_a_note()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0, speed: 300), LbrnXml.Square(0, 100, 100, 10),
+            LbrnXml.Layer(1, output: false), LbrnXml.Square(1, 200, 100, 10));
+
+        Assert.Contains("Layer C00 speed 300 is above 100. Used 100.", job.Warnings);
+        Assert.Contains("Layer C01 has output switched off. Skipped.", job.Warnings);
+        Assert.All(job.Warnings, warning => Assert.Contains(warning, job.Notes));
+        Assert.Equal(job.Warnings.Count + 1, job.Notes.Count);          // the one extra is "Read as: ..."
+    }
+
+    // ---- files from a LightBurn newer than the one this was checked with ----
+
+    [Theory]
+    [InlineData("2.2.03")]
+    [InlineData("2.3.00")]
+    [InlineData("2.10.0")]      // ten is more than two, whatever the text looks like
+    [InlineData("3.0")]
+    [InlineData("2.2.02.1")]
+    public void A_newer_LightBurn_is_recognised(string version)
+    {
+        Assert.True(LightBurnConverter.IsNewerThanChecked(version));
+    }
+
+    [Theory]
+    [InlineData("2.2.02")]
+    [InlineData("2.2.2")]       // the same version written differently
+    [InlineData("2.2.01")]
+    [InlineData("1.7.08")]
+    [InlineData("0.9.24")]
+    [InlineData("2.2")]
+    [InlineData("?")]
+    [InlineData("")]
+    [InlineData("2.x.1")]
+    public void The_checked_version_older_ones_and_unreadable_ones_are_not_newer(string version)
+    {
+        Assert.False(LightBurnConverter.IsNewerThanChecked(version));
+    }
+
+    [Fact]
+    public void A_file_from_a_newer_LightBurn_gets_a_warning_that_names_both_versions()
+    {
+        string xml = LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10)).Replace("AppVersion=\"2.2.02\"", "AppVersion=\"2.4.01\"");
+        LaserJob job = LightBurnConverter.Convert(FrontLeft(), LbrnReader.Parse(xml));
+
+        Assert.Equal(
+            "This file was saved by LightBurn 2.4.01. This program has only been checked with LightBurn up to 2.2.02. " +
+            "Look closely at the picture of the job before sending.", string.Join("|", job.Warnings));
+    }
+
+    // ---- the picture of the job on the table ----
+
+    [Fact]
+    public void The_picture_is_the_laser_table_with_each_shape_where_it_will_be_worked()
+    {
+        // Back-left origin: LightBurn's millimetres are the table's millimetres.
+        LaserJob job = Convert(new LaserSettings { LightBurnOrigin = "topLeft" }, LbrnXml.Layer(0), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        JobPicture picture = job.Picture!;
+
+        Assert.Equal(635.0, picture.TableWidthMm);
+        Assert.Equal(458.0, picture.TableHeightMm);
+        PictureShape shape = picture.Shapes[0];
+        Assert.Equal(1, shape.Pen);
+        Assert.False(shape.Filled);
+        IReadOnlyList<Point2> outline = shape.Outlines[0];
+        Assert.Equal(100.0, outline.Min(p => p.X), 2);
+        Assert.Equal(120.0, outline.Max(p => p.X), 2);
+        Assert.Equal(50.0, outline.Min(p => p.Y), 2);
+        Assert.Equal(70.0, outline.Max(p => p.Y), 2);
+    }
+
+    [Fact]
+    public void A_front_left_origin_shows_in_the_picture_as_the_drawing_measured_up_from_the_front()
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        IReadOnlyList<Point2> outline = job.Picture!.Shapes[0].Outlines[0];
+
+        Assert.Equal(458 - 70.0, outline.Min(p => p.Y), 2);
+        Assert.Equal(458 - 50.0, outline.Max(p => p.Y), 2);
+    }
+
+    [Fact]
+    public void Engraved_areas_come_before_cut_lines_and_carry_the_layer_colors()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(2), LbrnXml.Square(2, 100, 100, 20),                       // C02, a cut, first in LightBurn's order
+            LbrnXml.Layer(3, type: "Scan"), LbrnXml.Square(3, 200, 100, 20));        // C03, a fill
+
+        IReadOnlyList<PictureShape> shapes = job.Picture!.Shapes;
+
+        Assert.Equal(2, shapes.Count);
+        Assert.True(shapes[0].Filled);
+        Assert.Equal(new Rgb(0x00, 0xE0, 0x00), shapes[0].Color);
+        Assert.False(shapes[1].Filled);
+        Assert.Equal(new Rgb(0xFF, 0x00, 0x00), shapes[1].Color);
+        Assert.Equal(job.Pens.Single(pen => pen.Name == "C03").Number, shapes[0].Pen);
+    }
+
+    [Fact]
+    public void A_fill_with_a_hole_keeps_both_outlines_together()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Square(0, left: 100, bottom: 100, size: 30),
+            LbrnXml.Square(0, left: 110, bottom: 110, size: 10));
+
+        PictureShape shape = job.Picture!.Shapes.Single();
+
+        Assert.True(shape.Filled);
+        Assert.Equal(2, shape.Outlines.Count);
+    }
+
+    // ---- the origin corner: the setting against what the file was saved for ----
+
+    [Fact]
+    public void By_default_drawings_are_read_from_the_back_left_corner()
+    {
+        // LightBurn's numbers are then the laser's own: x to the right and y toward the front,
+        // both from the home corner. Nothing is flipped.
+        LaserJob job = Convert(new LaserSettings(), LbrnXml.Layer(0), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        List<PixelPoint> corners = JobDecoder.Decode(job.Bytes).CutPoints(1);
+
+        Assert.Equal(Px(100) + XOffset, corners.Min(p => p.X));
+        Assert.Equal(Px(50), corners.Min(p => p.Y));
+        Assert.Equal(Px(70), corners.Max(p => p.Y));
+        Assert.Contains("origin topLeft", job.Report);
+    }
+
+    private static LbrnProject SavedWith(bool mirrorX, bool mirrorY) =>
+        LbrnReader.Parse(LbrnXml.Project(mirrorY, LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10))
+                                .Replace("MirrorX=\"False\"", $"MirrorX=\"{(mirrorX ? "True" : "False")}\""));
+
+    [Theory]
+    [InlineData(false, false, LightBurnOrigin.BottomLeft)]      // saved for front left, read as front left
+    [InlineData(false, true, LightBurnOrigin.TopLeft)]          // saved for another corner, read as another corner
+    [InlineData(true, false, LightBurnOrigin.TopLeft)]          // which flag means which corner is not checked
+    [InlineData(true, true, LightBurnOrigin.TopRight)]
+    [InlineData(false, true, LightBurnOrigin.BottomRight)]
+    public void A_file_that_agrees_with_the_setting_gets_no_origin_warning(bool mirrorX, bool mirrorY, LightBurnOrigin origin)
+    {
+        Assert.Null(LightBurnConverter.OriginNote(SavedWith(mirrorX, mirrorY), origin));
+    }
+
+    [Fact]
+    public void A_file_saved_for_front_left_but_read_from_back_left_gets_a_warning()
+    {
+        string? note = LightBurnConverter.OriginNote(SavedWith(mirrorX: false, mirrorY: false), LightBurnOrigin.TopLeft);
+
+        Assert.Equal(
+            "This file was saved in LightBurn with its origin at the front left corner, but Laser Send reads drawings " +
+            "from the back left corner. It may come out flipped. Open it in LightBurn with the laser chosen as the " +
+            "device, check how it looks, and save it again.", note);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void A_file_saved_for_another_corner_but_read_from_front_left_gets_a_warning(bool mirrorX, bool mirrorY)
+    {
+        string? note = LightBurnConverter.OriginNote(SavedWith(mirrorX, mirrorY), LightBurnOrigin.BottomLeft);
+
+        Assert.NotNull(note);
+        Assert.Contains("origin at a corner other than front left", note);
+        Assert.Contains("from the front left corner", note);
+    }
+
+    [Fact]
+    public void The_origin_warning_reaches_the_report()
+    {
+        // LbrnXml.Project has no mirror flags: saved for front left. The default setting is back left.
+        LaserJob job = Convert(new LaserSettings(), LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Contains("Note: This file was saved in LightBurn with its origin at the front left corner", job.Report);
+        Assert.DoesNotContain("origin at", Convert(LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10)).Report);
+    }
+
+    [Theory]
+    [InlineData(LightBurnOrigin.TopLeft, "back left")]
+    [InlineData(LightBurnOrigin.TopRight, "back right")]
+    [InlineData(LightBurnOrigin.BottomLeft, "front left")]
+    [InlineData(LightBurnOrigin.BottomRight, "front right")]
+    public void Corners_are_named_the_way_LightBurn_shows_them(LightBurnOrigin origin, string name)
+    {
+        Assert.Equal(name, LightBurnConverter.CornerName(origin));
+    }
+
+    [Fact]
+    public void A_file_with_more_than_one_page_is_refused_and_the_pages_are_named()
+    {
+        string xml = LbrnXml.ProjectWithPages(["Front", "Back"], LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(xml)));
+
+        Assert.StartsWith("This LightBurn file has 2 pages (Front, Back).", error.Message);
+        Assert.Contains("Put the work you want to send in a file that has a single page.", error.Message);
+    }
+
+    [Fact]
+    public void A_file_with_one_page_or_none_listed_converts_as_before()
+    {
+        string onePage = LbrnXml.ProjectWithPages(["Page 1"], LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
+        string noPages = LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
+
+        byte[] fromOnePage = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(onePage)).Bytes;
+        byte[] fromNoPages = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(noPages)).Bytes;
+
+        Assert.Equal(fromNoPages, fromOnePage);
     }
 
     [Fact]

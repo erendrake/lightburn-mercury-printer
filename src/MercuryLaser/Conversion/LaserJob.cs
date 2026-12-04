@@ -13,8 +13,17 @@ public sealed record LaserJob(byte[] Bytes, string Report)
     /// <summary>The drawing's size and where it sits on the table, in one sentence.</summary>
     public string Placement { get; init; } = "";
 
-    /// <summary>Things that were skipped or assumed, in plain words.</summary>
+    /// <summary>Everything worth saying about how the file was read, in plain words.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
+
+    /// <summary>
+    /// The notes that mean the job may not be what the person expects: something was
+    /// skipped, changed, or cannot be trusted. Always a part of <see cref="Notes"/>.
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>What the job will do, laid out on the table. Null for jobs not made from a drawing.</summary>
+    public JobPicture? Picture { get; init; }
 
     /// <summary>
     /// The small picture LightBurn saves inside its project files, as PNG bytes. It shows

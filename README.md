@@ -11,7 +11,7 @@ Nothing here has run on the real laser yet.
 - The job format was decoded from the 32-bit driver. Our writer reproduces one
   real job captured from that driver byte for byte.
 - The LightBurn reader was checked against real files from LightBurn 0.9 to 2.2.
-- About 455 unit tests were written and passed through a stand-in test runner.
+- About 570 unit tests were written and passed through a stand-in test runner.
   `dotnet test` itself has not been run yet (no package feed where they were
   written).
 - "Follow LightBurn" uses LightBurn 2.2's local API. Following a file and
@@ -28,7 +28,8 @@ Nothing here has run on the real laser yet.
   laser is on the network (saved per Windows user, not in `pattern.json`).
 - `tests/MercuryLaser.Tests` unit tests (xUnit).
 - `tools/render_job.py` decodes a job file back into a summary and a picture.
-- `tools/make_icon.py` draws the LaserSend icon (`src/LaserSend/LaserSend.ico`).
+- `tools/make_icon.py` draws the LaserSend icon (`src/LaserSend/LaserSend.ico`)
+  and one PNG per size into `assets/`.
 - `docs/` the full notes: history, decisions, the laser's job format, the
   LightBurn file format, architecture, and the test plan. Start at
   `docs/README.md`. `CLAUDE.md` is the short guide for working on the code.
@@ -62,9 +63,9 @@ real queue name. `host` is the TRENDnet TEW-P1PG (192.168.1.43).
 
 ## LightBurn setup
 
-Create a device with a 635 x 458 mm work area and origin at the bottom left.
-If a job comes out mirrored top to bottom, change `lightBurnOrigin` in
-pattern.json to `topLeft` instead of changing LightBurn.
+Create a device with a 635 x 458 mm work area and origin at the back left (the
+laser's home corner). `lightBurnOrigin` in pattern.json must say the same
+corner (`topLeft`, the default).
 
 ## Code style
 

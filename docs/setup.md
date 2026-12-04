@@ -27,14 +27,15 @@ of this and stays off the internet.
    `pattern.json` must sit beside `LaserSend.exe` (the build copies it there
    from the repo root).
 3. **Where the laser is: the Settings button in LaserSend.**
-   - Queue name: the print server's queue name. Find it on the print server's
-     status page or in the old printer's port settings. Until this is set,
+   - Queue name: click Find it for me. If that finds nothing, it is the Port
+     Name on the print server's System page, or in the old printer's port settings. Until this is set,
      sending is refused.
    - Address: `192.168.1.43` on dad's network today. If the router ever gives the
      print server a new address, sending fails with "Could not reach ...".
      Reserving the address in the router avoids that.
-   - Check connection says whether the print server answers at that address.
-     It sends nothing to the laser.
+   - Check connection asks the print server whether it knows that queue name.
+     Green means yes. It sends no job. See print-server.md for where the queue
+     name is found.
    - These are saved for this Windows user on this PC and survive installing a
      newer LaserSend. `pattern.json` holds the defaults and everything else
      (`host`, `lprQueue`, `sendMethod` there are used only until the Settings
@@ -46,8 +47,10 @@ of this and stays off the internet.
    Create a device manually (LightBurn will not find the laser, and does not
    need to):
    - work area 635 mm wide, 458 mm high
-   - origin at the bottom left (LightBurn's usual default; if the first job comes
-     out flipped, change `lightBurnOrigin` in `pattern.json`, not LightBurn)
+   - origin at the back left (the top left dot in Device Settings). That is the
+     laser's home corner, and what `lightBurnOrigin` in `pattern.json` expects
+     (`topLeft`). A drawing made before the origin was changed gets flipped by
+     LightBurn; flip it back there and save it again
    - any G-code type will do. LightBurn never talks to the laser. Its Start,
      Frame, and Send buttons are not used.
 
@@ -116,6 +119,12 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | "The drawing in LightBurn has not been saved yet. ..." | Save it in LightBurn. |
 | "LightBurn has "..." open, but its folder is not known here. ..." | Open that file once with the Open button. |
 | "LightBurn no longer recognises this program. ..." | Tick Follow LightBurn again and click Allow in LightBurn. |
+| Red note: "2 LightBurn windows are open. ..." and the Send button is gray | Close all but one LightBurn window. Sending comes back by itself. |
+| "This LightBurn file has 2 pages (...). ..." | Save the page to be cut as a file of its own, with one page. |
+| Amber "Not ready to send. The print server's queue name has not been set yet. Click Settings." | Type the queue name under Settings (print-server.md says where to find it). |
+| "Note: This file was saved in LightBurn with its origin at the front left corner, but ..." | The file is older than the back-left device, or was saved without the laser chosen. Open it in LightBurn, check it is the right way up, save it again. |
+| A question box before sending | It lists what is worth a second thought: unsaved changes in LightBurn, the same job sent a moment ago, or a LightBurn machine that does not match. No is the safe answer. |
+| Amber strip above the list | Something in the drawing was skipped or changed. Read it, or the lines marked "Check:" in the details, before sending. |
 | Red strip: "LightBurn's machine ... is set to ... It should be 635 x 458 mm ..." | LightBurn's device has the wrong working size, so the work would land in the wrong place. Fix it in LightBurn under Edit > Device Settings, then check the drawing. Send asks before going ahead while this shows. |
 | "Note: This file was saved with no machine chosen in LightBurn. ..." | The file was saved before the laser was set up as LightBurn's device. Choose the laser in LightBurn, check where the drawing sits, save again. |
 
@@ -135,6 +144,13 @@ report says text was skipped, convert it to curves before printing.
 Position: the printed page's top-left is the table's home corner, unless
 `moveTopLeftToXmm/Ymm` are set. LightBurn's own printout centers the artwork, so
 do not use this route for LightBurn files.
+
+## When dad calls
+
+Settings > Sent jobs... opens `%LocalAppData%\LaserSend\sent`. `sends.jsonl` has a
+line for every send (time, file, where it went, whether it went). The `jobs`
+folder has the last 20 jobs exactly as sent (`.prn`) and what the window showed
+for each (`.txt`). `python tools/render_job.py <file>.prn out.png` draws one.
 
 ## Not done yet
 

@@ -13,10 +13,14 @@ public static class JobBuilder
 {
     /// <param name="name">The job name sent to the laser.</param>
     /// <param name="pens">Pen 1, 2, ... in the order they should run.</param>
-    /// <param name="notes">Remarks from the reader, added to the report.</param>
+    /// <param name="notes">
+    /// Things the person should look at: what was skipped, changed or cannot be trusted.
+    /// They go in the report and are the job's <see cref="LaserJob.Warnings"/>.
+    /// </param>
     /// <param name="allowMove">Whether the moveTopLeftTo settings may reposition the drawing.</param>
+    /// <param name="readAs">One line on how the file was read. In the report, but not a warning.</param>
     public static LaserJob Build(LaserSettings settings, string name, IReadOnlyList<PenWork> pens,
-                                 IReadOnlyList<string> notes, bool allowMove)
+                                 IReadOnlyList<string> notes, bool allowMove, string? readAs = null)
     {
         Validate(pens);
 
@@ -59,12 +63,35 @@ public static class JobBuilder
         int? parkAtPageX = settings.ParkTopRight
             ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * settings.Dpi / 25.4)
             : null;
-        return new LaserJob(job.Finish(parkAtPageX), ReportText(summaries, placement, notes))
+        List<string> allNotes = readAs is null ? [.. notes] : [.. notes, readAs];
+        return new LaserJob(job.Finish(parkAtPageX), ReportText(summaries, placement, allNotes))
         {
             Pens = summaries,
             Placement = placement,
-            Notes = [.. notes],
+            Notes = allNotes,
+            Warnings = [.. notes],
+            Picture = PictureOf(pens, shift, mmPerPixel),
         };
+    }
+
+    /// <summary>The placed shapes in millimetres on the table: engraved areas first, then cut lines.</summary>
+    private static JobPicture PictureOf(IReadOnlyList<PenWork> pens, Point2 shift, double mmPerPixel)
+    {
+        IReadOnlyList<Point2> OnTable(List<Point2> points) =>
+            points.Select(p => new Point2((p.X + shift.X) * mmPerPixel, (p.Y + shift.Y) * mmPerPixel)).ToList();
+
+        List<PictureShape> shapes = [];
+        for (int i = 0; i < pens.Count; i++)
+        {
+            foreach (FillRegion region in pens[i].Fills)
+                shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: true, region.EvenOdd, region.Rings.Select(OnTable).ToList()));
+        }
+        for (int i = 0; i < pens.Count; i++)
+        {
+            if (pens[i].Cuts.Count > 0)
+                shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: false, EvenOdd: false, pens[i].Cuts.Select(OnTable).ToList()));
+        }
+        return new JobPicture(MercuryMachine.TableXmm, MercuryMachine.TableYmm, shapes);
     }
 
     /// <summary>The whole description as plain text, for the command line.</summary>
