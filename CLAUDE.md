@@ -140,8 +140,12 @@ LaserSend can follow the file open in LightBurn through LightBurn's local API
 does not match the settings (LightBurn reports that size in millimetres even
 when set to inches). The window follows Windows' light or dark setting (seen in
 dark mode). The details panel stays visible: Chris's call, do not hide it.
-LightBurn's origin is back left (`lightBurnOrigin: topLeft`, the default); a
-file saved for another corner gets a note. Check connection opens an LPR job
+LightBurn's origin corner is not a setting: it is read from each file's mirror
+flags, so the job matches LightBurn's screen (D50; dad uses front left, D48).
+The window marks that corner on the job picture and names it in the details;
+that drawing has been compiled but not seen running. The table is
+597 x 410 mm (D49, D51: width by ruler, depth from two test cuts; the
+old driver says 635 x 458). Check connection opens an LPR job
 and aborts it to see whether the print server knows the queue; not yet tried
 on the real box.
 The window has a Settings page for the laser's address, queue name and send
@@ -151,6 +155,15 @@ more than one LightBurn page is refused (D40, rebuilt on real files in D47:
 pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
 (built without ever seeing those pages). Before sending, the window shows the
 job drawn on the table, flags skipped work, asks once about unsaved changes or
-a repeat send, and logs every send (D46). About 570 unit tests
-pass through a stand-in runner; `dotnet test` itself has not been run yet.
-Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.
+a repeat send, and logs every send (D46). `dotnet test` passes on a Mac (585
+tests, 2026-12-08; point it at the test project there, since the window only
+builds on Windows, though it can be compiled and published for Windows from a
+Mac with `-p:EnableWindowsTargeting=true`). On 2026-12-08 the command line on
+that Mac sent jobs over LPR to the real print server and they ran on the laser:
+the test pattern on cardboard and wood, a 16-pen grid of fills, and a small
+LightBurn-format file with filled and outlined lettering. All ran to the end
+and looked right to Chris; per-pen settings do differ. The test pattern takes
+any grid of powers and speeds up to 16 pens. Not done yet: the window has not
+sent to the laser or been seen with the origin mark, no file saved by dad's
+LightBurn has been cut, and a LightBurn text object has not been tried. See
+`docs/testing.md`.

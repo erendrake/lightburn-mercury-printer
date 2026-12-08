@@ -33,7 +33,7 @@ and a text report.
 
 | Type | Role |
 |---|---|
-| `MercuryMachine` | Constants: 16 pens, 635 x 458 mm table, DPI choices, the X offset, the run-up padding formula |
+| `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D49 and D51), DPI choices, the X offset, the run-up padding formula |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
 | `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. |
@@ -61,7 +61,7 @@ and a text report.
 | `LbrnVertex`, `LbrnPrimitive` | A path point with its handles; a segment joining two points |
 | `LbrnOutlines` | Builds outlines for rectangles, ellipses and curves |
 | `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, the page names, plus notes. The converter refuses a file with more than one page |
-| `LightBurnOrigin` | The corner LightBurn measures from |
+| `LightBurnOrigin` | The corner LightBurn measures from. `LightBurnConverter.OriginOf` reads it from the file's mirror flags; it is not a setting |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
 
@@ -102,6 +102,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
 | `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, warnings, the picture of the job, and the thumbnail LightBurn saved in the file |
 | `JobPicture`, `PictureShape` | The placed shapes in millimetres on the laser's table, for drawing what the job will do |
+| `OriginMark` | Where the drawing's 0, 0 sits on the table and which way x and y grow, so the picture can mark that corner |
 | `TableFit` | Fits the table into a rectangle of screen pixels and maps points onto it |
 | `DrawingConverter` | `ConvertFile`: the entry point |
 
@@ -181,7 +182,7 @@ when `--config` names a file.
 
 | Where | Unit | Origin |
 |---|---|---|
-| LightBurn file, `LbrnProject` | mm | LightBurn's origin corner (back left by default, Y toward the front) |
+| LightBurn file, `LbrnProject` | mm | The origin corner saved in the file (front left on dad's device: Y toward the back) |
 | XPS file, `XpsPage` | 1/96 inch | top left of the printed page |
 | `PenWork`, `JobBuilder` | page pixels, fractional (`Point2`) | top left of the table, Y down |
 | `JobWriter` public methods | page pixels, whole (`PixelPoint`) | same |
@@ -201,8 +202,7 @@ Speed and power: people and settings use 0.1 to 100 and 0 to 100. The job uses
 | `rawPort` | `9100` | send (raw) | TCP port |
 | `dpi` | `500` | all | Job resolution: 1000, 600, 500, 300, 250 or 200. Only 500 has been seen in a real job. |
 | `parkTopRight` | `true` | all | Park the head after the job |
-| `workspaceWidthMm`, `workspaceHeightMm` | `635`, `458` | LightBurn | Must match the LightBurn device |
-| `lightBurnOrigin` | `topLeft` | LightBurn | The device's origin corner in LightBurn: `topLeft` (back left), `bottomLeft`, `topRight` or `bottomRight` |
+| `workspaceWidthMm`, `workspaceHeightMm` | `597`, `410` | LightBurn | Must match the LightBurn device |
 | `originXmm`, `originYmm` | `30`, `20` | make | Top-left corner of the test pattern |
 | `cellMm`, `gapMm`, `marginMm` | `20`, `5`, `5` | make | Test pattern geometry |
 | `fill`, `outline` | see file | make | `powers` (3 columns) and `speeds` (2 rows) for each block |

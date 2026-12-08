@@ -3,32 +3,35 @@
 Keep the status table current. When something is tried on the laser, change its
 row and add the date.
 
-## Status as of 2026-12-03
+## Status as of 2026-12-08
 
 | Thing | Status | Evidence |
 |---|---|---|
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 572 test cases pass through a stand-in runner | **`dotnet test` itself has not been run.** See below |
+| Unit tests | 582 pass under real xUnit: `dotnet test tests/MercuryLaser.Tests` on a Mac (SDK 11.0.100, .NET 10 runtime), 2026-12-08 | Not yet run on Windows. Before that day they had only gone through a stand-in runner; see below |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
-| LightBurn origin at back left (the default since D41) | Explained by LightBurn's own before and after pictures; the reader now defaults to it and warns when a file disagrees. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
+| LightBurn origin corner, read from each file (D50, 2026-12-08) | Front left and back left are read from real files' mirror flags, and a back-left file's decoded job matches the thumbnail LightBurn saved in it. Right-hand corners are inferred and get a note. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
+| The origin mark in the window (purple dot, X and Y arrows, the corner's name) | Compiled against the real Windows Forms libraries on a Mac. **Not seen running** | The data behind it (`OriginMark`) is covered by tests |
 | Check connection against a real print server | **Not tried.** Checked against a stand-in only, including "some other machine at that address" | It opens a job and cancels it; watch the laser the first time |
-| Our writer's output runs on the laser | **Not tested** | |
+| Our writer's output arrives at the laser | Yes: the test pattern showed up on the laser's panel as a job, twice (2026-12-08) | Chris, on site. The second was renamed in the file to `LowerLeftTest` and placed at `originYmm` 383 |
+| Our writer's output runs on the laser | Yes, once: the test pattern (`FrontLeftTest`, at `originYmm` 331) ran to the end on cardboard on 2026-12-08. Raster sweeps for the filled squares first, then the vector cuts | Chris, on site. The cut-out measured about 2 1/8 x 6 inches (54 x 152 mm) against 55 x 155 mm drawn. Cardboard burns back, so that shows the scale is right to a few millimetres, no better. It landed just under 1 inch (about 24 mm) up from the front edge and 1 1/16 inch (about 27 mm) from the left edge, against 20 and 30 mm aimed for: within about 4 mm. The laser was not focused for this run. The same job was then run on wood, in focus, the same day: about 24.4 mm up from the front edge and about 32 mm (1 1/4 inch) from the left edge. Both runs put it about 4 mm further from the front than aimed, which says the bed's front edge is about 410 mm from the laser's zero, not 406. The gantry had been moved to the front-left corner for autofocus before the wood run and the job still landed in the same place front to back, so positions are taken from home, not from where the head is |
 | Laser applies different power per pen, on cuts | **Not tested** | The capture had identical settings on all pens |
-| Laser applies different power per pen, inside engraving | **Not tested** | From driver code only |
+| Laser applies different power per pen, inside engraving | **A hint, not a test.** On the unfocused cardboard run of 2026-12-08 only two filled squares showed: power 60 at speed 50 best, power 40 at speed 50 faintly. That is the order the settings predict. Repeated on wood, in focus, the same day: all the squares could be told apart, but they did not differ much (Chris) | Chris, on site. So pen changes inside engraving do something. How much, and whether in proportion, is what a wider grid is for: 15 fills from power 40 to 100 and speed 50 down to 10 (`FillGrid15`). That grid ran on wood the same day, a 16-pen job with every pen its own setting: "this all worked, looks great" (Chris). The slower, higher-power squares burned too much to be useful, so the useful engraving range on that wood is at or below about power 40 at speed 50. Which squares looked how was not written down |
 | Cuts-only job (no engraving first) | **Not tested** | Start sequence is from driver code only |
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
 | DPI other than 500 | **Not tested** | |
-| LPR send | Checked against a stand-in server on the same machine | Never against the TRENDnet box; queue name unknown |
+| LPR send | Works against the real TRENDnet box: two jobs of about 78,700 bytes sent from a Mac with `mercury send`, 2026-12-08. The box's status page counted both and showed protocol LPR | Queue name `PS-7270EE-P1`. Not yet sent from the window or from Windows |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |
-| LightBurn reader: position and orientation on the table | **Assumed** | Back-left origin, Y toward the front, 635 x 458 mm |
-| LightBurn 2.2 text objects | **Not tested** | No sample contains one |
+| LightBurn reader: position and orientation on the table | **Assumed** | The corner comes from the file (D50); the table is taken as 597 x 410 mm. The width is from a ruler held by eye (D49). The depth is from two test-pattern cuts (D51). One LightBurn-format job has been cut: `TextTest`, 2026-12-08, the word TEST from Chris's sample drawing once filled (power 40, speed 50) and once outlined (power 25, speed 10), read as front left and aimed 30 mm from the left and 20 mm up from the front. It ran on wood and "worked" (Chris). The file was made by a script from those letters, not saved by LightBurn, and where it landed was not measured |
+| LightBurn 2.2 text objects | **Not tested** | No sample contains one. The lettering cut on 2026-12-08 was stored as outlines, not as a text object |
+| Cuts with curves | Cut once: the outlined TEST of `TextTest`, 471 short segments, 2026-12-08 | Chris, on site. "Worked"; how smooth the curves are was not written down |
 | XPS reader | Checked on a CorelDRAW Web printout and a LightBurn printout | Desktop CorelDRAW X8 output never seen |
 | LaserSend window | Ran on Chris's PC in dark mode with margins, edged panels, bounded Send button, the machine check, the icon, the list's last column filling the width, and the first Settings page (screenshots, 2026-12-03 and 12-04). Not seen: light mode, the Send confirmation, 12 pt text, the growing picture, the rebuilt Settings page, "Not ready to send", the block on several LightBurn windows, and the guardrails of D46. The rebuilt Settings page, 12 pt text and the growing picture were seen on 2026-12-04 | Screenshots |
-| Library and console on .NET 10 | Built and run on Linux with the .NET 10 SDK, zero warnings | Not yet on Windows |
+| Library and console on .NET 10 | Built and run on Linux with the .NET 10 SDK, zero warnings. Built and run on macOS (arm64) on 2026-12-08: `make`, `convert` and `send` | Not yet on Windows. The whole solution does not build off Windows, because of the window |
 | Restructure changed no behavior | 24 jobs and 48 console outputs identical before and after | Byte comparison |
 
 ## How things were checked without the laser
@@ -154,7 +157,7 @@ needs work.
 1. `dotnet run --project src/MercuryLaser.Cli -- lightburn`. It prints
    `LightBurn's machine: "<name>", working size reported as <w> x <h>, distance
    units "<units>".` and a verdict. The numbers and the unit name are exactly
-   what LightBurn sent. With the device set to 635 x 458 it should say it
+   what LightBurn sent. With the device set to 597 x 410 it should say it
    matches. The code that reads it is `LightBurnApiClient.ReadDevice`; the
    code that judges it is `MachineSetupCheck`.
 2. In LightBurn, change the device's size (Edit > Device Settings) to something
@@ -176,8 +179,10 @@ needs work.
 None of this has been seen running by its author.
 - **Picture of the job.** Top of the right-hand card: a pale table with "Home
   corner" at the top left and "Front of the laser" underneath, the drawing in
-  layer colors where it will be worked. It should match LightBurn's screen
-  when the device origin is back left. Engraved areas are solid, cuts are
+  layer colors where it will be worked. It should match LightBurn's screen.
+  A purple dot with X and Y arrows should sit on the corner LightBurn measures
+  from, with "LightBurn's 0, 0: front left" beside it just outside the table
+  (D50). Not seen running. Engraved areas are solid, cuts are
   lines. LightBurn's own picture sits below it.
 - **Amber strip** when a layer is switched off or an Image layer exists. With
   two such things it should say "2 things to check" and list them in the
@@ -256,9 +261,10 @@ Not seen running by its author, so look for:
 
 Bring: scrap 3 mm plywood or MDF, a camera, a USB stick, this repo built.
 
-1. **Find the LPR queue name.** The print server's status page at
-   `http://192.168.1.43`, or the port settings of the old printer on the 32-bit
-   machine. Type it under Settings in LaserSend and click Check connection.
+1. **Find the LPR queue name.** Done 2026-12-08: `PS-7270EE-P1`, read off the
+   print server's status page (it was at `http://192.168.1.28` that day, not
+   .43; see print-server.md). Otherwise: the port settings of the old printer
+   on the 32-bit machine. Type it under Settings in LaserSend and click Check connection.
    The command line then uses it too (when run without `--config`).
 2. **Send dad's captured job** (`send Big_Laser_Test_File.prn_`). This is a job
    the laser has already accepted from the old driver, so it tests only the
@@ -288,7 +294,7 @@ Bring: scrap 3 mm plywood or MDF, a camera, a USB stick, this repo built.
 | All six fills look the same | Laser ignores pen changes inside engraving | One engrave layer per job, or send one job per engrave layer |
 | All six outlines look the same | Laser does not apply per-pen settings from the header as we think | Stop and rethink: check `VS`/`FS` against what the old driver sends when pens are set differently (capture a new job with distinct pen settings) |
 | Fills and outlines both fine, but shifted left or right | X offset or run-up wrong | Measure the shift; check `Mercury.XOffset` |
-| LightBurn job upside down or mirrored | The device's origin in LightBurn and `lightBurnOrigin` disagree, or the reading of the origin is wrong | Make them agree; if they already do, change `lightBurnOrigin` in `pattern.json` and write down which value worked |
+| LightBurn job upside down or mirrored | The corner read from the file's mirror flags is wrong (`LightBurnConverter.OriginOf`), or the file was not saved after the device's origin changed | Save the file again in LightBurn and compare the purple origin mark with LightBurn's Device Settings. If they agree and the job is still wrong, the flag table in lightburn-file-format.md is wrong: write down the flags and what happened |
 | Engraving has a ragged left or right edge | Run-up padding or our per-row trimming | Make rows fixed-width per band, like the capture |
 | Curves are slow or rough | Too many tiny segments | Raise the flattening step (`LbrnOutlines.CurveStepMm`) |
 
@@ -304,7 +310,7 @@ units and show exactly what the driver sends for mixed pens.
 4. What does `RS` do? What do explicit PPI values change?
 5. Does the TRENDnet box accept LPR from a PC other than the one it was set up
    with? What is its queue name? Does it also listen on 9100?
-6. Which corner does LightBurn measure from once a real 635 x 458 device is set
+6. Which corner does LightBurn measure from once a real 597 x 410 device is set
    up, and do the mirror flags change the saved coordinates?
 7. Does LightBurn 2.2 save outlines with text?
 8. Does LightBurn's API report the open file with its folder, or only its name?
@@ -323,7 +329,8 @@ units and show exactly what the driver sends for mixed pens.
   by tests. The logic they call is, including the machine check and its wording.
 - The machine check cannot see LightBurn's origin corner (the API does not
   report it), and only runs while Follow LightBurn is ticked. A file opened by
-  hand gets only the "no machine chosen" note.
+  hand gets only the "no machine chosen" note. The origin comes from the saved
+  file instead, so a change to the device's origin shows only after a save.
 - Engraved rows extend past the artwork by the run-up padding on both sides.
   On the left the fixed X offset already allows for it. On the right nothing
   checks it, and it is unknown whether the laser needs room there at the far

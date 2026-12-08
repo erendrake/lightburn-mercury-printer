@@ -1,6 +1,7 @@
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Geometry;
+using MercuryLaser.Machine;
 using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Conversion;
@@ -102,7 +103,7 @@ public class JobBuilderTests
     [Fact]
     public void Parking_never_goes_past_the_right_edge_of_the_table()
     {
-        int tableWidthPx = (int)Math.Round(635 * 500 / 25.4);
+        int tableWidthPx = (int)Math.Round(MercuryMachine.TableXmm * 500 / 25.4);
         DecodedJob job = JobDecoder.Decode(Build(CutPen("a", left: tableWidthPx - 150, top: 100, size: 100)).Bytes);
 
         Assert.Equal(tableWidthPx + XOffset, job.End.X);
@@ -143,7 +144,7 @@ public class JobBuilderTests
             () => Build(CutPen("a", left: 12000, top: 100, size: 1000)));
 
         Assert.Contains("609.6 to 660.4 mm across", error.Message);
-        Assert.Contains("off the 635 x 458 mm table", error.Message);
+        Assert.Contains($"off the {MercuryMachine.TableXmm} x {MercuryMachine.TableYmm} mm table", error.Message);
     }
 
     [Fact]
@@ -156,7 +157,7 @@ public class JobBuilderTests
     [Fact]
     public void A_drawing_that_exactly_fills_the_table_is_accepted()
     {
-        double widthPx = 635 * 500 / 25.4, heightPx = 458 * 500 / 25.4;
+        double widthPx = MercuryMachine.TableXmm * 500 / 25.4, heightPx = MercuryMachine.TableYmm * 500 / 25.4;
         PenWork pen = new() { Name = "edge", Power = 50, Speed = 50 };
         pen.Cuts.Add([new(0, 0), new(widthPx, 0), new(widthPx, heightPx), new(0, heightPx), new(0, 0)]);
 

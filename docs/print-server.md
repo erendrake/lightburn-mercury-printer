@@ -22,13 +22,13 @@ Power: 5 V DC, 2.5 A adapter.
 
 | What | Value | Where it comes from |
 |---|---|---|
-| Address on dad's network | `192.168.1.43` | Chris. Reserve it in the router so it does not move |
+| Address on dad's network | `192.168.1.28` on 2026-12-08, given out by DHCP. It was expected at `192.168.1.43` | Its own status page. It moves until it is reserved in the router |
 | Address after a factory reset | `192.168.0.1` | Quick installation guide |
 | Setup page | Type the address into a web browser | FAQ |
 | Password | None by default | Windows 7 note |
 | Server name | `PS-xxxxxx` (six characters particular to the unit) | Quick installation guide |
-| **Queue name for LPR** | **`PS-xxxxxx-P1`**. TRENDnet calls it the Port Name. Capital letters matter | FAQ |
-| Where the queue name is shown | Setup page, click **System**, read **Port Name** | FAQ |
+| **Queue name for LPR** | **`PS-7270EE-P1`** on dad's unit (seen 2026-12-08, and it accepted jobs under that name). The general shape is `PS-xxxxxx-P1`; TRENDnet calls it the Port Name. Capital letters matter | Status page; FAQ |
+| Where the queue name is shown | On dad's unit: the first page that opens (`StsSys.htm`), under Printer Status (LPT), as **Printer Name**. TRENDnet's FAQ says: click **System**, read **Port Name** | Status page, 2026-12-08; FAQ |
 | LPR byte counting | Normally on. LaserSend always sends the job's length first, which is what this setting expects | FAQ |
 | Status back from the printer | Not passed on. TRENDnet says its print servers do not relay printer status to the PC | FAQ |
 | Parallel speed | Setup page, Configuration > System, Speed. TRENDnet's fix for garbage on parallel printers is to set it to Low | FAQ |
@@ -75,7 +75,6 @@ wireless, that is a reason to replace it.
   box's own web page if any name is accepted. To be seen on site.
 - What its setup pages actually look like. "Find it for me" searches them for
   the name's shape without knowing which page holds it.
-- Firmware version on dad's unit.
 
 ## When it dies
 
@@ -106,3 +105,35 @@ repo for the day the links die, download them into `docs/vendor/`.
 - The full User's Guide was on the CD that came with the unit. A copy is
   viewable at https://manualmachine.com/trendnet/tewp1pg/434983-user-manual
   (not TRENDnet's site, so it may go first).
+
+## Seen on dad's unit, 2026-12-08
+
+Read from its status page (`http://192.168.1.28/StsSys.htm`, no password asked)
+from Chris's Mac on dad's network. Only that one page was read.
+
+| What | Value |
+|---|---|
+| Model | TEW-P1PG |
+| Server name | `PS_LaserPro` (renamed at some point; not the `PS-xxxxxx` default) |
+| Printer Name (the LPR queue) | `PS-7270EE-P1` |
+| Firmware | 3.39 (2008-11-17) |
+| Address | 192.168.1.28, by DHCP |
+| Parallel speed | Low |
+| Connection | Wireless. The page showed the Ethernet link as down |
+| Printer status | On line, idle |
+
+What happened when a job was sent with LPR (`mercury send` from the Mac):
+- The page showed Printing, protocol LPR, the job's full size as spooled and a
+  growing count passed on to the laser. A few seconds later it was idle again,
+  with Total Print Jobs up by one.
+- The laser's panel then listed the job (Chris). So the box passes our bytes
+  through and the laser accepts them as a job. Whether the job runs correctly
+  is a separate question, not answered yet.
+- Five jobs went through that day. The fifth failed on the first try with
+  "Could not reach 192.168.1.28 on port 515": the box did not answer pings
+  either, for a minute or so, then came back at the same address without
+  having restarted (its up time kept counting). The second try went through.
+  It is on wireless, which is the likely cause. Nothing was delivered by the
+  failed try. For dad that message means: wait a moment and click Send again.
+- Still unknown: whether the box refuses a wrong queue name (Check connection
+  was not tried), and whether it listens on port 9100.

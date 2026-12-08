@@ -297,7 +297,10 @@ internal sealed class MainForm : Form
         // Things to check come first and are marked, then the plain notes.
         IEnumerable<string> checks = job.Warnings.Select(warning => "Check: " + warning);
         IEnumerable<string> notes = job.Notes.Except(job.Warnings).Select(note => "Note: " + note);
-        _details.Text = string.Join(Environment.NewLine, [job.Placement, "", .. checks, .. notes]);
+        // The origin corner goes right under the placement: both say where the work will land.
+        List<string> lines = [job.Placement];
+        if (job.Origin.Length > 0) lines.Add(job.Origin);
+        _details.Text = string.Join(Environment.NewLine, [.. lines, "", .. checks, .. notes]);
         _showingProblem = false;
         ColorDetails();
 

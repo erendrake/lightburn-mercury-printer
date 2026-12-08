@@ -147,15 +147,93 @@ public class TestPatternTests
     [Fact]
     public void Parking_room_counts_towards_fitting_on_the_table()
     {
-        // 475 + 155 = 630 mm fits the 635 mm table, but not with 10 mm of parking room.
-        Assert.Throws<InvalidOperationException>(() => TestPattern.Build(new LaserSettings { OriginXmm = 475 }));
-        TestPattern.Build(new LaserSettings { OriginXmm = 475, ParkTopRight = false });
+        // 437 + 155 = 592 mm fits the 597 mm table, but not with 10 mm of parking room.
+        Assert.Throws<InvalidOperationException>(() => TestPattern.Build(new LaserSettings { OriginXmm = 437 }));
+        TestPattern.Build(new LaserSettings { OriginXmm = 437, ParkTopRight = false });
+    }
+
+    // ---- a grid of another size: one column per power, one row per speed ----
+
+    /// <summary>Fifteen filled squares, no outlines, and the cut around: all 16 pens.</summary>
+    private static LaserSettings FillsOnly() => new()
+    {
+        Fill = new GridSpec { Powers = [10, 25, 40, 60, 80], Speeds = [25, 50, 100] },
+        Outline = new GridSpec(),
+        CellMm = 10,
+        GapMm = 3,
+    };
+
+    [Fact]
+    public void A_block_has_one_column_per_power_and_one_row_per_speed()
+    {
+        DecodedJob job = JobDecoder.Decode(TestPattern.Build(FillsOnly()).Bytes);
+
+        Assert.Equal(16, TestPattern.PenCount(FillsOnly()));
+        Assert.Equal(new PenSetting(250, 10), job.Pens[0]);         // first row: speed 25, powers from 10
+        Assert.Equal(new PenSetting(250, 80), job.Pens[4]);
+        Assert.Equal(new PenSetting(1000, 80), job.Pens[14]);       // last row: speed 100, power 80
+        Assert.Equal(new PenSetting(20, 100), job.Pens[15]);        // the cut around
+        Assert.Equal(Enumerable.Range(1, 16).ToList(), job.PenSelections.Distinct().ToList());
     }
 
     [Fact]
-    public void Each_grid_needs_exactly_three_powers_and_two_speeds()
+    public void Leaving_a_block_out_makes_the_pattern_only_as_wide_as_the_other()
     {
-        LaserSettings settings = new() { Fill = new GridSpec { Powers = [10, 20], Speeds = [50, 100] } };
+        // 5 squares of 10 mm, 4 gaps of 3 mm and a 5 mm margin each side: 72 mm. 3 rows: 46 mm.
+        Assert.Equal((72.0, 46.0), TestPattern.Size(FillsOnly()));
+
+        DecodedJob job = JobDecoder.Decode(TestPattern.Build(FillsOnly()).Bytes);
+        Assert.Equal((Px(30 + 5) + XOffset, Px(20 + 5), Px(30 + 5) + XOffset + Px(10) - 1, Px(20 + 5) + Px(10) - 1), job.EngravedBounds(1));
+        Assert.Equal(4, job.Cuts.Count);                             // only the cut around: no outlined squares
+    }
+
+    [Fact]
+    public void The_legend_of_a_larger_grid_names_every_square()
+    {
+        string legend = TestPattern.Build(FillsOnly()).Report;
+
+        Assert.Contains("  1  fill        10     25  column 1, row 1", legend);
+        Assert.Contains(" 15  fill        80    100  column 5, row 3", legend);
+        Assert.Contains(" 16  cutout     100      2  outer rectangle, cut last", legend);
+        Assert.DoesNotContain("outline", legend);
+    }
+
+    [Fact]
+    public void More_squares_than_the_laser_has_pens_is_refused_with_the_count()
+    {
+        LaserSettings settings = FillsOnly();
+        settings.Fill = new GridSpec { Powers = [10, 20, 30, 40], Speeds = [25, 50, 75, 100] };      // 16 squares and the cut
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => TestPattern.Build(settings));
+
+        Assert.Contains("The pattern needs 17 different settings", error.Message);
+        Assert.Contains("The laser can hold 16 in one job", error.Message);
+    }
+
+    [Fact]
+    public void Sixteen_squares_fit_when_the_cut_around_is_turned_off()
+    {
+        LaserSettings settings = FillsOnly();
+        settings.Fill = new GridSpec { Powers = [10, 20, 30, 40], Speeds = [25, 50, 75, 100] };
+        settings.Cutout = new CutoutSpec { Enabled = false };
+
+        Assert.Empty(JobDecoder.Decode(TestPattern.Build(settings).Bytes).Cuts);
+    }
+
+    [Fact]
+    public void A_block_with_powers_but_no_speeds_is_refused()
+    {
+        LaserSettings settings = new() { Fill = new GridSpec { Powers = [10, 20], Speeds = [] } };
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => TestPattern.Build(settings));
+
+        Assert.Contains("fill needs both powers and speeds", error.Message);
+    }
+
+    [Fact]
+    public void A_pattern_with_no_squares_at_all_is_refused()
+    {
+        LaserSettings settings = new() { Fill = new GridSpec(), Outline = new GridSpec() };
 
         Assert.Throws<InvalidOperationException>(() => TestPattern.Build(settings));
     }

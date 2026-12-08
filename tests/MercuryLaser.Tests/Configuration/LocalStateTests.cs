@@ -108,8 +108,7 @@ public sealed class LocalStateTests : IDisposable
         Assert.Equal(500, settings.Dpi);
         Assert.Equal(515, settings.LprPort);
         Assert.Equal(9100, settings.RawPort);
-        Assert.Equal("topLeft", settings.LightBurnOrigin);
-        Assert.Equal(635, settings.WorkspaceWidthMm);
+        Assert.Equal(597, settings.WorkspaceWidthMm);
     }
 
     [Fact]

@@ -501,3 +501,108 @@ real file has gone through it. The same holds for the queue finder (D45) and
 the made-up-queue step (D42), which have not met the real print server.
 Also learned from these files: a device with its origin at back left saves
 `MirrorY="True"` and `MirrorX="False"`.
+
+### D48. LightBurn's origin is front left after all (dad, Chris agrees)
+On site on 2026-12-08 dad asked for the origin at the lower left, the way
+LightBurn and most drawing programs show it, and Chris agreed. This reverses
+the corner chosen in D41. `lightBurnOrigin` now defaults to `bottomLeft` in the
+code and in `pattern.json`, and the LightBurn device has to be set to front
+left to match (setup.md).
+- **What changes for a drawing:** LightBurn's y is measured up from the front
+  edge. The laser counts from its home corner at the back, so y is turned over
+  across the depth of the table (410 mm, see D51). x is unchanged.
+- **The warning of D41 stays, the other way round.** A file with no mirror
+  flags was saved for front left and now agrees with the default. A file saved
+  while the device was at back left carries `MirrorY` and gets the note, until
+  it is opened and saved again with the new device.
+- **Saved settings are not affected.** The Settings page stores only the
+  address, queue name and send method, so the origin comes from `pattern.json`
+  or the built-in default. A copy of `pattern.json` that still says `topLeft`
+  has to be changed by hand.
+- **The test pattern is not affected.** `originXmm` / `originYmm` are still
+  measured from the laser's home corner. To put it near the front left, set
+  `originYmm` to the table's depth minus the gap minus the pattern's height (335 for the
+  default 55 mm pattern, 20 mm up from the front edge).
+Cost: the table depth now matters for where a drawing lands. If the depth in the settings is not
+the real reach, everything shifts toward or away from the front by the
+difference. Nothing has been cut yet to show it.
+
+### D49. The table is 597 x 406 mm, as measured (Chris, dad)
+On site on 2026-12-08 dad held a ruler to the bed: about 23.5 x 16 inches.
+The code had 635 x 458 mm (25 x 18 inches) from the old driver's INI. Chris
+asked for the measured size as the default, in whole millimetres because it
+was read by eye: 597 x 406.
+- **One number, used everywhere:** `MercuryMachine.TableXmm` / `TableYmm`.
+  The LightBurn workspace default, the "off the table" refusal, the test
+  pattern's fit check and the job picture all follow it. `pattern.json` says
+  the same.
+- **The LightBurn device must be set to the same size** (597 x 406 mm, or
+  23.5 x 16 inches). The machine check accepts either within a millimetre and
+  flags the old 635 x 458.
+- **With a front-left origin (D48) the depth decides where things land.**
+  A drawing sits 52 mm nearer the back than it did with 458. An error in the
+  measured depth moves every drawing toward or away from the front by the
+  same amount.
+- **Drawings that used the outer 38 mm on the right or 52 mm at the front are
+  now refused** as off the table.
+Not settled: the driver's 635 x 458 may be how far the head can travel, with
+the bed smaller than that. The second test pattern sent that day
+(`LowerLeftTest`) was placed 383 to 438 mm from the back, which is past a
+406 mm bed. It was started and then stopped before it finished, because the
+chiller and the exhaust fan were not connected, so nothing was burned that
+could be measured. Chris's impression was that it was heading off the bed or
+onto its front edge, which is what those numbers say. One real
+cut at a known LightBurn position, measured from the front and left edges,
+settles both numbers.
+
+### D50. The origin corner is read from the file, and shown (Chris)
+D48 made front left the default of a `lightBurnOrigin` setting. Chris then
+asked whether LightBurn says what its origin is, so Laser Send could follow
+it. The API does not. The file does: LightBurn writes `MirrorX` and `MirrorY`
+from the device's origin on every save. Chris chose to follow the file and
+have no override, because a setting in two places would confuse dad, and
+asked for the window to make the corner plain.
+- **No setting.** `lightBurnOrigin` is gone from the code and from
+  `pattern.json`. `LightBurnConverter.OriginOf` maps the flags to a corner
+  (table in lightburn-file-format.md). An old settings file that still has
+  the line loads, and the line is ignored.
+- **The mismatch warning of D41 and D48 is gone.** There is nothing left to
+  disagree with. The job follows the file, which is what LightBurn's screen
+  shows.
+- **Shown in two places.** The picture of the job has a purple dot on the
+  corner, arrows for the way x and y grow, and "LightBurn's 0, 0: front left"
+  beside it. The details say "LightBurn's 0, 0 is the front left corner of the
+  table. That is how this file was saved." The command line's report says
+  "origin front left (from the file)".
+- **Right-hand corners are a guess.** Front right and back right have never
+  been seen in a file. They are followed, by the pattern of the other two,
+  and the job gets a note that goes in the amber strip.
+- **"No Machine" files** have neither flag and so read as front left. They
+  already get a note that their place on the table may be wrong.
+Cost: there is no way to tell Laser Send to read a file differently from how
+it was saved. The remedy is in LightBurn: set the device's origin, check the
+drawing, save. A change to the device's origin is not seen until the file is
+saved again.
+Not verified: the window's drawing of the mark has only been compiled, and
+nothing has been cut from a LightBurn file yet.
+
+### D51. The table depth is 410 mm, from two cuts (Chris)
+D49 took 406 mm from a ruler held by eye. The test pattern was then aimed
+20 mm up from the front edge of a 406 mm bed (`originYmm` 331) and run twice
+on 2026-12-08: on cardboard out of focus, and on wood in focus. Both times its
+bottom cut line was about 24 mm from the front edge (just under an inch). So
+the front edge is about 410 mm from the laser's zero. Chris agreed to 410.
+- `MercuryMachine.TableYmm` and `pattern.json` say 410. The LightBurn device
+  has to be 597 x 410 mm to match (the machine check flags 597 x 406).
+- A LightBurn drawing now lands 4 mm nearer the front than under D49.
+- **Left to right is unchanged.** The left cut line was 27 mm from the left
+  edge on cardboard and 32 mm on wood, against 30 aimed for. The two
+  straddle it, so the laser's zero is taken to be at the bed's left edge
+  until something better is measured. The width, 597 mm, is still the ruler.
+- **Positions are from home.** The gantry was moved to the front-left corner
+  for autofocus before the wood run and the job landed in the same place
+  front to back. Inferred from these two runs, not from the manual.
+What this does not show: where the back edge of the bed is. If the laser's
+zero is not at the back edge, the bed is not 410 mm deep, but the number is
+still right for placing work from the front, which is what a front-left
+origin needs.

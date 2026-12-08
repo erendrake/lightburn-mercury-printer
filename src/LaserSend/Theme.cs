@@ -50,6 +50,9 @@ internal static class Theme
     public static Color TableBack => Color.FromArgb(241, 245, 249);
     public static Color TableEdge => Color.FromArgb(100, 116, 139);
 
+    // The mark for the corner LightBurn measures from. A strong purple, on the pale table.
+    public static Color OriginMark => Color.FromArgb(147, 51, 234);
+
     // Sized for someone who would rather not lean in to read. Heights and column widths
     // elsewhere in the window were chosen for these sizes; change them together.
     public static readonly Font BodyFont = new("Segoe UI", 12f);

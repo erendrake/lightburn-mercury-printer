@@ -54,7 +54,7 @@ public static class LightBurnConverter
                 "goes to the laser. Put the work you want to send in a file that has a single page.");
         }
 
-        LightBurnOrigin origin = ParseOrigin(settings.LightBurnOrigin);
+        LightBurnOrigin origin = OriginOf(project);
         List<string> notes = [.. project.Notes];
         List<PenWork> pens = [];
 
@@ -81,17 +81,53 @@ public static class LightBurnConverter
             notes.Add("This file was saved with no machine chosen in LightBurn. Its place on the table may be wrong. " +
                       "Choose the laser in LightBurn, check the drawing, and save it again.");
         }
-        if (OriginNote(project, origin) is string originNote) notes.Add(originNote);
+        if (origin is LightBurnOrigin.BottomRight or LightBurnOrigin.TopRight)
+        {
+            notes.Add($"This file was saved with LightBurn's origin at the {CornerName(origin)} corner. Laser Send has " +
+                      "never been checked with a file like that. Look closely at the picture of the job before sending.");
+        }
         if (IsNewerThanChecked(project.AppVersion))
         {
             notes.Add($"This file was saved by LightBurn {project.AppVersion}. This program has only been checked with " +
                       $"LightBurn up to {NewestCheckedVersion}. Look closely at the picture of the job before sending.");
         }
-        string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {settings.LightBurnOrigin}, " +
+        string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {CornerName(origin)} (from the file), " +
                         $"workspace {settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm, " +
                         "speed number used as percent.";
 
-        return JobBuilder.Build(settings, name, pens, notes, allowMove: false, readAs) with { Thumbnail = project.Thumbnail };
+        LaserJob job = JobBuilder.Build(settings, name, pens, notes, allowMove: false, readAs);
+        return job with
+        {
+            Thumbnail = project.Thumbnail,
+            Origin = $"LightBurn's 0, 0 is the {CornerName(origin)} corner of the table. That is how this file was saved.",
+            Picture = job.Picture is JobPicture picture ? picture with { Origin = MarkFor(settings, origin) } : null,
+        };
+    }
+
+    /// <summary>
+    /// The corner a file's numbers are measured from. LightBurn records its device's origin
+    /// in the file as two flags, MirrorX and MirrorY, each time it saves. Neither set is
+    /// front left, and MirrorY alone is back left: both seen in real files. MirrorX is taken
+    /// to mean the right-hand side, which has not been seen, so those files get a note.
+    /// </summary>
+    public static LightBurnOrigin OriginOf(LbrnProject project) => (project.MirrorX, project.MirrorY) switch
+    {
+        (false, false) => LightBurnOrigin.BottomLeft,
+        (false, true) => LightBurnOrigin.TopLeft,
+        (true, false) => LightBurnOrigin.BottomRight,
+        (true, true) => LightBurnOrigin.TopRight,
+    };
+
+    /// <summary>Where that corner is on the laser's table and which way the numbers grow, for the picture of the job.</summary>
+    public static OriginMark MarkFor(LaserSettings settings, LightBurnOrigin origin)
+    {
+        double mmPerPixel = 25.4 / settings.Dpi;
+        Point2 pixels = ToPagePixels(new Point2(0, 0), settings, origin);
+        return new OriginMark(
+            new Point2(pixels.X * mmPerPixel, pixels.Y * mmPerPixel),
+            CornerName(origin),
+            XToTheRight: origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.TopLeft,
+            YTowardTheBack: origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.BottomRight);
     }
 
     /// <summary>
@@ -108,28 +144,6 @@ public static class LightBurnConverter
             (fromBottom ? settings.WorkspaceHeightMm - mm.Y : mm.Y) * scale);
     }
 
-    /// <summary>Reads the lightBurnOrigin setting. Case, spaces and hyphens do not matter.</summary>
-    /// <summary>
-    /// A warning when the file was saved for a different origin corner than the one the
-    /// settings say to read it with, or null when they agree.
-    ///
-    /// LightBurn records the device's origin in the file as two flags, MirrorX and MirrorY.
-    /// Neither flag set means front left. A file saved with the origin at back left has
-    /// MirrorY set and MirrorX not (seen once). The right-hand corners have not been seen,
-    /// so only "front left or not" is compared.
-    /// </summary>
-    public static string? OriginNote(LbrnProject project, LightBurnOrigin origin)
-    {
-        bool savedForFrontLeft = !project.MirrorX && !project.MirrorY;
-        bool readAsFrontLeft = origin == LightBurnOrigin.BottomLeft;
-        if (savedForFrontLeft == readAsFrontLeft) return null;
-
-        string savedFor = savedForFrontLeft ? "the front left corner" : "a corner other than front left";
-        return $"This file was saved in LightBurn with its origin at {savedFor}, but Laser Send reads drawings " +
-               $"from the {CornerName(origin)} corner. It may come out flipped. Open it in LightBurn with the laser " +
-               "chosen as the device, check how it looks, and save it again.";
-    }
-
     /// <summary>The corner the way LightBurn's Device Settings shows it: the table seen from above, front toward you.</summary>
     public static string CornerName(LightBurnOrigin origin) => origin switch
     {
@@ -138,20 +152,6 @@ public static class LightBurnConverter
         LightBurnOrigin.BottomRight => "front right",
         _ => "front left",
     };
-
-    public static LightBurnOrigin ParseOrigin(string text)
-    {
-        string compact = text.Replace("-", "").Replace(" ", "").ToLowerInvariant();
-        return compact switch
-        {
-            "bottomleft" => LightBurnOrigin.BottomLeft,
-            "topleft" => LightBurnOrigin.TopLeft,
-            "bottomright" => LightBurnOrigin.BottomRight,
-            "topright" => LightBurnOrigin.TopRight,
-            _ => throw new InvalidOperationException(
-                "lightBurnOrigin must be bottomLeft, topLeft, bottomRight or topRight."),
-        };
-    }
 
     private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, List<string> notes)
     {

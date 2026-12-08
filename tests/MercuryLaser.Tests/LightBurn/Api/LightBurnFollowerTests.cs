@@ -123,7 +123,7 @@ public sealed class LightBurnFollowerTests : IDisposable
     {
         string path = SavedFile("sign.lbrn2");
 
-        FollowUpdate update = Check(FakeLightBurnApi.WithMachine(path, 635, 458));
+        FollowUpdate update = Check(FakeLightBurnApi.WithMachine(path, 597, 410));
 
         Assert.Equal(new FollowUpdate(FollowState.FileFound, path, false, "Following LightBurn: sign.lbrn2"), update);
         Assert.Null(update.SetupProblem);
@@ -138,7 +138,7 @@ public sealed class LightBurnFollowerTests : IDisposable
 
         Assert.Equal(FollowState.FileFound, update.State);
         Assert.Equal(path, update.FilePath);
-        Assert.Equal("LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 635 x 458 mm, " +
+        Assert.Equal("LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 597 x 410 mm, " +
                      "or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
                      update.SetupProblem);
     }
