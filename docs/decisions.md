@@ -47,7 +47,7 @@ Why: one place to look, and it is the place dad is learning anyway.
 Cost: at most 16 layers with output per job (the laser has 16 pens). Sub-layers
 are ignored with a note.
 
-### D7. LightBurn's speed number is used as a percent (Chris)
+### D7. LightBurn's speed number is used as a percent (Chris) [replaced by D53]
 LightBurn stores speed in mm/s. We use the number as 0.1 to 100 percent, the
 same scale as the old driver. Chris: "0-100 being both speed and power should be
 fine. The other alternative is to measure speed."
@@ -606,3 +606,76 @@ What this does not show: where the back edge of the bed is. If the laser's
 zero is not at the back edge, the bed is not 410 mm deep, but the number is
 still right for placing work from the front, which is what a front-left
 origin needs.
+
+### D52. Sending tries again, but never once the job has started (Chris)
+On 2026-12-08 the print server, which is on wireless, did not answer for about
+a minute and then came back. A send failed in that minute. The same day the
+window on Windows showed the system's own text for a timeout ("A connection
+attempt failed because the connected party did not properly respond..."),
+because the address was still the default. Chris asked for retries and good
+logging.
+- **Tries.** Four, waiting 3, 6 and 12 seconds between them (`RetryPlan`).
+  Each try waits up to 8 seconds for an answer, so the worst case is under a
+  minute. The status line says which try is next.
+- **Only while nothing has gone out.** The print server passes bytes to the
+  laser as they arrive. So a failure after the job's own bytes have started
+  is never repeated automatically: the message says part of the job may have
+  arrived and to look at the laser's panel. A failure before that (no
+  answer, connection dropped while naming the queue or sending the control
+  file) is safe to repeat.
+- **Not tried again:** a refusal. A wrong queue name, or a machine that
+  answers and says no, will say no again.
+- **Messages are ours.** The system's wording is never shown. It goes to the
+  logs as the technical detail.
+- **Logging.** `activity.log`, beside `sends.jsonl`, has a line for every
+  send, try and connection check, with that detail. `sends.jsonl` gained the
+  number of tries, the seconds taken and the detail.
+Cost: a wrong address now takes most of a minute to fail instead of 8 seconds.
+The status line says what is happening meanwhile, and Check connection still
+answers in one try.
+Not verified: none of this has met the real print server. The stand-in in the
+tests hangs up at each step of the conversation; a real wireless dropout may
+look different (a stall instead of a hang-up), which the 20 second read
+limit turns into the same failure.
+
+### D53. LightBurn speeds are real speeds (Chris)
+Replaces D7. Written in a second worktree on 2026-12-08 while the on-site
+testing went on in this one, and brought across the same day. LightBurn has no
+percent unit for speed, only per second or per minute, and its file always
+stores millimetres per second. So the layer's speed is now read as what
+LightBurn says it is, and turned into the laser's percent:
+`percent = mm/s / 1067 x 100`.
+- **Where 1067 comes from:** the old driver's `SPEED_MAX = 1067` in
+  `GL358_MER.ini`. Chris asked for it to be checked first. The original
+  Mercury's manual agrees twice: "The maximum engraving speed of LaserPro
+  Mercury is 1066 mm/sec (42 inch/sec)" and, in the specification, "Speed
+  Control: Adjustable from 0.1% to 100% of 42 inch/sec". 42 x 25.4 = 1066.8.
+  The Mercury II and III documents say the same.
+- **What it fixes:** under D7, a LightBurn set to mm/min stored 50 as 0.83 and
+  we sent 0.8% without a word. Now the display unit does not matter.
+- **Limits:** a speed above 1067 mm/s is sent as 100% with a note. A speed
+  below half the smallest step (0.1% = 1.07 mm/s) is sent as 0.1% with a
+  note. Steps are 0.1%, about 1.07 mm/s or 64 mm/min.
+- **Shown:** the pen list has both numbers, mm/s as in LightBurn and the
+  percent the laser's own panel shows.
+- **Not changed:** `pattern.json` pens and the test pattern still take
+  percent. They are the old driver's numbers and have no LightBurn behind
+  them.
+- **Honest limits:** nobody has measured the head. The manual describes 100%
+  as the speed the motion system travels when cutting or engraving straight,
+  so curves and short cut lines run slower than the number.
+  Whether percent is linear in between is the driver's own assumption (its
+  run-up formula), not something seen. LightBurn's time estimates know
+  nothing about this laser.
+- **Cost:** GCC's material tables and the old driver's settings are in
+  percent. Multiply by 10.67 for mm/s, or by 640 for mm/min. Files saved
+  under D7 need their speeds retyped: 100 used to mean full speed and is now
+  9.4%.
+- **What the on-site tests of 2026-12-08 mean under this:** every job cut
+  that day was in percent. The test patterns still are. The one LightBurn
+  format job, `TextTest`, was read under D7: its fill at "50" ran at 50% and
+  its outline at "10" at 10%. The same file today would run at 4.7% and 0.9%.
+  To repeat that result from LightBurn, type about 530 mm/s for the fill and
+  about 107 mm/s for the outline. On that wood, engraving at 25% speed and
+  below (about 270 mm/s) with power 40 or more burned too much to be useful,
+  and LightBurn's own default of 100 mm/s is 9.4%: slow, and hot.

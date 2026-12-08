@@ -42,7 +42,8 @@ public sealed class SendLog(string folder, Func<DateTimeOffset>? clock = null)
     /// Writes down one attempt and keeps a copy of the job and its report.
     /// Returns the record, or null if nothing could be written.
     /// </summary>
-    public SendRecord? Record(string file, byte[] job, string report, string target, bool sent, string outcome)
+    public SendRecord? Record(string file, byte[] job, string report, string target, bool sent, string outcome,
+                              int tries = 1, double seconds = 0, string? detail = null)
     {
         DateTimeOffset now = _clock();
         try
@@ -53,7 +54,8 @@ public sealed class SendLog(string folder, Func<DateTimeOffset>? clock = null)
             File.WriteAllBytes(Path.Combine(JobsFolder, savedJob), job);
             File.WriteAllText(Path.Combine(JobsFolder, Path.ChangeExtension(savedJob, ".txt")), report);
 
-            SendRecord record = new(now, file, HashOf(job), job.Length, target, sent, outcome, savedJob);
+            SendRecord record = new(now, file, HashOf(job), job.Length, target, sent, outcome, savedJob,
+                                    tries, Math.Round(seconds, 1), detail);
             File.AppendAllText(LogPath, JsonSerializer.Serialize(record) + Environment.NewLine);
             Tidy();
             return record;

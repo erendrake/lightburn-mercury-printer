@@ -55,7 +55,8 @@ public static class JobBuilder
 
         List<PenSummary> summaries = pens.Select((pen, i) => new PenSummary(
             i + 1, pen.Name, pen.Detail, pen.Power, pen.Speed, pen.Passes,
-            workDone[i].Count > 0 ? string.Join(", ", workDone[i]) : PenSummary.NotUsed, pen.Color)).ToList();
+            workDone[i].Count > 0 ? string.Join(", ", workDone[i]) : PenSummary.NotUsed, pen.Color,
+            pen.SpeedMmPerSecond)).ToList();
         string placement = $"Drawing: {rightMm - leftMm:0.#} x {bottomMm - topMm:0.#} mm, " +
                            $"top-left corner at {leftMm:0.#}, {topMm:0.#} mm from the laser's home corner. {settings.Dpi} DPI.";
 
@@ -98,11 +99,11 @@ public static class JobBuilder
     private static string ReportText(List<PenSummary> pens, string placement, IReadOnlyList<string> notes)
     {
         StringBuilder report = new();
-        report.AppendLine("Pen  Name        Kind     Power  Speed  Passes  Work");
+        report.AppendLine("Pen  Name        Kind     Power    mm/s  Speed %  Passes  Work");
         foreach (PenSummary pen in pens)
         {
             report.AppendLine($"{pen.Number,3}  {pen.Name,-10}  {pen.Kind,-7}  {pen.Power,5:0.#}  " +
-                              $"{pen.Speed,5:0.#}  {pen.Passes,6}  {pen.Work}");
+                              $"{pen.SpeedMmPerSecondText,6}  {pen.Speed,7:0.#}  {pen.Passes,6}  {pen.Work}");
         }
         report.AppendLine();
         report.AppendLine(placement);

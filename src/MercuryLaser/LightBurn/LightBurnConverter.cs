@@ -1,6 +1,7 @@
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Geometry;
+using MercuryLaser.Machine;
 
 namespace MercuryLaser.LightBurn;
 
@@ -93,7 +94,7 @@ public static class LightBurnConverter
         }
         string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {CornerName(origin)} (from the file), " +
                         $"workspace {settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm, " +
-                        "speed number used as percent.";
+                        $"speed in mm/s where {MercuryMachine.TopSpeedMmPerSecond:0} mm/s is the laser's 100%.";
 
         LaserJob job = JobBuilder.Build(settings, name, pens, notes, allowMove: false, readAs);
         return job with
@@ -155,15 +156,28 @@ public static class LightBurnConverter
 
     private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, List<string> notes)
     {
-        if (layer.Speed > 100)
-            notes.Add($"Layer {layer.Name} speed {layer.Speed:0.#} is above 100. Used 100.");
+        const double Top = MercuryMachine.TopSpeedMmPerSecond;
+        const double Slowest = MercuryMachine.SlowestSpeedMmPerSecond;
+        if (layer.Speed > Top)
+        {
+            notes.Add($"Layer {layer.Name} speed {layer.Speed:0.#} mm/s is faster than the laser's top speed, " +
+                      $"{Top:0} mm/s. Used the top speed.");
+        }
+        // Half a step under the slowest still rounds to it, so only say so below that.
+        if (layer.Speed < Slowest / 2)
+        {
+            notes.Add($"Layer {layer.Name} speed {layer.Speed:0.##} mm/s is slower than the laser can go. " +
+                      $"Used its slowest, {Slowest:0.#} mm/s.");
+        }
+        double speed = Math.Clamp(layer.Speed, Slowest, Top);
 
         PenWork pen = new()
         {
             Name = layer.Name,
             Detail = layer.Mode switch { "Cut" => "Line", "Scan" => "Fill", "Offset" => "Fill*", _ => layer.Mode },
             Power = Math.Clamp(layer.Power, 0, 100),
-            Speed = Math.Clamp(layer.Speed, 0.1, 100),
+            Speed = MercuryMachine.SpeedPercent(speed),
+            SpeedMmPerSecond = speed,
             Passes = layer.Passes,
             Color = LightBurnPalette.ColorFor(layer.Index),
         };

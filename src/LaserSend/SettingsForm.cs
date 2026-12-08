@@ -220,14 +220,18 @@ internal sealed class SettingsForm : Form
         };
         _check.Enabled = false;
         _result.ShowMessage("Checking...", MessageKind.Neutral);
+        ActivityLog activity = new(ActivityLog.DefaultPath);
+        string target = $"{candidate.Host} ({JobSender.Describe(candidate)})";
         try
         {
             ConnectionCheck check = await Task.Run(() => JobSender.CheckConnection(candidate));
+            activity.Write($"Check connection to {target}: {(check.Confirmed ? "confirmed" : "not confirmed")}. {check.Message}");
             // Green only when a print server answered and knew the queue. Anything less is amber.
             if (!IsDisposed) _result.ShowMessage(check.Message, check.Confirmed ? MessageKind.Good : MessageKind.Warning);
         }
         catch (Exception e) when (e is IOException or InvalidOperationException)
         {
+            activity.Write($"Check connection to {target} failed: {e.Message}", (e as SendFailedException)?.Detail ?? "");
             if (!IsDisposed) _result.ShowMessage(e.Message, MessageKind.Error);
         }
         finally

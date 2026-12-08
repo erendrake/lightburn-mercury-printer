@@ -79,7 +79,7 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 | `index` | layer number; shapes point at it with `CutIndex` | lookup key |
 | `name` | `C00`, `C02`, or whatever the user typed | pen name in the report |
 | `maxPower` | Max Power, percent | pen power |
-| `speed` | Speed as stored, mm/s | pen speed **as a percent**, clamped to 0.1 .. 100 |
+| `speed` | Speed, always mm/s whatever units LightBurn shows | pen speed: percent of the laser's 1067 mm/s, clamped to 0.1 .. 100 (decisions D53) |
 | `numPasses` | Passes | repeat count |
 | `priority` | position in LightBurn's layer list | order of pens |
 | `doOutput` | the Output switch, `0` = off | layer skipped with a note |
@@ -256,7 +256,8 @@ Done in `LightBurnConverter.Convert(settings, project, name)`:
    `Tool` layers are dropped. Output-off and `Image` layers are dropped with a
    note.
 2. Each remaining layer becomes a pen: power = `maxPower` clamped to 0 .. 100,
-   speed = `speed` clamped to 0.1 .. 100, passes = `numPasses`.
+   speed = `speed` / 1067 x 100 clamped to 0.1 .. 100 (with a note when it
+   had to be clamped), passes = `numPasses`.
 3. `Cut` layer: every sub-path is a cut.
 4. `Scan` / `Offset` layer: all closed sub-paths together are one even-odd fill.
    Open sub-paths are skipped with a note.

@@ -58,7 +58,9 @@ public class RealLightBurnFileTests
         // 597 x 410 mm. That moved the drawing 48 mm toward the back, which is not a whole
         // number of pixels, so rows fall a little differently. If they change, look at the
         // picture again (tools/render_job.py).
-        Assert.Equal(44204, job.Bytes.Length);              // includes the 19-character job name
+        // The length also changed that day when the layers' 100 mm/s became speed 9.4% instead of
+        // 100%: a slower pen gets less run-up on each row. The decoded shapes stayed the same.
+        Assert.Equal(43450, job.Bytes.Length);              // includes the 19-character job name
         Assert.Equal(new List<int> { 3, 1, 2 }, decoded.PenSelections);
         Assert.Equal(1001, decoded.Rows.Count);
         Assert.Equal(8, decoded.Cuts.Count);
@@ -111,9 +113,9 @@ public class RealLightBurnFileTests
     {
         string report = DrawingConverter.ConvertFile(AsSaved(), FilePath).Report;
 
-        Assert.Contains("  1  C00         Line        20    100       1  cut 1 path(s)", report);
-        Assert.Contains("  2  C02         Line        20    100       1  cut 1 path(s)", report);
-        Assert.Contains("  3  C03         Fill        20    100       1  engrave 84.4 x 76.5 mm", report);
+        Assert.Contains("  1  C00         Line        20     100      9.4       1  cut 1 path(s)", report);
+        Assert.Contains("  2  C02         Line        20     100      9.4       1  cut 1 path(s)", report);
+        Assert.Contains("  3  C03         Fill        20     100      9.4       1  engrave 84.4 x 76.5 mm", report);
         Assert.Contains("Drawing: 84.3 x 127.2 mm, top-left corner at 107.8, 246.4 mm from the laser's home corner. 500 DPI.", report);
     }
 }

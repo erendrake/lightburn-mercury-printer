@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Sockets;
 using MercuryLaser.Configuration;
 
@@ -17,11 +18,53 @@ public static class JobSender
     /// </summary>
     public static string? WhyNotReady(LaserSettings settings) => Problem(settings)?.Cause;
 
-    public static void Send(LaserSettings settings, byte[] job)
+    /// <summary>
+    /// Sends the job. If the print server cannot be reached, or drops the connection before
+    /// any of the job has gone out, it waits and tries again, as <paramref name="plan"/>
+    /// says. It never tries again once job data has started to go out: part of the job may
+    /// be on the laser, and a second copy on top of it is worse than stopping.
+    /// </summary>
+    /// <param name="progress">Told about each try that failed and will be repeated.</param>
+    /// <param name="plan">How patient to be. <see cref="RetryPlan.Default"/> when left out.</param>
+    /// <exception cref="SendFailedException">The job was not delivered. The message says what to do.</exception>
+    public static SendOutcome Send(LaserSettings settings, byte[] job, Action<SendProgress>? progress = null,
+                                   RetryPlan? plan = null) =>
+        Send(settings, job, progress, plan ?? RetryPlan.Default, SendOnce);
+
+    /// <summary>The same, with the one-try send passed in, so tests can make it fail on purpose.</summary>
+    internal static SendOutcome Send(LaserSettings settings, byte[] job, Action<SendProgress>? progress,
+                                     RetryPlan plan, Action<LaserSettings, byte[]> sendOnce)
     {
         if (Problem(settings) is (string cause, string fix))
             throw new InvalidOperationException(fix.Length > 0 ? $"{cause} {fix}" : cause);
 
+        Stopwatch clock = Stopwatch.StartNew();
+        int tries = plan.Waits.Count + 1;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                sendOnce(settings, job);
+                return new SendOutcome(attempt, clock.Elapsed);
+            }
+            catch (SendFailedException e) when (e.NothingWasSent && e.WorthRetrying && attempt < tries)
+            {
+                TimeSpan wait = plan.Waits[attempt - 1];
+                progress?.Invoke(new SendProgress(
+                    $"No answer from the print server at {settings.Host} yet. Trying again in " +
+                    $"{wait.TotalSeconds:0} seconds (try {attempt + 1} of {tries}).",
+                    $"try {attempt} of {tries} failed after {clock.Elapsed.TotalSeconds:0.0} s: {e.Message} [{e.Detail}]"));
+                plan.Pause(wait);
+            }
+            catch (SendFailedException e) when (attempt > 1)
+            {
+                throw e.After(attempt, clock.Elapsed);
+            }
+        }
+    }
+
+    private static void SendOnce(LaserSettings settings, byte[] job)
+    {
         if (settings.SendMethod.Equals("lpr", StringComparison.OrdinalIgnoreCase))
             LprClient.Send(settings.Host, settings.LprPort, settings.LprQueue, job);
         else

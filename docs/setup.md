@@ -70,16 +70,21 @@ of this and stays off the internet.
 6. **LightBurn template.** A starter file with four layers already set, so dad
    only picks a color:
 
-   | Color | Mode | Purpose | Power / speed (starting guess, replace after the test) |
-   |---|---|---|---|
-   | Red | Line | cut through | 100 / 2 |
-   | Black | Fill | engrave | 40 / 100 |
-   | Blue | Line | light score | 20 / 15 |
-   | Green | Fill | text | 30 / 100 |
+   | Color | Mode | Purpose | Power | Speed in mm/s (starting guess, replace after the test) | Laser's percent |
+   |---|---|---|---|---|---|
+   | Red | Line | cut through | 100 | 21 | 2 |
+   | Black | Fill | engrave | 40 | 1067 | 100 |
+   | Blue | Line | light score | 20 | 160 | 15 |
+   | Green | Fill | text | 30 | 1067 | 100 |
 
-   Speed is the number typed in LightBurn's Speed box, read as a percent. Power
-   is Max Power. The starting numbers are placeholders for thin plywood or MDF;
-   the test pattern is how real ones get chosen.
+   Speed is a real speed: 1067 mm/s is the laser's 100%, so a percent from the
+   old driver or GCC's material tables times 10.67 is the mm/s to type. Set
+   LightBurn's speed units to mm/sec so its numbers match the ones Laser Send
+   shows. In mm/min the same speeds are 60 times larger (100% is
+   64,020), and they still come out right. Not yet checked: that LightBurn's
+   Speed box accepts numbers this large for a G-code device. Power is Max
+   Power. The starting numbers are placeholders for thin plywood or MDF; the
+   test pattern is how real ones get chosen.
 
 ## What dad does each time
 
@@ -113,7 +118,10 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | "This file can't be sent: ..." | Something in the drawing has to change. The text says what. |
 | "The drawing spans ... which is off the 597 x 410 mm table." | Move or shrink it in LightBurn. |
 | "The drawing uses N different settings. The laser can hold 16 in one job." | Too many layers. Turn some off or split the job. |
-| "Not sent: Could not reach ..." | Print server off, PC off the network, or address changed. Settings > Check connection tells which. |
+| Amber "No answer from the print server at ... yet. Trying again in 6 seconds (try 3 of 4)." | Nothing to do. The print server is slow to answer or has dropped off the network for a moment. Laser Send tries four times over about a minute. |
+| "Not sent: Could not reach ... Nothing answered at that address. ... Tried 4 times over ... seconds." | Print server off, PC off the network, or address changed. Settings > Check connection tells which. |
+| "Not sent: ... Something answered at that address, but it does not take jobs there." | The address belongs to some other machine, or the send method is wrong. Fix it under Settings. This is not tried again. |
+| "Not sent: The connection to the print server broke while the job was going to the laser. Part of it may have arrived. ..." | Look at the laser's panel. If the job is listed, delete it there. Then send again. Laser Send never repeats this one by itself, so the laser cannot end up with one and a half jobs. |
 | "Not sent: The print server refused the job ..." | Queue name wrong. Fix it under Settings. |
 | "Not sent: The print server's queue name has not been set yet. ..." | Type the queue name under Settings. |
 | "Sent at 3:42 PM. Press Start on the laser." | Done. |
@@ -155,6 +163,12 @@ Settings > Sent jobs... opens `%LocalAppData%\LaserSend\sent`. `sends.jsonl` has
 line for every send (time, file, where it went, whether it went). The `jobs`
 folder has the last 20 jobs exactly as sent (`.prn`) and what the window showed
 for each (`.txt`). `python tools/render_job.py <file>.prn out.png` draws one.
+
+`activity.log` in the same folder is the diary: a line with the time for every
+send, every try inside it, every Check connection, and for each failure the
+system's own error text after a `|`. The window shows dad plain words; this is
+where the technical cause is. Ask for this file first. Each line of
+`sends.jsonl` also says how many tries a send took and how long.
 
 ## Not done yet
 

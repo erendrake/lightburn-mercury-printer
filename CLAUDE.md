@@ -163,7 +163,14 @@ that Mac sent jobs over LPR to the real print server and they ran on the laser:
 the test pattern on cardboard and wood, a 16-pen grid of fills, and a small
 LightBurn-format file with filled and outlined lettering. All ran to the end
 and looked right to Chris; per-pen settings do differ. The test pattern takes
-any grid of powers and speeds up to 16 pens. Not done yet: the window has not
+any grid of powers and speeds up to 16 pens. Sending tries again when the
+print server does not answer, but never after job data has started to go out,
+and writes a diary (`activity.log`) beside the send log (D52). A LightBurn
+layer's speed is a real speed (D53): the file stores mm/s, and 1067 mm/s (the
+driver's SPEED_MAX and the manual's 42 inch/sec) is the laser's 100%. That
+figure is not measured, and nothing has been cut under it: the on-site jobs
+were all in percent. `pattern.json` pens and the test pattern stay in percent.
+Not done yet: the window has not
 sent to the laser or been seen with the origin mark, no file saved by dad's
 LightBurn has been cut, and a LightBurn text object has not been tried. See
 `docs/testing.md`.

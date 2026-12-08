@@ -226,7 +226,7 @@ public class JobSenderTests
         int closedPort = PortWithNothingListening();
         LaserSettings settings = new() { Host = "127.0.0.1", LprPort = closedPort, LprQueue = "PS-ABCDEF-P1" };
 
-        IOException error = Assert.Throws<IOException>(() => JobSender.CheckConnection(settings, Short));
+        IOException error = Assert.ThrowsAny<IOException>(() => JobSender.CheckConnection(settings, Short));
 
         Assert.Contains($"Could not reach 127.0.0.1 on port {closedPort}", error.Message);
     }
@@ -275,5 +275,123 @@ public class JobSenderTests
         int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
+    }
+
+    // ---- trying again: only while nothing has gone out ----
+
+    private static readonly LaserSettings Ready = new() { Host = "10.0.0.7", LprQueue = "PS-ABCDEF-P1" };
+
+    private static SendFailedException NoAnswer() =>
+        new("Could not reach 10.0.0.7 on port 515. Nothing answered at that address.", nothingWasSent: true, worthRetrying: true, detail: "TimedOut");
+
+    /// <summary>A plan that does not really wait, and writes down how long it would have.</summary>
+    private static RetryPlan Plan(List<TimeSpan> waited, params int[] seconds) =>
+        new(seconds.Select(s => TimeSpan.FromSeconds(s)).ToList()) { Pause = waited.Add };
+
+    [Fact]
+    public void A_send_that_works_first_time_takes_one_try_and_says_nothing()
+    {
+        List<SendProgress> said = [];
+
+        SendOutcome outcome = JobSender.Send(Ready, Job, said.Add, RetryPlan.Default, (_, _) => { });
+
+        Assert.Equal(1, outcome.Tries);
+        Assert.Empty(said);
+    }
+
+    [Fact]
+    public void No_answer_is_tried_again_after_the_planned_waits_until_it_works()
+    {
+        List<TimeSpan> waited = [];
+        List<SendProgress> said = [];
+        int calls = 0;
+
+        SendOutcome outcome = JobSender.Send(Ready, Job, said.Add, Plan(waited, 3, 6, 12), (_, _) =>
+        {
+            if (++calls < 3) throw NoAnswer();
+        });
+
+        Assert.Equal(3, outcome.Tries);
+        Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(6)], waited);
+        Assert.Equal(
+            "No answer from the print server at 10.0.0.7 yet. Trying again in 3 seconds (try 2 of 4).", said[0].Message);
+        Assert.Equal(
+            "No answer from the print server at 10.0.0.7 yet. Trying again in 6 seconds (try 3 of 4).", said[1].Message);
+        Assert.Contains("TimedOut", said[0].Detail);        // the technical cause is kept for the log
+    }
+
+    [Fact]
+    public void After_the_last_try_it_gives_up_and_says_how_long_it_tried()
+    {
+        List<TimeSpan> waited = [];
+        int calls = 0;
+
+        SendFailedException error = Assert.Throws<SendFailedException>(
+            () => JobSender.Send(Ready, Job, null, Plan(waited, 3, 6, 12), (_, _) => { calls++; throw NoAnswer(); }));
+
+        Assert.Equal(4, calls);
+        Assert.Equal(4, error.Tries);
+        Assert.Equal(3, waited.Count);
+        Assert.StartsWith("Could not reach 10.0.0.7 on port 515. Nothing answered at that address. Tried 4 times over ", error.Message);
+        Assert.True(error.NothingWasSent);
+    }
+
+    [Fact]
+    public void A_job_that_may_have_partly_arrived_is_never_sent_again()
+    {
+        List<TimeSpan> waited = [];
+        int calls = 0;
+
+        SendFailedException error = Assert.Throws<SendFailedException>(() => JobSender.Send(Ready, Job, null, Plan(waited, 3, 6, 12),
+            (_, _) => { calls++; throw SendFailedException.MayHaveArrived("connection reset"); }));
+
+        Assert.Equal(1, calls);
+        Assert.Empty(waited);
+        Assert.Contains("Look at the laser's panel", error.Message);
+    }
+
+    [Fact]
+    public void A_refusal_is_not_tried_again_because_waiting_will_not_change_it()
+    {
+        List<TimeSpan> waited = [];
+        int calls = 0;
+
+        Assert.Throws<SendFailedException>(() => JobSender.Send(Ready, Job, null, Plan(waited, 3, 6, 12), (_, _) =>
+        {
+            calls++;
+            throw new SendFailedException("The print server refused the job.", nothingWasSent: true, worthRetrying: false);
+        }));
+
+        Assert.Equal(1, calls);
+        Assert.Empty(waited);
+    }
+
+    [Fact]
+    public void Trying_once_is_a_plan_too()
+    {
+        int calls = 0;
+
+        Assert.Throws<SendFailedException>(
+            () => JobSender.Send(Ready, Job, null, RetryPlan.Once, (_, _) => { calls++; throw NoAnswer(); }));
+
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void The_default_plan_is_four_tries_inside_a_minute()
+    {
+        Assert.Equal(3, RetryPlan.Default.Waits.Count);
+        Assert.True(RetryPlan.Default.Waits.Sum(w => w.TotalSeconds) + 4 * 8 < 60);
+    }
+
+    [Fact]
+    public void Settings_that_cannot_send_are_refused_before_any_try()
+    {
+        int calls = 0;
+
+        Assert.Throws<InvalidOperationException>(
+            () => JobSender.Send(new LaserSettings(), Job, null, RetryPlan.Default, (_, _) => calls++));
+
+        Assert.Equal(0, calls);
     }
 }

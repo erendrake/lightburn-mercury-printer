@@ -110,14 +110,17 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
 | Type | Role |
 |---|---|
-| `JobSender` | Chooses LPR or raw from the settings. `WhyNotReady` says what is missing from the settings (address, queue name). `CheckConnection` tests the way to the print server without sending a job |
+| `JobSender` | Chooses LPR or raw from the settings, and tries again when the print server does not answer, but only while none of the job has gone out. `WhyNotReady` says what is missing from the settings (address, queue name). `CheckConnection` tests the way to the print server without sending a job |
+| `RetryPlan`, `SendProgress`, `SendOutcome` | How long to wait before each further try; what to tell the person while waiting; how many tries a send took |
+| `SendFailedException` | A send that failed: the message for the person, whether anything had gone out, whether waiting may help, and the system's own wording for the log |
+| `ActivityLog` | A plain text diary beside the send log: every send, every try, every connection check, with the technical cause of each failure |
 | `ConnectionCheck`, `QueueAnswer` | The outcome of that check, and what the print server said about the queue |
 | `SendLog`, `SendRecord` | The record of every send: one JSON line per attempt and the last 20 jobs kept as files. Also answers "was this same job just sent?" |
 | `SendConcerns` | Turns a machine mismatch, unsaved changes and a just-sent job into one question to ask before sending |
 | `QueueNameFinder` | Reads the print server's web pages (front page, then its links and frames) looking for a queue name by its shape |
 | `LprClient` | RFC 1179, job sent as a raw file. `AskAboutQueue` names the queue, reads the answer, and aborts |
 | `RawTcpClient` | Connect, write, close |
-| `TcpConnection` | Connects with an 8 second limit and a message that names the address |
+| `TcpConnection` | Connects with an 8 second limit. A failure names the address and says what it means in plain words; the system's error text goes to the log |
 
 ### `Calibration`
 
@@ -188,8 +191,11 @@ when `--config` names a file.
 | `JobWriter` public methods | page pixels, whole (`PixelPoint`) | same |
 | Inside the job | machine pixels = page pixels + `MercuryMachine.XOffset` in X | same |
 
-Speed and power: people and settings use 0.1 to 100 and 0 to 100. The job uses
-`VS` = speed x 10 and `FS` = power, held in `PenSetting`.
+Speed and power: settings use 0.1 to 100 and 0 to 100. The job uses
+`VS` = speed x 10 and `FS` = power, held in `PenSetting`. LightBurn layers
+give speed in mm/s; `LightBurnConverter` turns it into the percent with
+`MercuryMachine.SpeedPercent` (1067 mm/s = 100%) and keeps the mm/s on the
+`PenWork` and `PenSummary` so both can be shown.
 
 ## Settings reference (`pattern.json`)
 

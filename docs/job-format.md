@@ -11,8 +11,9 @@ Each item is marked:
 - **[inferred]** deduced, likely but not proven
 - **[open]** not determined
 
-None of the markers mean "tested on the laser with our output". That has not
-happened yet. See [testing.md](testing.md).
+None of the markers mean "tested on the laser with our output". That is tracked
+separately: section 11 and [testing.md](testing.md). Our output first ran on the
+laser on 2026-12-08.
 
 `ESC` is byte 0x1B. All numbers are ASCII decimal. There are no line breaks in
 the real stream; they are added here for reading.
@@ -243,18 +244,21 @@ drawing:
 
 | What | Ours | Basis |
 |---|---|---|
-| Several engrave pens | `SP<n>;` between rows, one pen's area after another | driver code |
-| Passes on engraving | the same area is sent again, row by row | our choice |
-| A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code |
-| Pen settings other than speed 50, power 50 | `VS` = speed x 10, `FS` = power | driver UI defaults only |
+| Several engrave pens | `SP<n>;` between rows, one pen's area after another | driver code. Ran on the laser 2026-12-08: 6 and then 15 engrave pens in one job, and the squares differed |
+| Passes on engraving | the same area is sent again, row by row | our choice. Not run on the laser |
+| A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code. Not run on the laser |
+| Pen settings other than speed 50, power 50 | `VS` = speed x 10, `FS` = power | driver UI defaults only. Ran on the laser 2026-12-08 with speeds 1 to 100 and powers 10 to 100: harder settings burned harder. That the units are exactly 0.1% and 1% is not measured |
 
 ## 11. Still open
 
-1. Nothing we generate has run on the laser.
-2. Whether the laser applies a different power after `SP<n>;`. Every pen in the
-   capture had the same settings, so this is untested. The test pattern exists to
-   answer it.
-3. `VS` / `FS` values other than the defaults (confirm 0.1% and 1% units).
+1. Answered 2026-12-08: our jobs run on the laser. The test pattern, a 16-pen
+   grid of fills, and a job with filled and outlined lettering all ran to the
+   end at 500 DPI, engraving first and cuts after.
+2. Answered 2026-12-08, by eye: the laser applies a different power and speed
+   after `SP<n>;`, in the raster section and in the vector section. Squares
+   with different settings came out different, and the order was as expected.
+3. `VS` / `FS` values other than the defaults: they work (item 2). Whether the
+   units are exactly 0.1% and 1% has not been measured.
 4. Meaning of `RS`.
 5. The vector-only start sequence (section 7, second form).
 6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.

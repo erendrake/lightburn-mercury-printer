@@ -22,9 +22,12 @@ row and add the date.
 | Laser applies different power per pen, inside engraving | **A hint, not a test.** On the unfocused cardboard run of 2026-12-08 only two filled squares showed: power 60 at speed 50 best, power 40 at speed 50 faintly. That is the order the settings predict. Repeated on wood, in focus, the same day: all the squares could be told apart, but they did not differ much (Chris) | Chris, on site. So pen changes inside engraving do something. How much, and whether in proportion, is what a wider grid is for: 15 fills from power 40 to 100 and speed 50 down to 10 (`FillGrid15`). That grid ran on wood the same day, a 16-pen job with every pen its own setting: "this all worked, looks great" (Chris). The slower, higher-power squares burned too much to be useful, so the useful engraving range on that wood is at or below about power 40 at speed 50. Which squares looked how was not written down |
 | Cuts-only job (no engraving first) | **Not tested** | Start sequence is from driver code only |
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
+| LightBurn mm/s to the laser's percent (1067 mm/s = 100%) | **Not measured, and not cut.** Brought in on 2026-12-08 after that day's cuts, which were all in percent | Top speed is from the driver's INI and the Mercury manual (decisions D53). Nobody has timed the head |
 | DPI other than 500 | **Not tested** | |
 | LPR send | Works against the real TRENDnet box: two jobs of about 78,700 bytes sent from a Mac with `mercury send`, 2026-12-08. The box's status page counted both and showed protocol LPR | Queue name `PS-7270EE-P1`. Not yet sent from the window or from Windows |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
+| Trying again when the print server does not answer (D52) | Checked against a stand-in that hangs up at each step, and with the waits replaced in tests. **Not seen against the real box**, whose dropout on 2026-12-08 is what it was built for | Tests in `JobSenderTests` and `LprClientTests` |
+| The window on Windows, built on a Mac | It started on Chris's Windows PC on 2026-12-08 and showed a timeout for the default address 192.168.1.43. Nothing else about it is confirmed | Chris. The message then was the system's own text; since reworded |
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |
 | LightBurn reader: position and orientation on the table | **Assumed** | The corner comes from the file (D50); the table is taken as 597 x 410 mm. The width is from a ruler held by eye (D49). The depth is from two test-pattern cuts (D51). One LightBurn-format job has been cut: `TextTest`, 2026-12-08, the word TEST from Chris's sample drawing once filled (power 40, speed 50) and once outlined (power 25, speed 10), read as front left and aimed 30 mm from the left and 20 mm up from the front. It ran on wood and "worked" (Chris). The file was made by a script from those letters, not saved by LightBurn, and where it landed was not measured |
 | LightBurn 2.2 text objects | **Not tested** | No sample contains one. The lettering cut on 2026-12-08 was stored as outlines, not as a text object |
@@ -104,10 +107,9 @@ command line (`Cli`).
 **How they were run, and the caveat.** NuGet was not reachable where the tests
 were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
-`Assert` methods used, and run by a small reflection runner. All 572 cases
-passed. The real `dotnet test` has not been run. Expect it to pass, but real
-xUnit is stricter in places (its analyzers, exact exception types, collection
-comparison), so a few assertions may need touching up.
+`Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
+real `dotnet test` ran on a Mac (the test project only, since Windows Forms
+does not build there): all 586 cases passed. It has not been run on Windows.
 
 Line coverage has not been measured. `dotnet test --collect:"XPlat Code Coverage"`
 will produce it (coverlet is referenced).
@@ -194,6 +196,12 @@ None of this has been seen running by its author.
   sends count). The second time it should ask.
 - **Send log.** Settings > Sent jobs... opens a folder with `sends.jsonl` and a
   `jobs` folder holding a `.prn` and a `.txt` per send.
+- **Retries (D52).** Not seen running. To see it: set a wrong address that
+  nothing answers at, click Send. The status line should turn amber with "No
+  answer from the print server at ... yet. Trying again in 3 seconds (try 2 of
+  4)", count up to try 4, and end red with "Tried 4 times over ... seconds",
+  within about a minute. `activity.log` in the Sent jobs folder should have a
+  line for the start, each try and the end.
 - **Newer LightBurn.** After LightBurn updates past 2.2.02, every file will
   carry the warning until `NewestCheckedVersion` is raised.
 

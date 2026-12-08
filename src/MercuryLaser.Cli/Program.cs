@@ -166,9 +166,26 @@ public static class Program
 
     private static void SendAndReport(LaserSettings settings, byte[] job)
     {
-        Console.WriteLine($"Sending {job.Length:N0} bytes to {settings.Host} ({JobSender.Describe(settings)})...");
-        JobSender.Send(settings, job);
-        Console.WriteLine("Sent. Press Start on the laser to run it.");
+        string target = $"{settings.Host} ({JobSender.Describe(settings)})";
+        ActivityLog activity = new(ActivityLog.DefaultPath);
+        Console.WriteLine($"Sending {job.Length:N0} bytes to {target}...");
+        activity.Write($"mercury: sending {job.Length:N0} bytes to {target}.");
+        try
+        {
+            SendOutcome outcome = JobSender.Send(settings, job, progress =>
+            {
+                Console.WriteLine(progress.Message);
+                activity.Write("mercury: " + progress.Message, progress.Detail);
+            });
+            string tries = outcome.Tries > 1 ? $" on try {outcome.Tries}" : "";
+            activity.Write($"mercury: sent{tries}, in {outcome.Took.TotalSeconds:0.0} seconds.");
+            Console.WriteLine($"Sent{tries}. Press Start on the laser to run it.");
+        }
+        catch (SendFailedException e)
+        {
+            activity.Write("mercury: not sent: " + e.Message, e.Detail);
+            throw;
+        }
     }
 
     /// <summary>

@@ -30,7 +30,8 @@ internal sealed class PenListView : ListView
         Columns.Add("Layer", 156);
         Columns.Add("Mode", 96);
         Columns.Add("Power", 86, HorizontalAlignment.Right);
-        Columns.Add("Speed", 86, HorizontalAlignment.Right);
+        Columns.Add("mm/s", 86, HorizontalAlignment.Right);
+        Columns.Add("Speed %", 96, HorizontalAlignment.Right);
         Columns.Add("Passes", 92, HorizontalAlignment.Right);
         Columns.Add("What it will do", 340);
     }
@@ -75,7 +76,7 @@ internal sealed class PenListView : ListView
         }
 
         Color textColor = pen.IsUsed ? Theme.PanelText : Theme.MutedText;
-        string[] cells = [pen.Name, pen.Kind, $"{pen.Power:0.#}", $"{pen.Speed:0.#}", $"{pen.Passes}", pen.Work];
+        string[] cells = [pen.Name, pen.Kind, $"{pen.Power:0.#}", pen.SpeedMmPerSecondText, $"{pen.Speed:0.#}", $"{pen.Passes}", pen.Work];
         foreach (string cell in cells) row.SubItems.Add(cell).ForeColor = textColor;
         return row;
     }

@@ -16,7 +16,10 @@ public sealed class LbrnLayer
     /// <summary>Max Power, percent.</summary>
     public double Power { get; init; }
 
-    /// <summary>The speed number LightBurn stores (mm/sec). We use it as a percent.</summary>
+    /// <summary>
+    /// The speed LightBurn stores: always millimetres per second, whatever units its
+    /// window shows (mm/min, inches).
+    /// </summary>
     public double Speed { get; init; }
 
     public int Passes { get; init; } = 1;

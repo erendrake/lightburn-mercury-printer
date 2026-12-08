@@ -41,6 +41,10 @@ public static class LprClient
         }
     }
 
+    /// <exception cref="SendFailedException">
+    /// The job was not delivered. The exception says whether any of it had gone out, which
+    /// decides whether sending again is safe.
+    /// </exception>
     public static void Send(string host, int port, string queue, byte[] job)
     {
         string me = new(Environment.MachineName.Where(char.IsLetterOrDigit).Take(31).ToArray());
@@ -53,30 +57,58 @@ public static class LprClient
         using TcpClient client = TcpConnection.Open(host, port);
         NetworkStream stream = client.GetStream();
 
-        // The server answers every step with one byte: 0 means "go on".
-        void ExpectAck(string step)
+        // Until the job's own bytes start to go out, nothing can have reached the laser and
+        // trying again is safe. After that it is not: the print server passes bytes on as
+        // they arrive.
+        bool jobStarted = false;
+        string step = "connect";
+
+        // The server answers every step with one byte: 0 means "go on". -1 means it hung up.
+        void ExpectAck()
         {
             int reply = stream.ReadByte();
-            if (reply != 0)
+            if (reply == 0) return;
+            if (jobStarted) throw SendFailedException.MayHaveArrived($"reply {reply} at \"{step}\"");
+            if (reply < 0)
             {
-                throw new IOException(
-                    $"The print server refused the job at \"{step}\" (reply {reply}). Check the queue name.");
+                throw new SendFailedException(
+                    $"The print server at {host} hung up before the job was sent. Nothing reached the laser.",
+                    nothingWasSent: true, worthRetrying: true, detail: $"connection closed at \"{step}\"");
             }
+            throw new SendFailedException(
+                $"The print server refused the job at \"{step}\" (reply {reply}). Check the queue name.",
+                nothingWasSent: true, worthRetrying: false, detail: $"reply {reply} at \"{step}\"");
         }
-        void Command(string text, string step)
+        void Command(string text, string name)
         {
+            step = name;
             stream.Write(Encoding.ASCII.GetBytes(text));
-            ExpectAck(step);
+            ExpectAck();
         }
 
-        Command($"\x02{queue}\n", "open queue");
-        Command($"\x02{control.Length} {controlName}\n", "announce control file");
-        stream.Write(control);
-        stream.WriteByte(0);
-        ExpectAck("control file");
-        Command($"\x03{job.Length} {dataName}\n", "announce job");
-        stream.Write(job);
-        stream.WriteByte(0);
-        ExpectAck("job data");
+        try
+        {
+            Command($"\x02{queue}\n", "open queue");
+            Command($"\x02{control.Length} {controlName}\n", "announce control file");
+            step = "control file";
+            stream.Write(control);
+            stream.WriteByte(0);
+            ExpectAck();
+            Command($"\x03{job.Length} {dataName}\n", "announce job");
+            step = "job data";
+            jobStarted = true;
+            stream.Write(job);
+            stream.WriteByte(0);
+            ExpectAck();
+        }
+        catch (IOException e) when (e is not SendFailedException)
+        {
+            // No answer in time, or the connection dropped.
+            string detail = $"{e.Message} at \"{step}\"";
+            if (jobStarted) throw SendFailedException.MayHaveArrived(detail, e);
+            throw new SendFailedException(
+                $"The connection to the print server at {host} was lost before the job was sent. Nothing reached the laser.",
+                nothingWasSent: true, worthRetrying: true, detail, e);
+        }
     }
 }

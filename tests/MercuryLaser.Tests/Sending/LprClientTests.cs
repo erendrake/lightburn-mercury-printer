@@ -64,15 +64,62 @@ public class LprClientTests
     [InlineData(2, "announce control file")]
     [InlineData(3, "control file")]
     [InlineData(4, "announce job")]
-    [InlineData(5, "job data")]
     public void A_refusal_says_which_step_failed_and_what_to_check(int step, string stepName)
     {
         using FakePrintServer server = FakePrintServer.Lpd(refuseAtStep: step);
 
-        IOException error = Assert.Throws<IOException>(() => LprClient.Send("127.0.0.1", server.Port, "wrong", Job));
+        SendFailedException error = Assert.Throws<SendFailedException>(() => LprClient.Send("127.0.0.1", server.Port, "wrong", Job));
 
         Assert.Contains($"\"{stepName}\"", error.Message);
         Assert.Contains("Check the queue name", error.Message);
+        Assert.True(error.NothingWasSent);          // the job's own bytes had not started
+        Assert.False(error.WorthRetrying);          // a "no" will still be a "no" in ten seconds
+    }
+
+    // ---- how far the job got decides what is safe to do next ----
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void A_connection_dropped_before_the_job_started_sent_nothing_and_is_worth_another_try(int step)
+    {
+        using FakePrintServer server = FakePrintServer.LpdThatHangsUpAt(step);
+
+        SendFailedException error = Assert.Throws<SendFailedException>(() => LprClient.Send("127.0.0.1", server.Port, "q", Job));
+
+        Assert.True(error.NothingWasSent);
+        Assert.True(error.WorthRetrying);
+        Assert.Contains("Nothing reached the laser", error.Message);
+        Assert.Empty(server.Data);
+    }
+
+    [Fact]
+    public void A_connection_dropped_after_the_job_went_out_is_never_called_safe_to_repeat()
+    {
+        using FakePrintServer server = FakePrintServer.LpdThatHangsUpAt(5);
+
+        SendFailedException error = Assert.Throws<SendFailedException>(() => LprClient.Send("127.0.0.1", server.Port, "q", Job));
+
+        Assert.False(error.NothingWasSent);
+        Assert.False(error.WorthRetrying);
+        Assert.Equal(
+            "The connection to the print server broke while the job was going to the laser. Part of it may have " +
+            "arrived. Look at the laser's panel: if the job is listed there, delete it. Then send again.", error.Message);
+        server.WaitUntilDone();
+        Assert.Equal(Job, server.Data);             // and here it really did arrive
+    }
+
+    [Fact]
+    public void A_no_after_the_job_went_out_is_treated_the_same_way()
+    {
+        using FakePrintServer server = FakePrintServer.Lpd(refuseAtStep: 5);
+
+        SendFailedException error = Assert.Throws<SendFailedException>(() => LprClient.Send("127.0.0.1", server.Port, "q", Job));
+
+        Assert.False(error.NothingWasSent);
+        Assert.Contains("Look at the laser's panel", error.Message);
     }
 
     [Fact]
@@ -84,7 +131,28 @@ public class LprClientTests
             unusedPort = server.Port;
         }
 
-        IOException error = Assert.Throws<IOException>(() => LprClient.Send("127.0.0.1", unusedPort, "q", Job));
+        SendFailedException error = Assert.Throws<SendFailedException>(() => LprClient.Send("127.0.0.1", unusedPort, "q", Job));
         Assert.Contains($"Could not reach 127.0.0.1 on port {unusedPort}", error.Message);
+    }
+
+    [Fact]
+    public void A_failed_connection_is_explained_in_our_words_not_the_systems()
+    {
+        int unusedPort;
+        using (FakePrintServer server = FakePrintServer.Raw())
+        {
+            unusedPort = server.Port;
+        }
+
+        SendFailedException error = Assert.Throws<SendFailedException>(() => LprClient.Send("127.0.0.1", unusedPort, "q", Job));
+
+        // This machine is there but nothing listens on the port: the connection is refused.
+        Assert.Equal(
+            $"Could not reach 127.0.0.1 on port {unusedPort}. Something answered at that address, but it does not take " +
+            "jobs there. The address under Settings may belong to another machine, or the send method may be wrong " +
+            "for this print server.", error.Message);
+        Assert.True(error.NothingWasSent);
+        Assert.False(error.WorthRetrying);          // it answered, and the answer was no
+        Assert.Contains("ConnectionRefused", error.Detail);     // the system's own words go to the log
     }
 }

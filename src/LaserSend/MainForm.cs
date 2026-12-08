@@ -124,6 +124,7 @@ internal sealed class MainForm : Form
     private string? _setupProblem;          // what is wrong with LightBurn's machine, if anything is
     private bool _unsavedChanges;           // LightBurn has changes to the drawing that are not in the file
     private readonly SendLog _sendLog = new(SendLog.DefaultFolder);
+    private readonly ActivityLog _activity = new(ActivityLog.DefaultPath);
 
     public MainForm(string? initialFile)
     {
@@ -207,6 +208,7 @@ internal sealed class MainForm : Form
         };
         Shown += async (_, _) =>
         {
+            _activity.Write($"Laser Send started, version {Application.ProductVersion}.");
             if (initialFile is not null) OpenByHand(initialFile);
             else if (_state.FollowLightBurn && _state.LightBurnSecret is not null) await StartFollowingAsync();
         };
@@ -389,17 +391,33 @@ internal sealed class MainForm : Form
         _open.Enabled = false;
         _settings.Enabled = false;
         ShowStatus("Sending...", MessageKind.Neutral);
+        _activity.Write($"Sending {Path.GetFileName(path)}, {job.Bytes.Length:N0} bytes, to {target}.");
+        DateTime started = DateTime.Now;
+
+        // A try that failed and is about to be repeated: say so, and write down why.
+        void Report(SendProgress progress)
+        {
+            _activity.Write(progress.Message, progress.Detail);
+            if (!IsDisposed) BeginInvoke(() => ShowStatus(progress.Message, MessageKind.Warning));
+        }
+
         try
         {
-            await Task.Run(() => JobSender.Send(settings, job.Bytes));
-            _sendLog.Record(path, job.Bytes, job.Report, target, sent: true, "Sent");
-            ShowStatus($"Sent at {DateTime.Now:t}. Press Start on the laser.", MessageKind.Good);
+            SendOutcome outcome = await Task.Run(() => JobSender.Send(settings, job.Bytes, Report));
+            string tries = outcome.Tries > 1 ? $" on try {outcome.Tries}" : "";
+            _sendLog.Record(path, job.Bytes, job.Report, target, sent: true, "Sent", outcome.Tries, outcome.Took.TotalSeconds);
+            _activity.Write($"Sent{tries}, in {outcome.Took.TotalSeconds:0.0} seconds.");
+            ShowStatus($"Sent at {DateTime.Now:t}{tries}. Press Start on the laser.", MessageKind.Good);
         }
         catch (Exception e)
         {
-            string why = e.InnerException?.Message ?? e.Message;
-            _sendLog.Record(path, job.Bytes, job.Report, target, sent: false, why);
-            ShowStatus("Not sent: " + why, MessageKind.Error);
+            // The message is ours and written for the person. The system's own wording goes to the logs.
+            SendFailedException? failure = e as SendFailedException;
+            string detail = failure?.Detail ?? e.GetType().Name;
+            double seconds = (DateTime.Now - started).TotalSeconds;
+            _sendLog.Record(path, job.Bytes, job.Report, target, sent: false, e.Message, failure?.Tries ?? 1, seconds, detail);
+            _activity.Write("Not sent: " + e.Message, detail);
+            ShowStatus("Not sent: " + e.Message, MessageKind.Error);
         }
         finally
         {
