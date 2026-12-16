@@ -140,12 +140,16 @@ LaserSend can follow the file open in LightBurn through LightBurn's local API
 does not match the settings (LightBurn reports that size in millimetres even
 when set to inches). The window follows Windows' light or dark setting (seen in
 dark mode). The details panel stays visible: Chris's call, do not hide it.
-LightBurn's origin is back left (`lightBurnOrigin: topLeft`, the default); a
-file saved for another corner gets a note. Check connection opens an LPR job
-and aborts it to see whether the print server knows the queue; not yet tried
+The corner LightBurn measures from is read from each file's MirrorX / MirrorY
+flags (D51, after dad's front-left file went to the wrong place), so the
+LightBurn device may use any corner. Right-hand corners are followed with a
+warning because no such file has been seen.
+Check connection opens an LPR job and aborts it to see whether the print server knows the queue; not yet tried
 on the real box.
-The window has a Settings page for the laser's address, queue name and send
-method, saved per Windows user (LocalState), which wins over pattern.json.
+The window has a Settings page for the laser's address, queue name, send
+method and bed size (in inches, D52; the bed drives the LightBurn size check,
+the table-edge check and the picture), saved per Windows user (LocalState),
+which wins over pattern.json.
 Send is blocked while more than one LightBurn window is open, and a file with
 more than one LightBurn page is refused (D40, rebuilt on real files in D47:
 pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
@@ -158,6 +162,6 @@ pattern stay in percent. Speeds and sizes are shown in LightBurn's own units, re
 from its API (D49; pairing asks for `project` and `state`). A LightBurn file's
 DPI comes from its Fill layers' line interval (default 0.1 mm, so 250 DPI); a
 DPI the laser lacks, layers that disagree, and PPI or frequency switched on are
-flagged (D50). About 640 unit tests pass under `dotnet test` on a Mac (test project
+flagged (D50). About 660 unit tests pass under `dotnet test` on a Mac (test project
 only); not yet run on Windows.
 Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.

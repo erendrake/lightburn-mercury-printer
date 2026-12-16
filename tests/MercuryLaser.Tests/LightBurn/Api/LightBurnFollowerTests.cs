@@ -179,7 +179,7 @@ public sealed class LightBurnFollowerTests : IDisposable
         Assert.Equal(FollowState.FileFound, update.State);
         Assert.Equal(path, update.FilePath);
         Assert.Equal("LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 635 x 458 mm, " +
-                     "or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
+                     "the bed size in Laser Send's Settings, or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
                      update.SetupProblem);
     }
 
@@ -192,7 +192,7 @@ public sealed class LightBurnFollowerTests : IDisposable
         FollowUpdate update = Check(FakeLightBurnApi.WithMachine(path, 300, 200, units: "in", deviceName: "Diode"));
 
         Assert.Equal("LightBurn's machine \"Diode\" is set to 11.81 x 7.87 in. It should be 25 x 18.03 in, " +
-                     "or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
+                     "the bed size in Laser Send's Settings, or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
                      update.SetupProblem);
     }
 

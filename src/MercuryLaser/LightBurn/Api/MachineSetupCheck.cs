@@ -9,7 +9,8 @@ namespace MercuryLaser.LightBurn.Api;
 /// A drawing's place on the table is worked out from the working-area size in the
 /// settings file. If LightBurn's device has a different size, everything lands in the
 /// wrong place, so that is the thing to catch. LightBurn's API reports the size and the
-/// device's name. It does not report the origin corner, so that cannot be checked here.
+/// device's name. It does not report the origin corner; that comes from each saved file
+/// instead (<see cref="LightBurnConverter.OriginOf"/>).
 ///
 /// Units: LightBurn's documentation says distances come in the units the person works
 /// in. In practice LightBurn 2.2.02 reports the working area in millimetres even when it
@@ -42,7 +43,8 @@ public static class MachineSetupCheck
 
         string name = device.Name.Length > 0 ? $" \"{device.Name}\"" : "";
         return $"LightBurn's machine{name} is set to {unit.Size(width, height)}. " +
-               $"It should be {unit.Size(expectedWidth, expectedHeight)}, or the work will land in the wrong place. " +
+               $"It should be {unit.Size(expectedWidth, expectedHeight)}, the bed size in Laser Send's Settings, " +
+               "or the work will land in the wrong place. " +
                "Fix it in LightBurn: Edit, Device Settings.";
     }
 

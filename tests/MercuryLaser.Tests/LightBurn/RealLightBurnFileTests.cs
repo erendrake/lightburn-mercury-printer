@@ -68,16 +68,15 @@ public class RealLightBurnFileTests
 
     /// <summary>
     /// The file was saved before a device was set up in LightBurn, which behaves as a
-    /// front-left origin. That is how it was drawn and how the picture was checked.
+    /// front-left origin. That is how it was drawn and how the picture was checked. The
+    /// file says so itself (no mirror flags), so the default settings read it that way.
     /// </summary>
-    private static LaserSettings AsSaved() => new() { LightBurnOrigin = "bottomLeft" };
+    private static LaserSettings AsSaved() => new();
 
     [Fact]
-    public void Read_with_the_default_back_left_origin_it_is_flagged_as_saved_for_another_corner()
+    public void Saved_with_no_mirror_flags_it_is_read_from_the_front_left_corner()
     {
-        LaserJob job = DrawingConverter.ConvertFile(new LaserSettings(), FilePath);
-
-        Assert.Contains(job.Notes, note => note.StartsWith("This file was saved in LightBurn with its origin at the front left corner"));
+        Assert.Equal(LightBurnOrigin.BottomLeft, LightBurnConverter.OriginOf(LbrnReader.Read(FilePath)));
         Assert.DoesNotContain("origin at", DrawingConverter.ConvertFile(AsSaved(), FilePath).Report);
     }
 

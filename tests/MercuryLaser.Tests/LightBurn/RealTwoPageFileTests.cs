@@ -47,5 +47,6 @@ public class RealTwoPageFileTests
         Assert.Equal("Murcury", project.DeviceName);
         Assert.False(project.MirrorX);
         Assert.True(project.MirrorY);
+        Assert.Equal(LightBurnOrigin.TopLeft, LightBurnConverter.OriginOf(project));
     }
 }

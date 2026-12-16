@@ -10,10 +10,10 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 638 test cases pass under `dotnet test` | Run on a Mac on 2026-12-16, test project only. **Not yet run on Windows.** See below |
+| Unit tests | 660 test cases pass under `dotnet test` | Run on a Mac on 2026-12-16, test project only. **Not yet run on Windows.** See below |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
-| LightBurn origin at back left (the default since D41) | Explained by LightBurn's own before and after pictures; the reader now defaults to it and warns when a file disagrees. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
+| LightBurn origin corner, taken from the file (D51) | Front left and back left flags seen in real files. Dad's first job, with a front-left device, went to the wrong place before this change. **Not cut since** | lightburn-file-format.md, "Coordinates" |
 | Check connection against a real print server | **Not tried.** Checked against a stand-in only, including "some other machine at that address" | It opens a job and cancels it; watch the laser the first time |
 | Our writer's output runs on the laser | **Not tested** | |
 | Laser applies different power per pen, on cuts | **Not tested** | The capture had identical settings on all pens |
@@ -106,7 +106,8 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there): all 616 cases passed. It has not been run on Windows.
+does not build there). The latest run, 2026-12-16, passed all 660 cases. It has
+not been run on Windows.
 
 Line coverage has not been measured. `dotnet test --collect:"XPlat Code Coverage"`
 will produce it (coverlet is referenced).
@@ -224,6 +225,13 @@ underline, the page exactly as tall as its contents, a line above Save and
 Cancel, both buttons at the right. If the buttons sit at the left or the page
 comes up tiny, the automatic sizing is not doing what was assumed.
 
+Bed size (D52, not seen yet): two boxes in inches, filled with 25 and 18.03
+until something is saved. Type 24 1/2 and 12, Save, open Settings again: they
+should come back as 24.5 and 12. The picture of a job should then be the
+smaller bed, and a drawing past its front edge should be refused, naming the bed.
+Typing 30 for the width should be refused with the laser's reach. Check the
+words "inches wide by" and "inches deep" sit level with the numbers.
+
 Find it for me, on site: it should fill in the queue name within a few seconds.
 Compare it with the Port Name on the print server's System page. If it finds
 nothing, save that System page from the browser (File > Save page) and keep it:
@@ -290,7 +298,7 @@ Bring: scrap 3 mm plywood or MDF, a camera, a USB stick, this repo built.
 | All six fills look the same | Laser ignores pen changes inside engraving | One engrave layer per job, or send one job per engrave layer |
 | All six outlines look the same | Laser does not apply per-pen settings from the header as we think | Stop and rethink: check `VS`/`FS` against what the old driver sends when pens are set differently (capture a new job with distinct pen settings) |
 | Fills and outlines both fine, but shifted left or right | X offset or run-up wrong | Measure the shift; check `Mercury.XOffset` |
-| LightBurn job upside down or mirrored | The device's origin in LightBurn and `lightBurnOrigin` disagree, or the reading of the origin is wrong | Make them agree; if they already do, change `lightBurnOrigin` in `pattern.json` and write down which value worked |
+| LightBurn job upside down or mirrored | The reading of the file's `MirrorX` / `MirrorY` flags is wrong for that corner | Note the corner in LightBurn's Device Settings and the flags on the file's first line, so `OriginOf` can be corrected; meanwhile use a left-hand corner |
 | Engraving has a ragged left or right edge | Run-up padding or our per-row trimming | Make rows fixed-width per band, like the capture |
 | Curves are slow or rough | Too many tiny segments | Raise the flattening step (`LbrnOutlines.CurveStepMm`) |
 
@@ -332,7 +340,8 @@ units and show exactly what the driver sends for mixed pens.
 - The `mercury lightburn` command and the window's follow timer are not covered
   by tests. The logic they call is, including the machine check and its wording.
 - The machine check cannot see LightBurn's origin corner (the API does not
-  report it), and only runs while Follow LightBurn is ticked. A file opened by
+  report it); the corner comes from each saved file instead. The check only
+  runs while Follow LightBurn is ticked. A file opened by
   hand gets only the "no machine chosen" note.
 - Engraved rows extend past the artwork by the run-up padding on both sides.
   On the left the fixed X offset already allows for it. On the right nothing

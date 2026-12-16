@@ -71,7 +71,7 @@ internal sealed class PenListView : ListView
         if (last.Width != room) last.Width = room;
     }
 
-    private static ListViewItem RowFor(PenSummary pen)
+    private ListViewItem RowFor(PenSummary pen)
     {
         // Each cell gets its own colors, so only the first one carries the layer color.
         ListViewItem row = new($"  {pen.Number}") { UseItemStyleForSubItems = false };

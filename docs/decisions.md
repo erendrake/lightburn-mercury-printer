@@ -94,8 +94,8 @@ to convert it to a path.
 The drawing's position in LightBurn's workspace is its position on the table.
 No "current position" or "user origin" modes.
 This requires the LightBurn device to be 635 x 458 mm. The corner LightBurn
-measures from is a setting (`lightBurnOrigin`). Its default was bottom left
-until D41 made it back left.
+measures from was a setting (`lightBurnOrigin`). Its default was bottom left
+until D41 made it back left. Since D51 it comes from each file instead.
 
 ## Process
 
@@ -259,9 +259,9 @@ button tests them without sending a job (D42).
 - **Command line:** uses the same saved values when run without `--config`, so
   `mercury send` goes where the window sends. With `--config` it uses that
   file alone.
-- **Not on the page, on purpose:** resolution, the LightBurn origin corner and
-  workspace size. Those decide where the laser burns and are not for adjusting
-  on the day.
+- **Not on the page, on purpose:** resolution and the LightBurn origin corner
+  (since D51 the origin comes from each file). The workspace size was here too
+  until D52 put the bed size on the page.
 Cost: the address can now come from two places. The page shows what is in use.
 
 ### D39. The icon
@@ -597,3 +597,50 @@ Element names and defaults are from public sample files and LightBurn's
 posted settings struct, not from a file Chris saved with these set: a real
 file with a non-default interval, PPI on and an Offset Fill layer should be
 checked.
+
+### D51. The origin corner comes from the file, not a setting (Chris)
+Dad's first job came out wrong: with his LightBurn device's origin at the front
+left, the job went toward the front edge of the table instead of where
+LightBurn showed it. Cause: placement used the `lightBurnOrigin` setting
+(`topLeft`, D41) for every file. The file's own `MirrorX` / `MirrorY` flags only
+fed a warning, which did not stop the send. A front-left file was read as if
+measured from the back, so the drawing was turned top to bottom on the table.
+It stayed inside 0 to 458 mm, so the table-edge check did not catch it.
+New evidence made the flags trustworthy for the left-hand corners: a LightBurn
+device export (`bareDevice.lbzip`, not in the repo: front left, 597 x 410 mm,
+"No Machine") has neither flag set, and Chris's back-left files have `MirrorY`
+alone.
+Now `LightBurnConverter.OriginOf` reads the corner from the file and the drawing
+is placed from it. The setting is gone; an old `pattern.json` that still has it
+loads fine (unknown keys are ignored). `MirrorX` is taken to mean a right-hand
+corner by the same pattern. No such file has been seen, so those files are
+followed but carry a warning to check the picture.
+Still from the settings: the workspace size, used to measure from the front or
+right edge. Since D52 that is the bed size from the Settings page, which must
+match his LightBurn device (D37 checks it). The corner is his choice.
+Not verified on the laser: whether a front-left file now lands where LightBurn
+shows it. The numbers match the reasoning in lightburn-file-format.md,
+"Coordinates".
+
+### D52. The bed size is on the Settings page, in inches (Chris)
+The laser can be set up with beds of different sizes, so the size is dad's to
+change, not a constant. He sets it on the Settings page in inches, because the
+machine is marked in inches and he works in them. It is saved per person in
+`LocalState` (`BedWidthInches`, `BedDepthInches`) and becomes
+`workspaceWidthMm` / `workspaceHeightMm`, so everything stays in millimetres
+inside. Typed as on a tape measure: 24, 24.5 or 24 1/2 (`BedSize`).
+What the bed now decides, where the fixed 635 x 458 mm table did before:
+- the LightBurn size check (D37): LightBurn's device must match the bed;
+- measuring a front- or right-origin file from the bed's front or right edge;
+- the table-edge check in `JobBuilder`, whose message now names the bed (in
+  LightBurn's units, D49);
+- the picture of the job, which is drawn on the bed.
+The head's travel (`MercuryMachine.TableXmm` / `TableYmm`, from the old
+driver's ini) stays the limit: a bed bigger than that is refused on the page
+and held to it in `JobBuilder`. Parking the head after a job still uses the
+travel, not the bed.
+Assumed, not checked: every bed starts at the laser's home corner (back left),
+so a smaller bed only brings the right and front edges in. If a bed sits
+somewhere else, this needs an offset as well.
+Fixed on the way: the LightBurn size check in the window used the settings
+file alone, without what the Settings page saved.

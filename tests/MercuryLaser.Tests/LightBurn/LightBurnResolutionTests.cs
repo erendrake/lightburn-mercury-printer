@@ -9,7 +9,7 @@ namespace MercuryLaser.Tests.LightBurn;
 public class LightBurnResolutionTests
 {
     private static LaserJob Convert(params string[] elements) =>
-        LightBurnConverter.Convert(new LaserSettings { Dpi = 500, LightBurnOrigin = "bottomLeft" }, LbrnReader.Parse(LbrnXml.Project(elements)), "Test");
+        LightBurnConverter.Convert(new LaserSettings { Dpi = 500 }, LbrnReader.Parse(LbrnXml.Project(elements)), "Test");
 
     private static int JobDpi(LaserJob job)
     {

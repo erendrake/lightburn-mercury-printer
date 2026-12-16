@@ -140,13 +140,13 @@ public sealed class ProgramTests : IDisposable
     // ---- mercury lightburn: only the wording is tested. Nothing here talks to LightBurn. ----
 
     [Fact]
-    public void A_machine_that_matches_is_described_with_a_reminder_about_the_origin()
+    public void A_machine_that_matches_is_described_with_a_word_about_the_origin()
     {
         string text = Program.DescribeMachine(new LightBurnDeviceInfo("Mercury", 635, 458), new LaserSettings());
 
         Assert.Contains("LightBurn's machine: \"Mercury\", working size reported as 635 x 458, distance units not reported.", text);
         Assert.Contains("That matches the settings (635 x 458 mm).", text);
-        Assert.Contains("The origin corner cannot be checked this way: it should be back left (topLeft).", text);
+        Assert.Contains("The origin corner is not checked here: each saved file says which corner it was drawn for", text);
     }
 
     [Fact]

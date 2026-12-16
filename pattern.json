@@ -47,9 +47,8 @@
   // 1067 mm/s (64,020 mm/min) is the laser's 100%. The numbers above stay in percent.
   // These two must match the device profile in LightBurn:
   , "workspaceWidthMm": 635, "workspaceHeightMm": 458
-  // The origin is the corner LightBurn measures from. topLeft is "back left" in LightBurn's
-  // Device Settings, which is also the laser's own home corner.
-  , "lightBurnOrigin": "topLeft"         // topLeft, bottomLeft, topRight or bottomRight
+  // The corner LightBurn measures from is not set here: each saved file says which corner
+  // it was drawn for, and that is followed. Any corner works.
 
   // Placement for XPS printouts. Leave these out to use the printed page as the table
   // (page top-left = home corner). Or put the drawing's top-left corner at a fixed spot:

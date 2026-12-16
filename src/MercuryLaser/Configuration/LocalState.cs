@@ -4,8 +4,8 @@ namespace MercuryLaser.Configuration;
 
 /// <summary>
 /// Things remembered per person on this computer, outside the settings file:
-/// LightBurn's permission secret, a few conveniences, and where the laser is on this
-/// network (set on the window's Settings page). Kept in the user's own application-data
+/// LightBurn's permission secret, a few conveniences, where the laser is on this
+/// network, and the size of its bed (both set on the window's Settings page). Kept in the user's own application-data
 /// folder, never in the repo or beside the program, so a new copy of the program does
 /// not lose them.
 /// </summary>
@@ -43,6 +43,12 @@ public sealed class LocalState
     /// <summary>"lpr" or "raw". Overrides <see cref="LaserSettings.SendMethod"/>.</summary>
     public string? SendMethod { get; set; }
 
+    /// <summary>The bed's width, left to right, in inches. Overrides <see cref="LaserSettings.WorkspaceWidthMm"/>.</summary>
+    public double? BedWidthInches { get; set; }
+
+    /// <summary>The bed's depth, front to back, in inches. Overrides <see cref="LaserSettings.WorkspaceHeightMm"/>.</summary>
+    public double? BedDepthInches { get; set; }
+
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaserSend", "state.json");
 
@@ -71,6 +77,12 @@ public sealed class LocalState
         if (!string.IsNullOrWhiteSpace(Host)) settings.Host = Host.Trim();
         if (!string.IsNullOrWhiteSpace(LprQueue)) settings.LprQueue = LprQueue.Trim();
         if (!string.IsNullOrWhiteSpace(SendMethod)) settings.SendMethod = SendMethod.Trim();
+        // Only a whole bed the laser can reach replaces the file's; a half-typed or damaged one is ignored.
+        if (BedWidthInches is double width && BedDepthInches is double depth && BedSize.Mistake(width, depth) is null)
+        {
+            settings.WorkspaceWidthMm = width * BedSize.MillimetresPerInch;
+            settings.WorkspaceHeightMm = depth * BedSize.MillimetresPerInch;
+        }
     }
 
     /// <summary>Writes the state. Failing to save is not worth interrupting anyone for, so it returns false instead.</summary>
