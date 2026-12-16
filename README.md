@@ -11,8 +11,8 @@ Nothing here has run on the real laser yet.
 - The job format was decoded from the 32-bit driver. Our writer reproduces one
   real job captured from that driver byte for byte.
 - The LightBurn reader was checked against real files from LightBurn 0.9 to 2.2.
-- About 590 unit tests pass under `dotnet test` (run on a Mac, 2026-12-08; not
-  yet on Windows).
+- About 705 unit tests pass under `dotnet test` (run on a Mac, 2026-12-16).
+  CI (`.github/workflows/ci.yml`) runs them on Windows for every pull request.
 - "Follow LightBurn" uses LightBurn 2.2's local API. Following a file and
   reading the device's size have been seen working on one PC.
 

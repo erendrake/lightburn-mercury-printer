@@ -120,6 +120,13 @@ Other conventions:
    must say `bad 0`.
 4. If you change the job format code, update `docs/job-format.md` in the same
    change and keep its verified / code / inferred markers honest.
+5. CI (`.github/workflows/ci.yml`, on every pull request, Windows runner) runs the
+   same gate: `dotnet format --verify-no-changes`, a `-warnaserror` build of the
+   whole solution, `dotnet test`, and a smoke test that converts the test pattern
+   and `lightburnTestFiles/SimpleShaleTestFile.lbrn2` and requires `bad 0` from
+   `tools/render_job.py`. Locally, the build half is
+   `dotnet build lightburn-mercury.slnx -c Release -warnaserror -p:EnableWindowsTargeting=true`.
+   CI never sends to the laser.
 
 ## Working in a cloud sandbox
 

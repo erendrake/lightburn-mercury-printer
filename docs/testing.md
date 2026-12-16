@@ -11,6 +11,7 @@ row and add the date.
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
 | Unit tests | 705 pass under real xUnit: `dotnet test tests/MercuryLaser.Tests` on a Mac, 2026-12-16 | Not yet run on Windows. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Every step passed on a Mac, 2026-12-16; **the workflow has not run on GitHub yet** | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
 | LightBurn origin corner, read from each file (D55, 2026-12-08; made again as D51) | Front left and back left are read from real files' mirror flags, and a back-left file's decoded job matches the thumbnail LightBurn saved in it. Right-hand corners are inferred and get a note. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
