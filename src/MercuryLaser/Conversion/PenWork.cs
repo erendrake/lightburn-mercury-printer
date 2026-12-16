@@ -16,8 +16,14 @@ public sealed class PenWork
     /// <summary>0 to 100.</summary>
     public double Power { get; init; }
 
-    /// <summary>0.1 to 100.</summary>
+    /// <summary>Percent of the laser's top speed, 0.1 to 100. This is what the job carries.</summary>
     public double Speed { get; init; }
+
+    /// <summary>
+    /// The same speed in millimetres per second, when the drawing gave a real speed
+    /// (LightBurn does). Null when the speed was typed as a percent. Only for showing.
+    /// </summary>
+    public double? SpeedMmPerSecond { get; init; }
 
     public int Passes { get; init; } = 1;
 

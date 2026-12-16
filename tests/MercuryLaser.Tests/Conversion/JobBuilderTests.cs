@@ -68,7 +68,7 @@ public class JobBuilderTests
         PenWork idle = new() { Name = "idle", Detail = "Line", Power = 10, Speed = 10 };
         LaserJob job = Build(idle, CutPen("busy", 100, 100, 10));
 
-        Assert.Contains("  1  idle        Line        10     10       1  not used", job.Report);
+        Assert.Contains("  1  idle        Line        10       -       10       1  not used", job.Report);
         Assert.Equal(2, JobDecoder.Decode(job.Bytes).Cuts[0].Pen);
     }
 

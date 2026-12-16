@@ -1,6 +1,7 @@
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Geometry;
+using MercuryLaser.Machine;
 
 namespace MercuryLaser.LightBurn;
 
@@ -44,8 +45,16 @@ public static class LightBurnConverter
     /// <summary>What LightBurn writes as the device name when no device is set up.</summary>
     public const string NoDeviceName = "No Machine";
 
-    public static LaserJob Convert(LaserSettings settings, LbrnProject project, string name = "LightBurn")
+    /// <param name="units">
+    /// The units LightBurn shows speeds and sizes in, so the report and notes use the same
+    /// numbers the person typed. Null means mm/s and mm, the units the file stores. It does
+    /// not change the job.
+    /// </param>
+    public static LaserJob Convert(LaserSettings settings, LbrnProject project, string name = "LightBurn",
+                                   DisplayUnits? units = null)
     {
+        DisplayUnits shown = units ?? DisplayUnits.Default;
+        SpeedUnit unit = shown.Speed;
         if (project.PageNames.Count > 1)
         {
             throw new InvalidOperationException(
@@ -72,7 +81,7 @@ public static class LightBurnConverter
                 continue;
             }
 
-            PenWork pen = PenFor(layer, settings, origin, notes);
+            PenWork pen = PenFor(layer, settings, origin, unit, notes);
             if (pen.HasWork) pens.Add(pen);
         }
 
@@ -88,10 +97,10 @@ public static class LightBurnConverter
                       $"LightBurn up to {NewestCheckedVersion}. Look closely at the picture of the job before sending.");
         }
         string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {settings.LightBurnOrigin}, " +
-                        $"workspace {settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm, " +
-                        "speed number used as percent.";
+                        $"workspace {shown.Distance.Size(settings.WorkspaceWidthMm, settings.WorkspaceHeightMm)}, " +
+                        $"speeds in {unit.Label} where {unit.Write(MercuryMachine.TopSpeedMmPerSecond)} is the laser's 100%.";
 
-        return JobBuilder.Build(settings, name, pens, notes, allowMove: false, readAs) with { Thumbnail = project.Thumbnail };
+        return JobBuilder.Build(settings, name, pens, notes, allowMove: false, readAs, shown) with { Thumbnail = project.Thumbnail };
     }
 
     /// <summary>
@@ -153,17 +162,31 @@ public static class LightBurnConverter
         };
     }
 
-    private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, List<string> notes)
+    private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, SpeedUnit unit,
+                                  List<string> notes)
     {
-        if (layer.Speed > 100)
-            notes.Add($"Layer {layer.Name} speed {layer.Speed:0.#} is above 100. Used 100.");
+        const double Top = MercuryMachine.TopSpeedMmPerSecond;
+        const double Slowest = MercuryMachine.SlowestSpeedMmPerSecond;
+        if (layer.Speed > Top)
+        {
+            notes.Add($"Layer {layer.Name} speed {unit.Write(layer.Speed)} is faster than the laser's top speed, " +
+                      $"{unit.Write(Top)}. Used the top speed.");
+        }
+        // Half a step under the slowest still rounds to it, so only say so below that.
+        if (layer.Speed < Slowest / 2)
+        {
+            notes.Add($"Layer {layer.Name} speed {unit.Write(layer.Speed)} is slower than the laser can go. " +
+                      $"Used its slowest, {unit.Write(Slowest)}.");
+        }
+        double speed = Math.Clamp(layer.Speed, Slowest, Top);
 
         PenWork pen = new()
         {
             Name = layer.Name,
             Detail = layer.Mode switch { "Cut" => "Line", "Scan" => "Fill", "Offset" => "Fill*", _ => layer.Mode },
             Power = Math.Clamp(layer.Power, 0, 100),
-            Speed = Math.Clamp(layer.Speed, 0.1, 100),
+            Speed = MercuryMachine.SpeedPercent(speed),
+            SpeedMmPerSecond = speed,
             Passes = layer.Passes,
             Color = LightBurnPalette.ColorFor(layer.Index),
         };

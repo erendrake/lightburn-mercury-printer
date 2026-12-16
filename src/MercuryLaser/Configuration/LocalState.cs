@@ -20,6 +20,18 @@ public sealed class LocalState
     /// <summary>The folder of the last file opened, used to find files LightBurn names without a folder.</summary>
     public string? LastFolder { get; set; }
 
+    /// <summary>
+    /// The units LightBurn last said it shows speeds in, by LightBurn's API name ("mm/min").
+    /// Kept so a file opened without following LightBurn still shows speeds the same way.
+    /// </summary>
+    public string? LightBurnSpeedUnit { get; set; }
+
+    /// <summary>
+    /// The units LightBurn last said it shows distances in, by LightBurn's API name ("mm", "in").
+    /// Kept for the same reason as <see cref="LightBurnSpeedUnit"/>.
+    /// </summary>
+    public string? LightBurnDistanceUnit { get; set; }
+
     // ---- where the laser is, as set on the Settings page. Null means "use the settings file". ----
 
     /// <summary>The print server's address. Overrides <see cref="LaserSettings.Host"/>.</summary>

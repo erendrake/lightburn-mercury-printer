@@ -41,8 +41,8 @@
 
   // ---- LightBurn project files (.lbrn2) ----
   // Each LightBurn layer becomes a pen, using the layer's own power, speed, passes and order.
-  // The "pens" list above is not used for these. The speed number in LightBurn is used
-  // as a percent (0.1 to 100), like the old driver.
+  // The "pens" list above is not used for these. LightBurn's speed is a real speed:
+  // 1067 mm/s (64,020 mm/min) is the laser's 100%. The numbers above stay in percent.
   // These two must match the device profile in LightBurn:
   , "workspaceWidthMm": 635, "workspaceHeightMm": 458
   // The origin is the corner LightBurn measures from. topLeft is "back left" in LightBurn's

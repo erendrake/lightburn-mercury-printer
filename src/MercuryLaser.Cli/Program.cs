@@ -6,6 +6,7 @@ using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
+using MercuryLaser.Machine;
 using MercuryLaser.Sending;
 
 namespace MercuryLaser.Cli;
@@ -142,12 +143,46 @@ public static class Program
                           $"{(project.Modified ? "unsaved changes" : "no unsaved changes")}, {project.ShapeCount} shape(s).");
         string? path = OpenFileLocator.Find(project.FileName, [state.LastFolder, .. OpenFileLocator.UsualFolders()]);
         Console.WriteLine(path is null ? "That file was not found on this computer." : $"Found at {path}");
-        Console.WriteLine(DescribeMachine(project.Device, settings));
+        DisplayUnits? fromUnitsCall = api.GetUnits(state.LightBurnSecret);
+        DisplayUnits? units = fromUnitsCall ?? project.Units;
+        Console.WriteLine(DescribeMachine(project.Device, settings, units?.Distance));
+
+        if (units is null)
+        {
+            Console.WriteLine("LightBurn did not say which units it uses. Speeds are shown in mm/s and sizes in mm.");
+        }
+        else
+        {
+            string source = fromUnitsCall is null
+                ? " (from the project's labels: this pairing cannot ask for units; pair again to fix)"
+                : "";
+            Console.WriteLine($"LightBurn shows speeds in {units.Speed.Label} and sizes in {units.Distance.Label}{source}. " +
+                              $"The laser's top speed is {units.Speed.Write(MercuryMachine.TopSpeedMmPerSecond)}.");
+            state.LightBurnSpeedUnit = units.Speed.Label;
+            state.LightBurnDistanceUnit = units.Distance.Label;
+            state.Save();
+        }
+
+        // Everything LightBurn says, not just what we read, so the rest can be judged
+        // before any of it is used (workpiece size and offset, machine_view, supports_z...).
+        Console.WriteLine();
+        Console.WriteLine("LightBurn's answers, exactly as sent (status, then body):");
+        foreach (string apiPath in RawAnswerPaths)
+            Console.WriteLine($"GET /{apiPath}: {api.GetRawAnswer(state.LightBurnSecret, apiPath)}");
     }
 
+    /// <summary>
+    /// The read-only calls `mercury lightburn` prints in full. All are within the
+    /// permissions we pair with ("project" and "state"); an older pairing gets 401 on the
+    /// "state" ones.
+    /// </summary>
+    private static readonly string[] RawAnswerPaths = ["api/project", "api/units", "api/status", "api/layers"];
+
     /// <summary>One or two lines on the machine LightBurn is set up for, and whether it matches the settings.</summary>
-    public static string DescribeMachine(LightBurnDeviceInfo? device, LaserSettings settings)
+    /// <param name="shownIn">The unit to write the verdict's sizes in. Null means mm.</param>
+    public static string DescribeMachine(LightBurnDeviceInfo? device, LaserSettings settings, DistanceUnit? shownIn = null)
     {
+        DistanceUnit unit = shownIn ?? DistanceUnit.Millimetres;
         if (device is null) return "LightBurn did not say which machine it is set up for. Not checked.";
 
         string name = device.Name.Length > 0 ? $"\"{device.Name}\"" : "(no name)";
@@ -157,9 +192,9 @@ public static class Program
         // Printed exactly as LightBurn reports it, so a surprise in its answer can be seen.
         string units = device.DistanceUnits.Length > 0 ? $"\"{device.DistanceUnits}\"" : "not reported";
         string machine = $"LightBurn's machine: {name}, working size reported as {width:0.###} x {height:0.###}, distance units {units}.";
-        string verdict = MachineSetupCheck.Problem(device, settings) is string problem
+        string verdict = MachineSetupCheck.Problem(device, settings, unit) is string problem
             ? "NOT SET UP RIGHT. " + problem
-            : $"That matches the settings ({settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm). " +
+            : $"That matches the settings ({unit.Size(settings.WorkspaceWidthMm, settings.WorkspaceHeightMm)}). " +
               "The origin corner cannot be checked this way: it should be " +
               $"{LightBurnConverter.CornerName(LightBurnConverter.ParseOrigin(settings.LightBurnOrigin))} ({settings.LightBurnOrigin}).";
         return machine + Environment.NewLine + verdict;
