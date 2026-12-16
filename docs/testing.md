@@ -10,10 +10,10 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 638 test cases pass under `dotnet test` | Run on a Mac on 2026-12-16, test project only. **Not yet run on Windows.** See below |
+| Unit tests | 660 test cases pass under `dotnet test` | Run on a Mac on 2026-12-16, test project only. **Not yet run on Windows.** See below |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
-| LightBurn origin corner, taken from the file (D50) | Front left and back left flags seen in real files. Dad's first job, with a front-left device, went to the wrong place before this change. **Not cut since** | lightburn-file-format.md, "Coordinates" |
+| LightBurn origin corner, taken from the file (D51) | Front left and back left flags seen in real files. Dad's first job, with a front-left device, went to the wrong place before this change. **Not cut since** | lightburn-file-format.md, "Coordinates" |
 | Check connection against a real print server | **Not tried.** Checked against a stand-in only, including "some other machine at that address" | It opens a job and cancels it; watch the laser the first time |
 | Our writer's output runs on the laser | **Not tested** | |
 | Laser applies different power per pen, on cuts | **Not tested** | The capture had identical settings on all pens |
@@ -22,7 +22,8 @@ row and add the date.
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
 | Speeds and sizes shown in LightBurn's units (`/api/units`, fallback `units.speed` / `units.distance`) | **Not tried on a real LightBurn** | Fake API only. Check each of the four speed units, inches and mm, an old pairing (401 on `/api/units`) and a new one (decisions D49) |
 | LightBurn mm/s to the laser's percent (1067 mm/s = 100%) | **Not measured** | Top speed is from the driver's INI and the Mercury manual (decisions D48). Nobody has timed the head |
-| DPI other than 500 | **Not tested** | |
+| DPI other than 500 | **Not tested.** LightBurn files now choose it (D50); a file left on LightBurn's default interval runs at 250 | |
+| LightBurn interval, PPI and frequency elements | **Not seen in a file from Chris's LightBurn** | Names and defaults from public samples; save a file with them set and check |
 | LPR send | Checked against a stand-in server on the same machine | Never against the TRENDnet box; queue name unknown |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |
@@ -105,7 +106,7 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there). The latest run, 2026-12-16, passed all 638 cases. It has
+does not build there). The latest run, 2026-12-16, passed all 660 cases. It has
 not been run on Windows.
 
 Line coverage has not been measured. `dotnet test --collect:"XPlat Code Coverage"`
@@ -224,7 +225,7 @@ underline, the page exactly as tall as its contents, a line above Save and
 Cancel, both buttons at the right. If the buttons sit at the left or the page
 comes up tiny, the automatic sizing is not doing what was assumed.
 
-Bed size (D51, not seen yet): two boxes in inches, filled with 25 and 18.03
+Bed size (D52, not seen yet): two boxes in inches, filled with 25 and 18.03
 until something is saved. Type 24 1/2 and 12, Save, open Settings again: they
 should come back as 24.5 and 12. The picture of a job should then be the
 smaller bed, and a drawing past its front edge should be refused, naming the bed.

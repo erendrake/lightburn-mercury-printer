@@ -71,9 +71,9 @@ Cost: LightBurn's order is not honored across the engrave/cut boundary. A Line
 layer placed above a Fill layer in LightBurn still runs after it.
 
 ### D11. Fill is engraved at the job DPI; LightBurn's line interval is ignored
-Default 500 DPI, the only resolution seen in a real job.
-Cost: dad cannot trade resolution for time per layer. Changing `dpi` in
-`pattern.json` changes it for the whole job.
+**Replaced by D50** for LightBurn files: the line interval now sets the job DPI.
+Still true for XPS printouts and the test pattern, which use `dpi` from
+`pattern.json` (default 500, the only resolution seen in a real job).
 
 ### D12. A Fill layer is filled as one picture, even-odd
 All closed shapes on the layer are filled together, so a shape inside another
@@ -95,7 +95,7 @@ The drawing's position in LightBurn's workspace is its position on the table.
 No "current position" or "user origin" modes.
 This requires the LightBurn device to be 635 x 458 mm. The corner LightBurn
 measures from was a setting (`lightBurnOrigin`). Its default was bottom left
-until D41 made it back left. Since D50 it comes from each file instead.
+until D41 made it back left. Since D51 it comes from each file instead.
 
 ## Process
 
@@ -260,8 +260,8 @@ button tests them without sending a job (D42).
   `mercury send` goes where the window sends. With `--config` it uses that
   file alone.
 - **Not on the page, on purpose:** resolution and the LightBurn origin corner
-  (since D50 the origin comes from each file). The workspace size was here too
-  until D51 put the bed size on the page.
+  (since D51 the origin comes from each file). The workspace size was here too
+  until D52 put the bed size on the page.
 Cost: the address can now come from two places. The page shows what is in use.
 
 ### D39. The icon
@@ -567,7 +567,38 @@ mm/s, mm/min, in/s or in/min, and Chris asked for Laser Send to follow it.
   of them is used.
 - **Not seen yet:** any of this against a real LightBurn. See testing.md.
 
-### D50. The origin corner comes from the file, not a setting (Chris)
+### D50. LightBurn's line interval sets the job DPI; PPI and frequency are flagged (Chris)
+Chris asked for the DPI to come from LightBurn instead of always being the
+`pattern.json` default, and for anything the Mercury cannot do to be flagged.
+- **Where it comes from:** each Fill and Offset Fill layer that will be
+  engraved has a line interval (`interval`, mm). Its DPI is 25.4 / interval.
+  A file leaves the interval out when it is LightBurn's default, 0.1 mm
+  (254 DPI). LightBurn stores no DPI of its own for these layers.
+- **One DPI per job.** The job has one scale (`SC`) and every coordinate is a
+  pixel at it, so layers cannot each have their own. When Fill layers
+  disagree, the finest wins and a warning names the layers that get finer
+  lines than they asked for (slower, may burn darker).
+- **What the Mercury has:** the old driver's 1000, 600, 500, 300, 250, 200.
+  A layer within 2% of one counts as that one, with only a line in the report.
+  That covers LightBurn's default 254 (run at 250) and intervals rounded from
+  a typed DPI (500 DPI is stored as 0.0508 mm). Anything further off is a
+  warning, and the nearest resolution (by ratio) is used.
+- **Nothing to engrave:** a cut-only file uses `dpi` from the settings. Line
+  layers carry an interval in older files, but LightBurn ignores it on cuts.
+- **PPI and frequency:** a sent layer with `enablePPI` or `overrideFrequency`
+  switched on gets a warning. Every job is sent with `PIAuto;` because what an
+  explicit PPI does to the raster header is unknown (job-format.md, "Still
+  open" 6). The values with their switch off are ignored silently, as
+  LightBurn does.
+Cost and risk: a LightBurn file left on defaults now engraves at 250 DPI, not
+500. **No DPI other than 500 has run on the laser** (testing.md). The run-up,
+X offset and raster padding formulas for other DPIs come from driver code.
+Element names and defaults are from public sample files and LightBurn's
+posted settings struct, not from a file Chris saved with these set: a real
+file with a non-default interval, PPI on and an Offset Fill layer should be
+checked.
+
+### D51. The origin corner comes from the file, not a setting (Chris)
 Dad's first job came out wrong: with his LightBurn device's origin at the front
 left, the job went toward the front edge of the table instead of where
 LightBurn showed it. Cause: placement used the `lightBurnOrigin` setting
@@ -585,13 +616,13 @@ loads fine (unknown keys are ignored). `MirrorX` is taken to mean a right-hand
 corner by the same pattern. No such file has been seen, so those files are
 followed but carry a warning to check the picture.
 Still from the settings: the workspace size, used to measure from the front or
-right edge. Since D51 that is the bed size from the Settings page, which must
+right edge. Since D52 that is the bed size from the Settings page, which must
 match his LightBurn device (D37 checks it). The corner is his choice.
 Not verified on the laser: whether a front-left file now lands where LightBurn
 shows it. The numbers match the reasoning in lightburn-file-format.md,
 "Coordinates".
 
-### D51. The bed size is on the Settings page, in inches (Chris)
+### D52. The bed size is on the Settings page, in inches (Chris)
 The laser can be set up with beds of different sizes, so the size is dad's to
 change, not a constant. He sets it on the Settings page in inches, because the
 machine is marked in inches and he works in them. It is saved per person in

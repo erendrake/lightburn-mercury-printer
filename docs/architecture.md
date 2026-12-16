@@ -64,6 +64,7 @@ and a text report.
 | `LightBurnOrigin` | The corner LightBurn measures from |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
+| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D50) |
 
 Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
@@ -209,7 +210,7 @@ give speed in mm/s; `LightBurnConverter` turns it into the percent with
 | `rawPort` | `9100` | send (raw) | TCP port |
 | `dpi` | `500` | all | Job resolution: 1000, 600, 500, 300, 250 or 200. Only 500 has been seen in a real job. |
 | `parkTopRight` | `true` | all | Park the head after the job |
-| `workspaceWidthMm`, `workspaceHeightMm` | `635`, `458` | all | The bed, from the home corner. Must match the LightBurn device. The Settings page's bed size (inches) wins over these (D51) |
+| `workspaceWidthMm`, `workspaceHeightMm` | `635`, `458` | all | The bed, from the home corner. Must match the LightBurn device. The Settings page's bed size (inches) wins over these (D52) |
 | `originXmm`, `originYmm` | `30`, `20` | make | Top-left corner of the test pattern |
 | `cellMm`, `gapMm`, `marginMm` | `20`, `5`, `5` | make | Test pattern geometry |
 | `fill`, `outline` | see file | make | `powers` (3 columns) and `speeds` (2 rows) for each block |

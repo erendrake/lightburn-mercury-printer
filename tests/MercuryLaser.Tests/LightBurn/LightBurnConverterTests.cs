@@ -12,6 +12,9 @@ public class LightBurnConverterTests
     private const int XOffset = 490;
     private const double PxPerMm = 500 / 25.4;
 
+    /// <summary>The line interval that makes a Fill layer run at 500 DPI, the scale these tests measure in (D50).</summary>
+    private const double FiveHundredDpi = 0.0508;
+
     private static LaserJob Convert(LaserSettings settings, params string[] elements) =>
         LightBurnConverter.Convert(settings, LbrnReader.Parse(LbrnXml.Project(elements)), "Test");
 
@@ -81,7 +84,7 @@ public class LightBurnConverterTests
     [Fact]
     public void A_Fill_layer_is_engraved_where_LightBurn_shows_it()
     {
-        DecodedJob job = Decoded(LbrnXml.Layer(0, type: "Scan"), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        DecodedJob job = Decoded(LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
         (int left, int top, int right, int bottom) = job.EngravedBounds(1);
 
         Assert.Empty(job.Cuts);
@@ -105,7 +108,7 @@ public class LightBurnConverterTests
     public void A_shape_inside_another_on_a_Fill_layer_makes_a_hole()
     {
         DecodedJob job = Decoded(
-            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi),
             LbrnXml.Square(0, left: 100, bottom: 100, size: 30),
             LbrnXml.Square(0, left: 110, bottom: 110, size: 10));
 
@@ -131,7 +134,7 @@ public class LightBurnConverterTests
     public void Open_shapes_on_a_Fill_layer_are_skipped_with_a_note()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi),
             LbrnXml.Square(0, 100, 100, 10),
             LbrnXml.Path(0, LbrnXml.Corners((200, 100), (210, 100), (210, 110)), "LineOpen"));
         (_, _, int right, _) = JobDecoder.Decode(job.Bytes).EngravedBounds(1);
@@ -245,13 +248,13 @@ public class LightBurnConverterTests
         Assert.Contains("  1  C00         Line        20    6000      9.4       1  cut 1 path(s)", inMmPerMinute.Report);
         Assert.Contains("Layer C01 speed 120000 mm/min is faster than the laser's top speed, 64020 mm/min. Used the top speed.",
                         inMmPerMinute.Warnings);
-        Assert.Contains(inMmPerMinute.Notes, note => note.EndsWith("speeds in mm/min where 64020 mm/min is the laser's 100%."));
+        Assert.Contains(inMmPerMinute.Notes, note => note.Contains("speeds in mm/min where 64020 mm/min is the laser's 100%."));
     }
 
     [Fact]
     public void In_inches_the_sizes_in_the_report_are_in_inches_and_the_job_is_unchanged()
     {
-        string[] drawing = [LbrnXml.Layer(0, type: "Scan"), LbrnXml.Square(0, 100, 100, 50.8)];
+        string[] drawing = [LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi), LbrnXml.Square(0, 100, 100, 50.8)];
         LaserJob inMm = Convert(drawing);
         LaserJob inInches = LightBurnConverter.Convert(
             new LaserSettings(), LbrnReader.Parse(LbrnXml.Project(drawing)), "Test",
@@ -340,7 +343,7 @@ public class LightBurnConverterTests
     {
         // The Line layer comes first in LightBurn, the Fill layer second.
         DecodedJob job = Decoded(
-            LbrnXml.Layer(0, type: "Cut", priority: 0), LbrnXml.Layer(1, type: "Scan", priority: 1),
+            LbrnXml.Layer(0, type: "Cut", priority: 0), LbrnXml.Layer(1, type: "Scan", interval: FiveHundredDpi, priority: 1),
             LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
 
         Assert.Equal(new List<int> { 2, 1 }, job.PenSelections);
@@ -359,8 +362,8 @@ public class LightBurnConverterTests
     [Fact]
     public void Passes_repeat_engraving()
     {
-        int once = Decoded(LbrnXml.Layer(0, type: "Scan", passes: 1), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
-        int twice = Decoded(LbrnXml.Layer(0, type: "Scan", passes: 2), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
+        int once = Decoded(LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi, passes: 1), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
+        int twice = Decoded(LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi, passes: 2), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
 
         Assert.Equal(2 * once, twice);
     }
@@ -391,7 +394,7 @@ public class LightBurnConverterTests
     public void The_report_lists_each_pen_and_how_the_file_was_read()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 21.34), LbrnXml.Layer(1, type: "Scan", power: 40, speed: 100, priority: 1),
+            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 21.34), LbrnXml.Layer(1, type: "Scan", interval: FiveHundredDpi, power: 40, speed: 100, priority: 1),
             LbrnXml.Square(0, 100, 100, 20), LbrnXml.Square(1, 200, 100, 20));
 
         Assert.Contains("Pen  Name        Kind     Power    mm/s  Speed %  Passes  Work", job.Report);
@@ -500,7 +503,7 @@ public class LightBurnConverterTests
     {
         LaserJob job = Convert(
             LbrnXml.Layer(2), LbrnXml.Square(2, 100, 100, 20),                       // C02, a cut, first in LightBurn's order
-            LbrnXml.Layer(3, type: "Scan"), LbrnXml.Square(3, 200, 100, 20));        // C03, a fill
+            LbrnXml.Layer(3, type: "Scan", interval: FiveHundredDpi), LbrnXml.Square(3, 200, 100, 20));        // C03, a fill
 
         IReadOnlyList<PictureShape> shapes = job.Picture!.Shapes;
 
@@ -516,7 +519,7 @@ public class LightBurnConverterTests
     public void A_fill_with_a_hole_keeps_both_outlines_together()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi),
             LbrnXml.Square(0, left: 100, bottom: 100, size: 30),
             LbrnXml.Square(0, left: 110, bottom: 110, size: 10));
 

@@ -61,7 +61,7 @@ XML. One root element, then settings, layers, and shapes as siblings.
   may then be wrong. Other names are not judged. Not yet seen: a file saved
   after a device was set up. Older files in the sample set have no such attribute.
 - `MirrorX` / `MirrorY` describe the device origin at save time, and decide
-  which corner the drawing is measured from (D50). See "Coordinates".
+  which corner the drawing is measured from (D51). See "Coordinates".
 - `Thumbnail` holds a small picture of the drawing as LightBurn drew it when the
   file was saved: a PNG (256 x 256 in Chris's file), base64-coded in the
   `Source` attribute. LaserSend shows it. It includes every layer, whether or
@@ -84,9 +84,19 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 | `priority` | position in LightBurn's layer list | order of pens |
 | `doOutput` | the Output switch, `0` = off | layer skipped with a note |
 | `SubLayer` children | extra sub-layers | ignored with a note; only the main settings are used |
+| `interval` | Line Interval, mm. Left out when it is the default 0.1 mm (254 DPI) | Fill / Offset Fill layers: job DPI = 25.4 / interval, see D50 |
+| `enablePPI`, `PPI` | PPI switch (`1` = on, default off) and pulses per inch (default 200) | flagged when on; the job always runs on PPI Auto |
+| `overrideFrequency`, `frequency` | frequency switch (default off) and Hz (default 20000) | flagged when on |
 
-Not used: `minPower`, line interval, scan angle, overscan, kerf, tabs, air
-assist, and everything else. See [decisions.md](decisions.md) D6 to D12 for why.
+LightBurn writes a setting only when it differs from the default (Chris's
+2.2.02 files have no `interval` on their Fill layer). Older files write every
+setting on every layer. The names and defaults for `interval`, `PPI` and
+`frequency` come from public sample files and LightBurn's posted settings
+struct; none of Chris's files has them set yet. Image layers have their own
+`dpi`; Fill layers do not.
+
+Not used: `minPower`, scan angle, overscan, kerf, tabs, air assist, and
+everything else. See [decisions.md](decisions.md) D6 to D12, D48 and D50 for why.
 
 **Layer colors.** A layer's color is not stored in the file. LightBurn's palette
 is fixed, so the layer number decides it: 00 black, 01 blue, 02 red, 03 green
@@ -201,7 +211,7 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
 
 - This is an assumption, not a verified fact. The sample files were saved with
   no real device ("No Machine"). The first job on the laser will show whether
-  the default is right. (Since D50 there is no setting: the file's flags decide.)
+  the default is right. (Since D51 there is no setting: the file's flags decide.)
 - Whether the saved coordinates change when `MirrorX` / `MirrorY` are set is
   not settled. That is why the reader only warns.
 - One observation, 2026-12-03, from a screenshot (the file itself was not read):
@@ -224,7 +234,7 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
   LightBurn's numbers and the laser's agree with no flip at all.
 - Done on 2026-12-04 (decisions D41): `topLeft` became the default setting,
   and the reader warned when the file's flags disagreed with it.
-- Changed on 2026-12-15 (decisions D50), after dad's front-left file went to the
+- Changed on 2026-12-15 (decisions D51), after dad's front-left file went to the
   wrong place: the flags now decide the corner. Seen so far:
 
 | MirrorX | MirrorY | Corner | Evidence |

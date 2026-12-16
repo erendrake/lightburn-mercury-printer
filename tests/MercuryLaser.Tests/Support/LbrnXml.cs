@@ -51,9 +51,14 @@ internal static class LbrnXml
         </LightBurnProject>
         """;
 
-    /// <summary>A layer. <paramref name="type"/> is Cut (Line), Scan (Fill), Offset, Image or Tool.</summary>
+    /// <summary>
+    /// A layer. <paramref name="type"/> is Cut (Line), Scan (Fill), Offset, Image or Tool.
+    /// <paramref name="interval"/> is the line interval in mm; left out, as LightBurn does for its default 0.1 mm.
+    /// <paramref name="extra"/> is more setting elements, written as they are.
+    /// </summary>
     public static string Layer(int index, string type = "Cut", double power = 20, double speed = 100,
-                               int passes = 1, int priority = 0, bool output = true, string? name = null) =>
+                               int passes = 1, int priority = 0, bool output = true, string? name = null,
+                               double? interval = null, string extra = "") =>
         $"""
         <CutSetting type="{type}">
           <index Value="{index}"/>
@@ -63,6 +68,8 @@ internal static class LbrnXml
           <numPasses Value="{passes}"/>
           <priority Value="{priority}"/>
           <doOutput Value="{(output ? 1 : 0)}"/>
+          {(interval is double mm ? $"<interval Value=\"{N(mm)}\"/>" : "")}
+          {extra}
         </CutSetting>
         """;
 
