@@ -50,9 +50,10 @@ public class LaserJobDetailsTests
     [Fact]
     public void Placement_and_notes_are_available_separately_and_match_the_report()
     {
-        LaserJob job = Convert(LbrnXml.Layer(0, speed: 300), LbrnXml.Square(0, 100, 100, 20));
+        LaserJob job = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(
+            LbrnXml.Project(mirrorY: true, LbrnXml.Layer(0, speed: 300), LbrnXml.Square(0, 100, 100, 20))), "Test");
 
-        // Back-left origin (the default): LightBurn's 100, 100 is 100, 100 from the laser's home corner.
+        // A file saved for back left: LightBurn's 100, 100 is 100, 100 from the laser's home corner.
         Assert.Equal("Drawing: 20 x 20 mm, top-left corner at 100, 100 mm from the laser's home corner. 500 DPI.", job.Placement);
         Assert.Contains("Layer C00 speed 300 is above 100. Used 100.", job.Notes);
         Assert.Contains(job.Placement, job.Report);

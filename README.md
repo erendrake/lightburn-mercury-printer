@@ -63,9 +63,8 @@ real queue name. `host` is the TRENDnet TEW-P1PG (192.168.1.43).
 
 ## LightBurn setup
 
-Create a device with a 635 x 458 mm work area and origin at the back left (the
-laser's home corner). `lightBurnOrigin` in pattern.json must say the same
-corner (`topLeft`, the default).
+Create a device with a 635 x 458 mm work area. The origin can be any corner:
+each saved file says which corner it was drawn for, and Laser Send follows it.
 
 ## Code style
 

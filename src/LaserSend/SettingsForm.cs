@@ -8,9 +8,10 @@ using MercuryLaser.Sending;
 namespace LaserSend;
 
 /// <summary>
-/// The Settings page: where the laser is on the network. Three things, a button that finds
-/// the queue name on the print server's own page, a button to check them, Save and Cancel. The page is as big as what is on it, and grows when the check
-/// has something to say.
+/// The Settings page: where the laser is on the network (three things, a button that finds
+/// the queue name on the print server's own page, a button to check them), the size of the
+/// bed in inches, Save and Cancel. The page is as big as what is on it, and grows when the
+/// check has something to say.
 ///
 /// What is saved goes into this person's own settings on this computer
 /// (<see cref="LocalState"/>), not into pattern.json, so installing a newer copy of the
@@ -20,12 +21,15 @@ internal sealed class SettingsForm : Form
 {
     private const int FieldWidth = 360;
     private const int TextWidth = 560;
+    private const int InchWidth = 110;
 
     private static readonly string[] MethodNames = ["lpr", "raw"];
 
     private readonly FieldBox _host = new(FieldWidth);
     private readonly FieldBox _queue = new(FieldWidth);
     private readonly Button _find = new() { Text = "Find it for me", Size = new Size(170, 42), Margin = new Padding(10, 3, 3, 3) };
+    private readonly FieldBox _bedWidth = new(InchWidth);
+    private readonly FieldBox _bedDepth = new(InchWidth);
     private readonly ComboBox _method = new() { Width = FieldWidth, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Button _check = new() { Text = "Check connection", AutoSize = true, Padding = new Padding(14, 5, 14, 5), Margin = new Padding(3, 22, 3, 10) };
     private readonly MessageStrip _result = new(DockStyle.None, MessageStrip.ThreeLines, hideWhenEmpty: true) { Width = TextWidth };
@@ -37,7 +41,7 @@ internal sealed class SettingsForm : Form
     private readonly LaserSettings _fromFile;
 
     /// <param name="state">This computer's saved settings. Changed and saved when Save is clicked.</param>
-    /// <param name="fromFile">The settings file as read, for the values this page does not show (the ports).</param>
+    /// <param name="fromFile">The settings file as read: what this page shows when nothing was saved here, and the ports.</param>
     public SettingsForm(LocalState state, LaserSettings fromFile)
     {
         _state = state;
@@ -78,7 +82,8 @@ internal sealed class SettingsForm : Form
             FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(24, 16, 24, 20),
         };
-        page.Controls.Add(Words("Where Laser Send finds the laser on your network. These are kept on this computer.", top: 0));
+        page.Controls.Add(Words("Where Laser Send finds the laser on your network, and the size of its bed. " +
+                                "These are kept on this computer.", top: 0));
         page.Controls.Add(Heading("Address of the laser's print server"));
         page.Controls.Add(_host);
         page.Controls.Add(Words("Numbers and dots, like 192.168.1.43. If sending stops working, this is the first thing to check."));
@@ -101,6 +106,22 @@ internal sealed class SettingsForm : Form
         page.Controls.Add(Words("Leave this on LPR unless you have been told to change it."));
         page.Controls.Add(_check);
         page.Controls.Add(_result);
+
+        // The two sizes share a line: [ 25 ] inches wide by [ 18 ] inches deep
+        FlowLayoutPanel bedLine = new()
+        {
+            FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0),
+        };
+        bedLine.Controls.Add(_bedWidth);
+        bedLine.Controls.Add(BesideBox("inches wide  by"));
+        bedLine.Controls.Add(_bedDepth);
+        bedLine.Controls.Add(BesideBox("inches deep"));
+
+        page.Controls.Add(Heading("Bed size"));
+        page.Controls.Add(bedLine);
+        page.Controls.Add(Words("As marked on the laser, like 24 or 24 1/2. Wide is left to right, deep is front to back. " +
+                                "The machine in LightBurn must be set to the same size."));
         page.Controls.Add(rule);
         page.Controls.Add(buttons);
 
@@ -133,15 +154,25 @@ internal sealed class SettingsForm : Form
     private static Label Heading(string text) =>
         new() { Text = text, AutoSize = true, Font = Theme.BoldFont, Margin = new Padding(3, 20, 3, 5) };
 
+    /// <summary>A word or two after a box on the same line, level with the typed text.</summary>
+    private static Label BesideBox(string text) =>
+        new() { Text = text, AutoSize = true, Margin = new Padding(8, 11, 12, 0) };
+
     private static Label Words(string text, int top = 5) =>
         new() { Text = text, AutoSize = true, MaximumSize = new Size(TextWidth, 0), Margin = new Padding(3, top, 3, 0) };
 
     /// <summary>Fills the boxes with what is in use now: the settings file, with anything saved here before on top.</summary>
     private void ShowCurrentValues()
     {
-        LaserSettings inUse = new() { Host = _fromFile.Host, LprQueue = _fromFile.LprQueue, SendMethod = _fromFile.SendMethod };
+        LaserSettings inUse = new()
+        {
+            Host = _fromFile.Host, LprQueue = _fromFile.LprQueue, SendMethod = _fromFile.SendMethod,
+            WorkspaceWidthMm = _fromFile.WorkspaceWidthMm, WorkspaceHeightMm = _fromFile.WorkspaceHeightMm,
+        };
         _state.ApplyTo(inUse);
 
+        _bedWidth.Value = BedSize.InchesFromMillimetres(inUse.WorkspaceWidthMm);
+        _bedDepth.Value = BedSize.InchesFromMillimetres(inUse.WorkspaceHeightMm);
         _host.Value = inUse.Host;
         _queue.Value = inUse.LprQueue;
         _method.SelectedIndex = inUse.SendMethod.Equals("raw", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -240,6 +271,8 @@ internal sealed class SettingsForm : Form
     {
         string? mistake = AddressMistake();
         if (mistake is null && ChosenMethod == "lpr" && _queue.Value.Trim().Length == 0) mistake = "Type the queue name. LPR needs it.";
+        double bedWidth = 0, bedDepth = 0;
+        mistake ??= BedSize.Read(_bedWidth.Value, _bedDepth.Value, out bedWidth, out bedDepth);
         if (mistake is not null)
         {
             _result.ShowMessage(mistake, MessageKind.Warning);
@@ -249,6 +282,8 @@ internal sealed class SettingsForm : Form
         _state.Host = _host.Value.Trim();
         _state.LprQueue = _queue.Value.Trim();
         _state.SendMethod = ChosenMethod;
+        _state.BedWidthInches = bedWidth;
+        _state.BedDepthInches = bedDepth;
         if (!_state.Save())
         {
             _result.ShowMessage("The settings could not be saved on this computer.", MessageKind.Error);

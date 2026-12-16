@@ -6,7 +6,7 @@ namespace MercuryLaser.Conversion;
 /// right, y toward the front. This is made from the same shapes the job itself is made
 /// from, after they have been placed, so it shows where the laser will really work.
 /// </summary>
-/// <param name="TableWidthMm">Width of the laser's table.</param>
-/// <param name="TableHeightMm">Depth of the laser's table, back to front.</param>
+/// <param name="TableWidthMm">Width of the bed in use (from the settings), from the home corner.</param>
+/// <param name="TableHeightMm">Depth of the bed in use, back to front.</param>
 /// <param name="Shapes">Engraved areas first, then cut lines, so the lines are drawn on top.</param>
 public sealed record JobPicture(double TableWidthMm, double TableHeightMm, IReadOnlyList<PictureShape> Shapes);

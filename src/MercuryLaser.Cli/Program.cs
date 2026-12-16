@@ -160,8 +160,8 @@ public static class Program
         string verdict = MachineSetupCheck.Problem(device, settings) is string problem
             ? "NOT SET UP RIGHT. " + problem
             : $"That matches the settings ({settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm). " +
-              "The origin corner cannot be checked this way: it should be " +
-              $"{LightBurnConverter.CornerName(LightBurnConverter.ParseOrigin(settings.LightBurnOrigin))} ({settings.LightBurnOrigin}).";
+              "The origin corner is not checked here: each saved file says which corner it was drawn for, " +
+              "and Laser Send follows the file.";
         return machine + Environment.NewLine + verdict;
     }
 

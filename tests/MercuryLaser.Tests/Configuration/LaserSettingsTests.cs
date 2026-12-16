@@ -17,7 +17,6 @@ public class LaserSettingsTests
         Assert.Equal(500, settings.Dpi);
         Assert.Equal(635, settings.WorkspaceWidthMm);
         Assert.Equal(458, settings.WorkspaceHeightMm);
-        Assert.Equal("topLeft", settings.LightBurnOrigin);        // "back left" in LightBurn: the laser's home corner
         Assert.Null(settings.MoveTopLeftToXmm);
     }
 
@@ -128,7 +127,7 @@ public class LaserSettingsTests
         Assert.Equal(builtIn.Dpi, fromFile.Dpi);
         Assert.Equal(builtIn.Fill.Powers, fromFile.Fill.Powers);
         Assert.Equal(builtIn.Outline.Speeds, fromFile.Outline.Speeds);
-        Assert.Equal(builtIn.LightBurnOrigin, fromFile.LightBurnOrigin);
+        Assert.Equal(builtIn.WorkspaceHeightMm, fromFile.WorkspaceHeightMm);
         Assert.Equal(
             builtIn.Pens.Select(p => p.Color).Order().ToList(),
             fromFile.Pens.Select(p => p.Color).Order().ToList());

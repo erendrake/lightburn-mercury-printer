@@ -30,12 +30,15 @@ public static class JobBuilder
 
         double leftMm = (min.X + shift.X) * mmPerPixel, topMm = (min.Y + shift.Y) * mmPerPixel;
         double rightMm = (max.X + shift.X) * mmPerPixel, bottomMm = (max.Y + shift.Y) * mmPerPixel;
-        if (leftMm < -0.01 || topMm < -0.01
-            || rightMm > MercuryMachine.TableXmm + 0.01 || bottomMm > MercuryMachine.TableYmm + 0.01)
+        // The bed from the settings, never more than the head can reach.
+        double bedWidthMm = Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm);
+        double bedDepthMm = Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm);
+        if (leftMm < -0.01 || topMm < -0.01 || rightMm > bedWidthMm + 0.01 || bottomMm > bedDepthMm + 0.01)
         {
             throw new InvalidOperationException(
                 $"The drawing spans {leftMm:0.#} to {rightMm:0.#} mm across and {topMm:0.#} to {bottomMm:0.#} mm down, " +
-                $"which is off the {MercuryMachine.TableXmm} x {MercuryMachine.TableYmm} mm table.");
+                $"which is off the {BedSize.Describe(bedWidthMm, bedDepthMm)} bed ({bedWidthMm:0.#} x {bedDepthMm:0.#} mm). " +
+                "Move it in LightBurn, or check the bed size in Settings.");
         }
 
         List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();
@@ -70,12 +73,12 @@ public static class JobBuilder
             Placement = placement,
             Notes = allNotes,
             Warnings = [.. notes],
-            Picture = PictureOf(pens, shift, mmPerPixel),
+            Picture = PictureOf(pens, shift, mmPerPixel, bedWidthMm, bedDepthMm),
         };
     }
 
-    /// <summary>The placed shapes in millimetres on the table: engraved areas first, then cut lines.</summary>
-    private static JobPicture PictureOf(IReadOnlyList<PenWork> pens, Point2 shift, double mmPerPixel)
+    /// <summary>The placed shapes in millimetres on the bed: engraved areas first, then cut lines.</summary>
+    private static JobPicture PictureOf(IReadOnlyList<PenWork> pens, Point2 shift, double mmPerPixel, double bedWidthMm, double bedDepthMm)
     {
         IReadOnlyList<Point2> OnTable(List<Point2> points) =>
             points.Select(p => new Point2((p.X + shift.X) * mmPerPixel, (p.Y + shift.Y) * mmPerPixel)).ToList();
@@ -91,7 +94,7 @@ public static class JobBuilder
             if (pens[i].Cuts.Count > 0)
                 shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: false, EvenOdd: false, pens[i].Cuts.Select(OnTable).ToList()));
         }
-        return new JobPicture(MercuryMachine.TableXmm, MercuryMachine.TableYmm, shapes);
+        return new JobPicture(bedWidthMm, bedDepthMm, shapes);
     }
 
     /// <summary>The whole description as plain text, for the command line.</summary>

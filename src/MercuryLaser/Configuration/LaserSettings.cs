@@ -43,11 +43,11 @@ public sealed class LaserSettings
     public double? MoveTopLeftToYmm { get; set; }
 
     // ---- LightBurn files ----
-    // These must match the device profile in LightBurn: its workspace size, and which
-    // corner LightBurn measures from (bottomLeft, topLeft, bottomRight, topRight).
+    // The bed: the area work may go on, from the laser's home corner. LightBurn's device must
+    // be the same size. The Settings page can set it per person, in inches (LocalState).
+    // The corner LightBurn measures from is not a setting: each file says which corner it was saved for.
     public double WorkspaceWidthMm { get; set; } = MercuryMachine.TableXmm;
     public double WorkspaceHeightMm { get; set; } = MercuryMachine.TableYmm;
-    public string LightBurnOrigin { get; set; } = "topLeft";
 
     /// <summary>
     /// Reads a settings file. With no path it looks for pattern.json in the current

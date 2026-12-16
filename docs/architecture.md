@@ -33,7 +33,7 @@ and a text report.
 
 | Type | Role |
 |---|---|
-| `MercuryMachine` | Constants: 16 pens, 635 x 458 mm table, DPI choices, the X offset, the run-up padding formula |
+| `MercuryMachine` | Constants: 16 pens, 635 x 458 mm head travel (the biggest bed), DPI choices, the X offset, the run-up padding formula |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
 | `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. |
@@ -131,10 +131,12 @@ looks in the current folder, then beside the program, then uses defaults.
 
 `LocalState` is separate: things remembered per person on one computer
 (LightBurn's permission secret, whether to follow LightBurn, the last folder,
-and where the laser is: address, queue name, send method, as set on the
-window's Settings page). It lives in the user's application data folder as
-`LaserSend/state.json`. `ApplyTo(settings)` puts the saved connection values
-over the ones from `pattern.json`. Both apps do that; the command line skips it
+where the laser is: address, queue name, send method, and the bed size in
+inches, as set on the window's Settings page). It lives in the user's
+application data folder as `LaserSend/state.json`. `ApplyTo(settings)` puts the
+saved values over the ones from `pattern.json` (the bed becomes
+`workspaceWidthMm` / `workspaceHeightMm`). `BedSize` reads inches as typed and
+checks a bed against the head's travel. Both apps do that; the command line skips it
 when `--config` names a file.
 
 ## The apps
@@ -156,7 +158,7 @@ when `--config` names a file.
   sets the few colors that are ours and runs again when Windows changes its
   colors.
 - `LaserSend/SettingsForm`: the Settings page. Address, queue name, LPR or raw,
-  a Check connection button, Save and Cancel. Saves into `LocalState`. Sizes
+  a Check connection button, the bed size in inches, Save and Cancel. Saves into `LocalState`. Sizes
   itself to its contents.
 - `LaserSend/FieldBox`: a one-line box to type in, with an edge we draw
   ourselves (thicker and in the highlight color while typing).
@@ -181,7 +183,7 @@ when `--config` names a file.
 
 | Where | Unit | Origin |
 |---|---|---|
-| LightBurn file, `LbrnProject` | mm | LightBurn's origin corner (back left by default, Y toward the front) |
+| LightBurn file, `LbrnProject` | mm | The origin corner the file was saved for (its `MirrorX` / `MirrorY` flags) |
 | XPS file, `XpsPage` | 1/96 inch | top left of the printed page |
 | `PenWork`, `JobBuilder` | page pixels, fractional (`Point2`) | top left of the table, Y down |
 | `JobWriter` public methods | page pixels, whole (`PixelPoint`) | same |
@@ -201,8 +203,7 @@ Speed and power: people and settings use 0.1 to 100 and 0 to 100. The job uses
 | `rawPort` | `9100` | send (raw) | TCP port |
 | `dpi` | `500` | all | Job resolution: 1000, 600, 500, 300, 250 or 200. Only 500 has been seen in a real job. |
 | `parkTopRight` | `true` | all | Park the head after the job |
-| `workspaceWidthMm`, `workspaceHeightMm` | `635`, `458` | LightBurn | Must match the LightBurn device |
-| `lightBurnOrigin` | `topLeft` | LightBurn | The device's origin corner in LightBurn: `topLeft` (back left), `bottomLeft`, `topRight` or `bottomRight` |
+| `workspaceWidthMm`, `workspaceHeightMm` | `635`, `458` | all | The bed, from the home corner. Must match the LightBurn device. The Settings page's bed size (inches) wins over these (D49) |
 | `originXmm`, `originYmm` | `30`, `20` | make | Top-left corner of the test pattern |
 | `cellMm`, `gapMm`, `marginMm` | `20`, `5`, `5` | make | Test pattern geometry |
 | `fill`, `outline` | see file | make | `powers` (3 columns) and `speeds` (2 rows) for each block |

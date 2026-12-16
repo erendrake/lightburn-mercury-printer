@@ -46,18 +46,22 @@ of this and stays off the internet.
    and keep the file, so the next PC can import it instead of repeating this.
    Create a device manually (LightBurn will not find the laser, and does not
    need to):
-   - work area 635 mm wide, 458 mm high
-   - origin at the back left (the top left dot in Device Settings). That is the
-     laser's home corner, and what `lightBurnOrigin` in `pattern.json` expects
-     (`topLeft`). A drawing made before the origin was changed gets flipped by
+   - work area the size of the bed: 635 mm wide, 458 mm high for the full
+     table, or whatever bed is set on Laser Send's Settings page (in inches)
+   - origin at any corner. Laser Send reads the corner from each saved file.
+     Back left (the top left dot in Device Settings) is the laser's own home
+     corner. The left-hand corners have been seen in real files; a file saved
+     for a right-hand corner is followed but gets a warning to check the
+     picture. A drawing made before the origin was changed gets flipped by
      LightBurn; flip it back there and save it again
    - any G-code type will do. LightBurn never talks to the laser. Its Start,
      Frame, and Send buttons are not used.
 
    LaserSend checks the size while Follow LightBurn is ticked and shows a red
-   strip if it is not 635 x 458 mm (or whatever `workspaceWidthMm` and
-   `workspaceHeightMm` say in `pattern.json`). `mercury lightburn` prints the
-   same check. Neither can see the origin corner, so that one is on you.
+   strip if it is not the bed size from the Settings page (25 x 18.03 in, the
+   full table, until one is set). `mercury lightburn` prints the
+   same check. Neither can see the origin corner; that comes from each saved
+   file instead.
 5. **Follow LightBurn (optional, needs LightBurn 2.2 or newer).** With LightBurn
    open, tick "Follow LightBurn" in LaserSend. LightBurn shows a dialog asking
    to allow "Laser Send": click Allow within 30 seconds. This happens once per
@@ -108,7 +112,7 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | Message | Meaning |
 |---|---|
 | "This file can't be sent: ..." | Something in the drawing has to change. The text says what. |
-| "The drawing spans ... which is off the 635 x 458 mm table." | Move or shrink it in LightBurn. |
+| "The drawing spans ... which is off the 25 x 18.03 in bed ..." | Move or shrink it in LightBurn, or check the bed size on the Settings page. |
 | "The drawing uses N different settings. The laser can hold 16 in one job." | Too many layers. Turn some off or split the job. |
 | "Not sent: Could not reach ..." | Print server off, PC off the network, or address changed. Settings > Check connection tells which. |
 | "Not sent: The print server refused the job ..." | Queue name wrong. Fix it under Settings. |

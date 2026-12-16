@@ -140,17 +140,21 @@ LaserSend can follow the file open in LightBurn through LightBurn's local API
 does not match the settings (LightBurn reports that size in millimetres even
 when set to inches). The window follows Windows' light or dark setting (seen in
 dark mode). The details panel stays visible: Chris's call, do not hide it.
-LightBurn's origin is back left (`lightBurnOrigin: topLeft`, the default); a
-file saved for another corner gets a note. Check connection opens an LPR job
-and aborts it to see whether the print server knows the queue; not yet tried
+The corner LightBurn measures from is read from each file's MirrorX / MirrorY
+flags (D48, after dad's front-left file went to the wrong place), so the
+LightBurn device may use any corner. Right-hand corners are followed with a
+warning because no such file has been seen.
+Check connection opens an LPR job and aborts it to see whether the print server knows the queue; not yet tried
 on the real box.
-The window has a Settings page for the laser's address, queue name and send
-method, saved per Windows user (LocalState), which wins over pattern.json.
+The window has a Settings page for the laser's address, queue name, send
+method and bed size (in inches, D49; the bed drives the LightBurn size check,
+the table-edge check and the picture), saved per Windows user (LocalState),
+which wins over pattern.json.
 Send is blocked while more than one LightBurn window is open, and a file with
 more than one LightBurn page is refused (D40, rebuilt on real files in D47:
 pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
 (built without ever seeing those pages). Before sending, the window shows the
 job drawn on the table, flags skipped work, asks once about unsaved changes or
-a repeat send, and logs every send (D46). About 570 unit tests
-pass through a stand-in runner; `dotnet test` itself has not been run yet.
+a repeat send, and logs every send (D46). 603 unit tests pass
+with `dotnet test`.
 Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.
