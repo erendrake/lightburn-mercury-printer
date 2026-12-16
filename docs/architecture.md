@@ -64,7 +64,7 @@ and a text report.
 | `LightBurnOrigin` | The corner LightBurn measures from |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
-| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D48) |
+| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D50) |
 
 Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
@@ -72,7 +72,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
 | Type | Role |
 |---|---|
-| `LightBurnApiClient` | The two HTTP calls we make: `Pair` (ask permission, get a secret) and `GetOpenProject` |
+| `LightBurnApiClient` | The HTTP calls we make: `Pair` (ask permission for `project` and `state`, get a secret), `GetOpenProject`, `GetUnits` (`/api/units`), and `GetRawAnswer` (any GET, printed in full by `mercury lightburn`) |
 | `LightBurnApiToken` | The per-minute token computed from the secret |
 | `OpenProjectInfo` | LightBurn's answer: file name, unsaved-changes flag, shape count, and the device |
 | `LightBurnDeviceInfo` | The device's name, working-area size and distance units, exactly as LightBurn reported them |
@@ -101,6 +101,9 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `FillRegion` | Outlines filled together, with their fill rule |
 | `JobBuilder` | Validates, checks the table bounds, engraves all fills, cuts all paths, writes the report, parks the head |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
+| `SpeedUnit` | One of LightBurn's four speed units: converts and writes a speed from mm/s for showing. Never changes the job |
+| `DistanceUnit` | mm or inches: writes a length or size from mm for showing. Never changes the job |
+| `DisplayUnits` | The speed and distance unit together, as LightBurn reports them; `Default` is mm/s and mm |
 | `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, warnings, the picture of the job, and the thumbnail LightBurn saved in the file |
 | `JobPicture`, `PictureShape` | The placed shapes in millimetres on the laser's table, for drawing what the job will do |
 | `TableFit` | Fits the table into a rectangle of screen pixels and maps points onto it |
@@ -188,8 +191,11 @@ when `--config` names a file.
 | `JobWriter` public methods | page pixels, whole (`PixelPoint`) | same |
 | Inside the job | machine pixels = page pixels + `MercuryMachine.XOffset` in X | same |
 
-Speed and power: people and settings use 0.1 to 100 and 0 to 100. The job uses
-`VS` = speed x 10 and `FS` = power, held in `PenSetting`.
+Speed and power: settings use 0.1 to 100 and 0 to 100. The job uses
+`VS` = speed x 10 and `FS` = power, held in `PenSetting`. LightBurn layers
+give speed in mm/s; `LightBurnConverter` turns it into the percent with
+`MercuryMachine.SpeedPercent` (1067 mm/s = 100%) and keeps the mm/s on the
+`PenWork` and `PenSummary` so both can be shown.
 
 ## Settings reference (`pattern.json`)
 

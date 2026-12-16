@@ -5,7 +5,7 @@ using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.LightBurn;
 
-/// <summary>The job resolution comes from LightBurn's Fill layers (D48). Checked on the job the laser would get.</summary>
+/// <summary>The job resolution comes from LightBurn's Fill layers (D50). Checked on the job the laser would get.</summary>
 public class LightBurnResolutionTests
 {
     private static LaserJob Convert(params string[] elements) =>

@@ -55,7 +55,7 @@ From `GL358_MER.ini`, `[MACHINE]`, mirrored in `MercuryMachine`:
 
 | INI key | Value | Meaning |
 |---|---|---|
-| `SPEED_MAX` | 1067 | Top head speed, used in the run-up calculation |
+| `SPEED_MAX` | 1067 | Top head speed in mm/s (the manual's 42 inch/sec), used in the run-up calculation and to turn LightBurn's mm/s into a percent |
 | `ACC` | 3 | Acceleration term in the same calculation |
 | `LEN_MIN` | 3 | Shortest run-up, mm |
 | `LEN_MAX` | 24 | Longest run-up, mm. Also the fixed X offset of the page |

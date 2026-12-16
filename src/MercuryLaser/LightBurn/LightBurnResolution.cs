@@ -4,7 +4,7 @@ namespace MercuryLaser.LightBurn;
 
 /// <summary>
 /// Picks the job resolution from LightBurn's Fill layers, and flags layer settings the
-/// Mercury cannot honor (a resolution it does not have, PPI, frequency). See docs/decisions.md D48.
+/// Mercury cannot honor (a resolution it does not have, PPI, frequency). See docs/decisions.md D50.
 ///
 /// LightBurn sets resolution per Fill layer as a line interval (DPI = 25.4 / interval). A
 /// Mercury job has one resolution for everything in it, chosen from the old driver's list.

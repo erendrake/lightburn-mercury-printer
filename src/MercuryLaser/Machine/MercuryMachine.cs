@@ -15,11 +15,23 @@ public static class MercuryMachine
     /// <summary>The resolutions the old driver offers. Only 500 has been seen in a real job.</summary>
     public static readonly int[] DpiChoices = [1000, 600, 500, 300, 250, 200];
 
-    private const int SpeedMax = 1067;   // [MACHINE] SPEED_MAX
+    private const int SpeedMax = 1067;   // [MACHINE] SPEED_MAX, mm per second
     private const int Acc = 3;           // [MACHINE] ACC
     private const int LenMin = 3;        // [MACHINE] LEN_MIN, mm
     private const int LenMax = 24;       // [MACHINE] LEN_MAX, mm
     private const int OffsetUm = 1000;   // [MACHINE] OFFSET, 0.001 mm
+
+    /// <summary>
+    /// What speed 100% means, in millimetres per second. The driver's SPEED_MAX, and the
+    /// manual's "0.1% to 100% of 42 inch/sec" (42 x 25.4 = 1066.8). Not measured on the laser.
+    /// </summary>
+    public const double TopSpeedMmPerSecond = SpeedMax;
+
+    /// <summary>The slowest the laser can be told to go: speed 0.1%.</summary>
+    public const double SlowestSpeedMmPerSecond = TopSpeedMmPerSecond / 1000;
+
+    /// <summary>A real speed as the percent of top speed that a pen is set to. Not clamped.</summary>
+    public static double SpeedPercent(double mmPerSecond) => mmPerSecond / TopSpeedMmPerSecond * 100;
 
     /// <summary>Machine X = page X + this. 490 at 500 DPI (matches a real captured job).</summary>
     public static int XOffset(int dpi) => LenMax * dpi * 10 / 254 + dpi * OffsetUm / 25400 - 1;
