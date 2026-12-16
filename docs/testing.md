@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 616 test cases pass under `dotnet test` | Run on a Mac on 2026-12-15, test project only. **Not yet run on Windows.** See below |
+| Unit tests | 638 test cases pass under `dotnet test` | Run on a Mac on 2026-12-16, test project only. **Not yet run on Windows.** See below |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
 | LightBurn origin at back left (the default since D41) | Explained by LightBurn's own before and after pictures; the reader now defaults to it and warns when a file disagrees. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
@@ -22,7 +22,8 @@ row and add the date.
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
 | Speeds and sizes shown in LightBurn's units (`/api/units`, fallback `units.speed` / `units.distance`) | **Not tried on a real LightBurn** | Fake API only. Check each of the four speed units, inches and mm, an old pairing (401 on `/api/units`) and a new one (decisions D49) |
 | LightBurn mm/s to the laser's percent (1067 mm/s = 100%) | **Not measured** | Top speed is from the driver's INI and the Mercury manual (decisions D48). Nobody has timed the head |
-| DPI other than 500 | **Not tested** | |
+| DPI other than 500 | **Not tested.** LightBurn files now choose it (D50); a file left on LightBurn's default interval runs at 250 | |
+| LightBurn interval, PPI and frequency elements | **Not seen in a file from Chris's LightBurn** | Names and defaults from public samples; save a file with them set and check |
 | LPR send | Checked against a stand-in server on the same machine | Never against the TRENDnet box; queue name unknown |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |

@@ -54,14 +54,15 @@ public class RealLightBurnFileTests
         DecodedJob decoded = JobDecoder.Decode(job.Bytes);
 
         // These numbers are from the conversion whose decoded picture was compared with the
-        // drawing on 2026-12-03. If they change, look at the picture again (tools/render_job.py).
-        // The length was 44220 until 2026-12-08, when the layers' 100 mm/s became speed 9.4%
-        // instead of 100%: a slower pen gets less run-up on each row. Picture looked at again then.
-        Assert.Equal(43466, job.Bytes.Length);              // includes the 19-character job name
+        // drawing on 2026-12-16. If they change, look at the picture again (tools/render_job.py).
+        // History: 44220 bytes at 500 DPI and speed 100% (2026-12-03); 43466 when the layers' 100 mm/s
+        // became speed 9.4% (2026-12-08, a slower pen gets less run-up on each row). The Fill layer has
+        // LightBurn's default line interval, 0.1 mm, so since D50 the job is 250 DPI.
+        Assert.Equal(21351, job.Bytes.Length);                  // includes the 19-character job name
         Assert.Equal(new List<int> { 3, 1, 2 }, decoded.PenSelections);
-        Assert.Equal(1001, decoded.Rows.Count);
+        Assert.Equal(502, decoded.Rows.Count);
         Assert.Equal(8, decoded.Cuts.Count);
-        Assert.Equal((2613, 6797, 4272, 8298), decoded.EngravedBounds(3));
+        Assert.Equal((1305, 3398, 2134, 4149), decoded.EngravedBounds(3));
         Assert.Equal("Big_Laser_Test_File", decoded.Name);
     }
 
@@ -102,7 +103,7 @@ public class RealLightBurnFileTests
 
         Assert.Contains("  1  C00         Line        20     100      9.4       1  cut 1 path(s)", report);
         Assert.Contains("  2  C02         Line        20     100      9.4       1  cut 1 path(s)", report);
-        Assert.Contains("  3  C03         Fill        20     100      9.4       1  engrave 84.4 x 76.5 mm", report);
-        Assert.Contains("Drawing: 84.3 x 127.2 mm, top-left corner at 107.8, 294.4 mm from the laser's home corner. 500 DPI.", report);
+        Assert.Contains("  3  C03         Fill        20     100      9.4       1  engrave 84.5 x 76.5 mm", report);
+        Assert.Contains("Drawing: 84.3 x 127.2 mm, top-left corner at 107.8, 294.4 mm from the laser's home corner. 250 DPI.", report);
     }
 }

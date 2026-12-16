@@ -65,8 +65,7 @@ public static class LightBurnConverter
 
         LightBurnOrigin origin = ParseOrigin(settings.LightBurnOrigin);
         List<string> notes = [.. project.Notes];
-        List<PenWork> pens = [];
-
+        List<LbrnLayer> sent = [];
         foreach (LbrnLayer layer in project.Layers.OrderBy(l => l.Priority).ThenBy(l => l.Index))
         {
             if (layer.Paths.Count == 0 || layer.Mode == "Tool") continue;
@@ -80,8 +79,20 @@ public static class LightBurnConverter
                 notes.Add($"Layer {layer.Name} is an Image layer. Skipped.");
                 continue;
             }
+            sent.Add(layer);
+        }
 
-            PenWork pen = PenFor(layer, settings, origin, unit, notes);
+        // The resolution has to be known before anything is turned into pixels.
+        List<LbrnLayer> engraved = sent.Where(l => IsFill(l) && l.Paths.Any(p => p.Closed)).ToList();
+        ResolutionChoice resolution = LightBurnResolution.Choose(engraved, settings.Dpi);
+        notes.AddRange(resolution.Warnings);
+        notes.AddRange(LightBurnResolution.PulseNotes(sent));
+        LaserSettings atDpi = settings.WithDpi(resolution.Dpi);
+
+        List<PenWork> pens = [];
+        foreach (LbrnLayer layer in sent)
+        {
+            PenWork pen = PenFor(layer, atDpi, origin, unit, notes);
             if (pen.HasWork) pens.Add(pen);
         }
 
@@ -98,10 +109,14 @@ public static class LightBurnConverter
         }
         string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {settings.LightBurnOrigin}, " +
                         $"workspace {shown.Distance.Size(settings.WorkspaceWidthMm, settings.WorkspaceHeightMm)}, " +
-                        $"speeds in {unit.Label} where {unit.Write(MercuryMachine.TopSpeedMmPerSecond)} is the laser's 100%.";
+                        $"speeds in {unit.Label} where {unit.Write(MercuryMachine.TopSpeedMmPerSecond)} is the laser's 100%. " +
+                        $"Resolution {resolution.Description}";
 
-        return JobBuilder.Build(settings, name, pens, notes, allowMove: false, readAs, shown) with { Thumbnail = project.Thumbnail };
+        return JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown) with { Thumbnail = project.Thumbnail };
     }
+
+    /// <summary>Fill and Offset Fill layers are engraved; their line interval sets the resolution.</summary>
+    private static bool IsFill(LbrnLayer layer) => layer.Mode is "Scan" or "Offset";
 
     /// <summary>
     /// Converts a point from LightBurn's workspace (millimetres from its origin corner)

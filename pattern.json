@@ -6,6 +6,8 @@
   "rawPort": 9100,
 
   // Job resolution. The old driver's choices: 1000, 600, 500, 300, 250, 200.
+  // Used by the test pattern, XPS printouts, and LightBurn files with nothing to engrave.
+  // A LightBurn file with Fill layers takes it from their Line Interval instead.
   "dpi": 500,
 
   // Top-left corner of the pattern on the table, in mm from the home corner.

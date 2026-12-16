@@ -155,6 +155,9 @@ a repeat send, and logs every send (D46). A LightBurn layer's speed is a real
 speed (D48): the file stores mm/s, and 1067 mm/s (the driver's SPEED_MAX and
 the manual's 42 inch/sec) is the laser's 100%. `pattern.json` pens and the test
 pattern stay in percent. Speeds and sizes are shown in LightBurn's own units, read
-from its API (D49; pairing asks for `project` and `state`). About 615 unit tests pass
-under `dotnet test` on a Mac (test project only); not yet run on Windows.
+from its API (D49; pairing asks for `project` and `state`). A LightBurn file's
+DPI comes from its Fill layers' line interval (default 0.1 mm, so 250 DPI); a
+DPI the laser lacks, layers that disagree, and PPI or frequency switched on are
+flagged (D50). About 640 unit tests pass under `dotnet test` on a Mac (test project
+only); not yet run on Windows.
 Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.

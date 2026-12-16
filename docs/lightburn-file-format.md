@@ -84,9 +84,19 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 | `priority` | position in LightBurn's layer list | order of pens |
 | `doOutput` | the Output switch, `0` = off | layer skipped with a note |
 | `SubLayer` children | extra sub-layers | ignored with a note; only the main settings are used |
+| `interval` | Line Interval, mm. Left out when it is the default 0.1 mm (254 DPI) | Fill / Offset Fill layers: job DPI = 25.4 / interval, see D50 |
+| `enablePPI`, `PPI` | PPI switch (`1` = on, default off) and pulses per inch (default 200) | flagged when on; the job always runs on PPI Auto |
+| `overrideFrequency`, `frequency` | frequency switch (default off) and Hz (default 20000) | flagged when on |
 
-Not used: `minPower`, line interval, scan angle, overscan, kerf, tabs, air
-assist, and everything else. See [decisions.md](decisions.md) D6 to D12 for why.
+LightBurn writes a setting only when it differs from the default (Chris's
+2.2.02 files have no `interval` on their Fill layer). Older files write every
+setting on every layer. The names and defaults for `interval`, `PPI` and
+`frequency` come from public sample files and LightBurn's posted settings
+struct; none of Chris's files has them set yet. Image layers have their own
+`dpi`; Fill layers do not.
+
+Not used: `minPower`, scan angle, overscan, kerf, tabs, air assist, and
+everything else. See [decisions.md](decisions.md) D6 to D12, D48 and D50 for why.
 
 **Layer colors.** A layer's color is not stored in the file. LightBurn's palette
 is fixed, so the layer number decides it: 00 black, 01 blue, 02 red, 03 green
