@@ -1,4 +1,5 @@
 using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
 
 namespace MercuryLaser.LightBurn.Api;
 
@@ -24,9 +25,11 @@ public static class MachineSetupCheck
 
     private const double MillimetresPerInch = 25.4;
 
+    /// <param name="shownIn">The unit to write sizes in: LightBurn's, when known. Null means mm.</param>
     /// <returns>What is wrong and how to fix it, or null when nothing is known to be wrong.</returns>
-    public static string? Problem(LightBurnDeviceInfo? device, LaserSettings settings)
+    public static string? Problem(LightBurnDeviceInfo? device, LaserSettings settings, DistanceUnit? shownIn = null)
     {
+        DistanceUnit unit = shownIn ?? DistanceUnit.Millimetres;
         if (device?.Width is not double width || device.Height is not double height) return null;
 
         double expectedWidth = settings.WorkspaceWidthMm;
@@ -39,9 +42,9 @@ public static class MachineSetupCheck
         if (rightInMillimetres || rightInInches) return null;
 
         string name = device.Name.Length > 0 ? $" \"{device.Name}\"" : "";
-        return $"LightBurn's machine{name} is set to {width:0.#} x {height:0.#} mm. " +
-               $"It should be {BedSize.Describe(expectedWidth, expectedHeight)} ({expectedWidth:0.#} x {expectedHeight:0.#} mm), " +
-               "the bed size in Laser Send's Settings, or the work will land in the wrong place. " +
+        return $"LightBurn's machine{name} is set to {unit.Size(width, height)}. " +
+               $"It should be {unit.Size(expectedWidth, expectedHeight)}, the bed size in Laser Send's Settings, " +
+               "or the work will land in the wrong place. " +
                "Fix it in LightBurn: Edit, Device Settings.";
     }
 

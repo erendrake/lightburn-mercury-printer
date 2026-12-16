@@ -1,5 +1,6 @@
 using System.Net;
 using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Tests.Support;
 
@@ -125,8 +126,47 @@ public sealed class LightBurnFollowerTests : IDisposable
 
         FollowUpdate update = Check(FakeLightBurnApi.WithMachine(path, 635, 458));
 
-        Assert.Equal(new FollowUpdate(FollowState.FileFound, path, false, "Following LightBurn: sign.lbrn2"), update);
+        // The fake names mm/s in the project's "units", which stands in when /api/units says nothing.
+        Assert.Equal(new FollowUpdate(FollowState.FileFound, path, false, "Following LightBurn: sign.lbrn2",
+                                      Units: DisplayUnits.Default), update);
         Assert.Null(update.SetupProblem);
+    }
+
+    [Fact]
+    public void The_speed_units_come_from_api_units_first()
+    {
+        string path = SavedFile("sign.lbrn2");
+        FakeLightBurnApi api = FakeLightBurnApi.ByPath(
+            new FakeAnswer("/api/project", HttpStatusCode.OK, $$"""{ "filename": {{System.Text.Json.JsonSerializer.Serialize(path)}}, "shape_count": 1, "units": { "distance": "mm", "speed": "mm/s" } }"""),
+            new FakeAnswer("/api/units", HttpStatusCode.OK, """{ "units": "in/min", "distance_units": "in" }"""));
+
+        Assert.Equal(new DisplayUnits(SpeedUnit.InchesPerMinute, DistanceUnit.Inches), Check(api).Units);
+    }
+
+    [Fact]
+    public void An_older_pairing_falls_back_to_the_projects_speed_label()
+    {
+        string path = SavedFile("sign.lbrn2");
+        FakeLightBurnApi api = FakeLightBurnApi.ByPath(
+            new FakeAnswer("/api/project", HttpStatusCode.OK, $$"""{ "filename": {{System.Text.Json.JsonSerializer.Serialize(path)}}, "shape_count": 1, "units": { "distance": "mm", "speed": "mm/min" } }"""),
+            new FakeAnswer("/api/units", HttpStatusCode.Unauthorized, "{}"));
+
+        FollowUpdate update = Check(api);
+
+        Assert.Equal(FollowState.FileFound, update.State);
+        Assert.Equal(new DisplayUnits(SpeedUnit.MillimetresPerMinute, DistanceUnit.Millimetres), update.Units);
+    }
+
+    [Fact]
+    public void With_no_word_on_units_following_still_works_and_names_none()
+    {
+        string path = SavedFile("sign.lbrn2");
+        FakeLightBurnApi api = FakeLightBurnApi.ByPath(new FakeAnswer("/api/project", HttpStatusCode.OK, $$"""{ "filename": {{System.Text.Json.JsonSerializer.Serialize(path)}}, "shape_count": 1 }"""));
+
+        FollowUpdate update = Check(api);
+
+        Assert.Equal(FollowState.FileFound, update.State);
+        Assert.Null(update.Units);
     }
 
     [Fact]
@@ -138,7 +178,20 @@ public sealed class LightBurnFollowerTests : IDisposable
 
         Assert.Equal(FollowState.FileFound, update.State);
         Assert.Equal(path, update.FilePath);
-        Assert.Equal("LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 25 x 18.03 in (635 x 458 mm), " +
+        Assert.Equal("LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 635 x 458 mm, " +
+                     "the bed size in Laser Send's Settings, or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
+                     update.SetupProblem);
+    }
+
+    [Fact]
+    public void When_LightBurn_works_in_inches_the_wrong_machine_is_described_in_inches()
+    {
+        string path = SavedFile("sign.lbrn2");
+
+        // The size is reported in millimetres whatever the units (seen on LightBurn 2.2.02).
+        FollowUpdate update = Check(FakeLightBurnApi.WithMachine(path, 300, 200, units: "in", deviceName: "Diode"));
+
+        Assert.Equal("LightBurn's machine \"Diode\" is set to 11.81 x 7.87 in. It should be 25 x 18.03 in, " +
                      "the bed size in Laser Send's Settings, or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
                      update.SetupProblem);
     }

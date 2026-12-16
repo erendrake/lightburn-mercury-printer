@@ -201,24 +201,124 @@ public class LightBurnConverterTests
     // ---- settings and order ----
 
     [Fact]
-    public void Each_layer_becomes_a_pen_with_its_max_power_and_its_speed_number_as_a_percent()
+    public void Each_layer_becomes_a_pen_with_its_max_power_and_its_speed_as_a_share_of_the_lasers_top_speed()
     {
+        // The laser's top speed is 1067 mm/s, so 533.5 mm/s is 50% and 21.34 mm/s is 2%.
         DecodedJob job = Decoded(
-            LbrnXml.Layer(0, power: 35, speed: 12.5), LbrnXml.Layer(1, power: 100, speed: 2),
+            LbrnXml.Layer(0, power: 35, speed: 533.5), LbrnXml.Layer(1, power: 100, speed: 21.34),
             LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
 
-        Assert.Equal(new PenSetting(125, 35), job.Pens[0]);
+        Assert.Equal(new PenSetting(500, 35), job.Pens[0]);
         Assert.Equal(new PenSetting(20, 100), job.Pens[1]);
         Assert.All(job.Pens.Skip(2), pen => Assert.Equal(PenSetting.Unused, pen));
     }
 
-    [Fact]
-    public void A_speed_above_100_is_used_as_100_and_reported()
+    [Theory]
+    [InlineData(1067, 1000)]    // the top speed is 100%
+    [InlineData(100, 94)]       // LightBurn's default layer: 100 mm/s (6000 mm/min) is 9.4%
+    [InlineData(10.67, 10)]
+    [InlineData(1.067, 1)]      // the slowest step, 0.1%
+    public void A_speed_in_mm_per_second_becomes_tenths_of_a_percent_of_1067(double mmPerSecond, int speedTenths)
     {
-        LaserJob job = Convert(LbrnXml.Layer(0, speed: 300), LbrnXml.Square(0, 100, 100, 10));
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: mmPerSecond), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Equal(speedTenths, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
+        Assert.Empty(job.Warnings);
+    }
+
+    [Fact]
+    public void In_LightBurns_mm_per_minute_the_report_and_notes_use_mm_per_minute_and_the_job_is_unchanged()
+    {
+        string[] drawing =
+        [
+            LbrnXml.Layer(0, speed: 100), LbrnXml.Square(0, 100, 100, 10),
+            LbrnXml.Layer(1, speed: 2000, priority: 1), LbrnXml.Square(1, 200, 100, 10),
+        ];
+        LaserJob inMmPerSecond = Convert(drawing);
+        LaserJob inMmPerMinute = LightBurnConverter.Convert(
+            new LaserSettings(), LbrnReader.Parse(LbrnXml.Project(drawing)), "Test",
+            new DisplayUnits(SpeedUnit.MillimetresPerMinute, DistanceUnit.Millimetres));
+
+        Assert.Equal(inMmPerSecond.Bytes, inMmPerMinute.Bytes);
+        Assert.Equal(SpeedUnit.MillimetresPerMinute, inMmPerMinute.Units.Speed);
+        Assert.Contains("Pen  Name        Kind     Power  mm/min  Speed %  Passes  Work", inMmPerMinute.Report);
+        Assert.Contains("  1  C00         Line        20    6000      9.4       1  cut 1 path(s)", inMmPerMinute.Report);
+        Assert.Contains("Layer C01 speed 120000 mm/min is faster than the laser's top speed, 64020 mm/min. Used the top speed.",
+                        inMmPerMinute.Warnings);
+        Assert.Contains(inMmPerMinute.Notes, note => note.EndsWith("speeds in mm/min where 64020 mm/min is the laser's 100%."));
+    }
+
+    [Fact]
+    public void In_inches_the_sizes_in_the_report_are_in_inches_and_the_job_is_unchanged()
+    {
+        string[] drawing = [LbrnXml.Layer(0, type: "Scan"), LbrnXml.Square(0, 100, 100, 50.8)];
+        LaserJob inMm = Convert(drawing);
+        LaserJob inInches = LightBurnConverter.Convert(
+            new LaserSettings(), LbrnReader.Parse(LbrnXml.Project(drawing)), "Test",
+            new DisplayUnits(SpeedUnit.InchesPerMinute, DistanceUnit.Inches));
+
+        Assert.Equal(inMm.Bytes, inInches.Bytes);
+        Assert.StartsWith("Drawing: 2 x 2 in, top-left corner at ", inInches.Placement);
+        Assert.EndsWith(" in from the laser's home corner. 500 DPI.", inInches.Placement);
+        Assert.Matches(@"engrave 2(\.\d+)? x 2(\.\d+)? in", inInches.Pens[0].Work);
+        Assert.Contains(inInches.Notes, note => note.Contains("workspace 25 x 18.03 in, speeds in in/min"));
+    }
+
+    [Theory]
+    [InlineData(25.4, "in", "1 in")]
+    [InlineData(635, "in", "25 in")]
+    [InlineData(458, "in", "18.03 in")]
+    [InlineData(12.34, "mm", "12.3 mm")]
+    public void Distances_are_written_in_LightBurns_units(double mm, string units, string written)
+    {
+        Assert.Equal(written, DistanceUnit.FromApiName(units)!.Write(mm));
+    }
+
+    [Theory]
+    [InlineData("mm", "mm")]
+    [InlineData("in", "in")]
+    [InlineData(" Inches ", "in")]
+    [InlineData("cm", null)]
+    [InlineData(null, null)]
+    public void Only_known_distance_unit_names_are_taken(string? name, string? label)
+    {
+        Assert.Equal(label, DistanceUnit.FromApiName(name)?.Label);
+    }
+
+    [Theory]
+    [InlineData("in/min", "2520.5 in/min")]   // 1067 x 60 / 25.4 = 2520.47
+    [InlineData("in/s", "42.01 in/s")]
+    [InlineData("mm/s", "1067 mm/s")]
+    public void The_top_speed_is_written_in_each_of_LightBurns_units(string units, string written)
+    {
+        Assert.Equal(written, SpeedUnit.FromApiName(units)!.Write(1067));
+    }
+
+    [Fact]
+    public void A_speed_above_the_lasers_top_speed_is_used_as_the_top_speed_and_reported()
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: 2000), LbrnXml.Square(0, 100, 100, 10));
 
         Assert.Equal(1000, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
-        Assert.Contains("Note: Layer C00 speed 300 is above 100. Used 100.", job.Report);
+        Assert.Contains("Note: Layer C00 speed 2000 mm/s is faster than the laser's top speed, 1067 mm/s. Used the top speed.", job.Report);
+    }
+
+    [Fact]
+    public void A_speed_below_the_lasers_slowest_is_used_as_the_slowest_and_reported()
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: 0.2), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Equal(1, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
+        Assert.Contains("Note: Layer C00 speed 0.2 mm/s is slower than the laser can go. Used its slowest, 1.1 mm/s.", job.Report);
+    }
+
+    [Fact]
+    public void A_speed_that_rounds_to_the_slowest_step_is_not_reported()
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: 0.9), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Equal(1, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
+        Assert.Empty(job.Warnings);
     }
 
     [Fact]
@@ -291,14 +391,14 @@ public class LightBurnConverterTests
     public void The_report_lists_each_pen_and_how_the_file_was_read()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 2), LbrnXml.Layer(1, type: "Scan", power: 40, speed: 100, priority: 1),
+            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 21.34), LbrnXml.Layer(1, type: "Scan", power: 40, speed: 100, priority: 1),
             LbrnXml.Square(0, 100, 100, 20), LbrnXml.Square(1, 200, 100, 20));
 
-        Assert.Contains("Pen  Name        Kind     Power  Speed  Passes  Work", job.Report);
-        Assert.Contains("  1  C00         Line       100      2       1  cut 1 path(s)", job.Report);
-        Assert.Contains("  2  C01         Fill        40    100       1  engrave 20", job.Report);
+        Assert.Contains("Pen  Name        Kind     Power    mm/s  Speed %  Passes  Work", job.Report);
+        Assert.Contains("  1  C00         Line       100    21.3        2       1  cut 1 path(s)", job.Report);
+        Assert.Contains("  2  C01         Fill        40     100      9.4       1  engrave 20", job.Report);
         Assert.Contains("Drawing: 120 x 20 mm, top-left corner at 100, 338 mm from the laser's home corner. 500 DPI.", job.Report);
-        Assert.Contains("Note: Read as: LightBurn 2.2.02 file, origin front left (as saved in the file), workspace 635 x 458 mm, speed number used as percent.", job.Report);
+        Assert.Contains("Note: Read as: LightBurn 2.2.02 file, origin front left (as saved in the file), workspace 635 x 458 mm, speeds in mm/s where 1067 mm/s is the laser's 100%.", job.Report);
     }
 
     // ---- warnings: the notes that mean "look before you send" ----
@@ -316,10 +416,10 @@ public class LightBurnConverterTests
     public void Skipped_and_changed_work_is_a_warning_and_every_warning_is_also_a_note()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, speed: 300), LbrnXml.Square(0, 100, 100, 10),
+            LbrnXml.Layer(0, speed: 2000), LbrnXml.Square(0, 100, 100, 10),
             LbrnXml.Layer(1, output: false), LbrnXml.Square(1, 200, 100, 10));
 
-        Assert.Contains("Layer C00 speed 300 is above 100. Used 100.", job.Warnings);
+        Assert.Contains("Layer C00 speed 2000 mm/s is faster than the laser's top speed, 1067 mm/s. Used the top speed.", job.Warnings);
         Assert.Contains("Layer C01 has output switched off. Skipped.", job.Warnings);
         Assert.All(job.Warnings, warning => Assert.Contains(warning, job.Notes));
         Assert.Equal(job.Warnings.Count + 1, job.Notes.Count);          // the one extra is "Read as: ..."
@@ -586,7 +686,7 @@ public class LightBurnConverterTests
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(
             () => Convert(LbrnXml.Layer(0), LbrnXml.Square(0, left: 630, bottom: 100, size: 20)));
 
-        Assert.Contains("off the 25 x 18.03 in bed (635 x 458 mm)", error.Message);
+        Assert.Contains("off the 635 x 458 mm bed", error.Message);
     }
 
     [Fact]

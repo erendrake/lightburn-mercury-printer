@@ -68,7 +68,7 @@ public class JobBuilderTests
         PenWork idle = new() { Name = "idle", Detail = "Line", Power = 10, Speed = 10 };
         LaserJob job = Build(idle, CutPen("busy", 100, 100, 10));
 
-        Assert.Contains("  1  idle        Line        10     10       1  not used", job.Report);
+        Assert.Contains("  1  idle        Line        10       -       10       1  not used", job.Report);
         Assert.Equal(2, JobDecoder.Decode(job.Bytes).Cuts[0].Pen);
     }
 
@@ -143,7 +143,7 @@ public class JobBuilderTests
             () => Build(CutPen("a", left: 12000, top: 100, size: 1000)));
 
         Assert.Contains("609.6 to 660.4 mm across", error.Message);
-        Assert.Contains("off the 25 x 18.03 in bed (635 x 458 mm)", error.Message);
+        Assert.Contains("off the 635 x 458 mm bed", error.Message);
     }
 
     [Fact]
@@ -187,13 +187,13 @@ public class JobBuilderTests
     private static LaserSettings SmallBed() => new() { WorkspaceWidthMm = 24 * 25.4, WorkspaceHeightMm = 12 * 25.4 };
 
     [Fact]
-    public void Work_past_the_front_of_a_smaller_bed_is_refused_in_inches()
+    public void Work_past_the_front_of_a_smaller_bed_is_refused()
     {
         // 7000 px at 500 DPI is 355.6 mm down: on the machine, but past a 12 inch bed.
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(
             () => Build(SmallBed(), CutPen("a", left: 100, top: 7000, size: 100)));
 
-        Assert.Contains("off the 24 x 12 in bed (609.6 x 304.8 mm)", error.Message);
+        Assert.Contains("off the 609.6 x 304.8 mm bed", error.Message);
         Assert.Contains("check the bed size in Settings", error.Message);
     }
 

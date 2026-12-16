@@ -138,8 +138,8 @@ public class XpsConverterTests
     {
         string report = Convert(Square(96, 96, 96, stroke: Red)).Report;
 
-        Assert.Contains("  2  cut         #FF0000    100      2       1  cut 1 path(s)", report);
-        Assert.Contains("  1  engrave     #000000     40    100       1  not used", report);
+        Assert.Contains("  2  cut         #FF0000    100       -        2       1  cut 1 path(s)", report);
+        Assert.Contains("  1  engrave     #000000     40       -      100       1  not used", report);
     }
 
     [Fact]

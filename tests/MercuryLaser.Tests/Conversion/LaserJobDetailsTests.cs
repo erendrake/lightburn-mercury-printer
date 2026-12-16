@@ -21,11 +21,11 @@ public class LaserJobDetailsTests
     public void Pens_hold_the_same_rows_as_the_text_report()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 2), LbrnXml.Layer(3, type: "Scan", power: 40, speed: 100, passes: 2, priority: 1),
+            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 1067), LbrnXml.Layer(3, type: "Scan", power: 40, speed: 100, passes: 2, priority: 1),
             LbrnXml.Square(0, 100, 100, 20), LbrnXml.Square(3, 200, 100, 20));
 
         Assert.Equal(2, job.Pens.Count);
-        Assert.Equal(new PenSummary(1, "C00", "Line", 100, 2, 1, "cut 1 path(s)", new Rgb(0, 0, 0)), job.Pens[0]);
+        Assert.Equal(new PenSummary(1, "C00", "Line", 100, 100, 1, "cut 1 path(s)", new Rgb(0, 0, 0), 1067), job.Pens[0]);
         Assert.Equal(2, job.Pens[1].Number);
         Assert.Equal("Fill", job.Pens[1].Kind);
         Assert.Equal(2, job.Pens[1].Passes);
@@ -51,11 +51,11 @@ public class LaserJobDetailsTests
     public void Placement_and_notes_are_available_separately_and_match_the_report()
     {
         LaserJob job = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(
-            LbrnXml.Project(mirrorY: true, LbrnXml.Layer(0, speed: 300), LbrnXml.Square(0, 100, 100, 20))), "Test");
+            LbrnXml.Project(mirrorY: true, LbrnXml.Layer(0, speed: 2000), LbrnXml.Square(0, 100, 100, 20))), "Test");
 
         // A file saved for back left: LightBurn's 100, 100 is 100, 100 from the laser's home corner.
         Assert.Equal("Drawing: 20 x 20 mm, top-left corner at 100, 100 mm from the laser's home corner. 500 DPI.", job.Placement);
-        Assert.Contains("Layer C00 speed 300 is above 100. Used 100.", job.Notes);
+        Assert.Contains("Layer C00 speed 2000 mm/s is faster than the laser's top speed, 1067 mm/s. Used the top speed.", job.Notes);
         Assert.Contains(job.Placement, job.Report);
         Assert.All(job.Notes, note => Assert.Contains("Note: " + note, job.Report));
     }

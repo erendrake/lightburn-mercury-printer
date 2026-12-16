@@ -17,6 +17,7 @@ internal sealed class PenListView : ListView
     private const int NarrowestWorkColumn = 120;
 
     private IReadOnlyList<PenSummary> _shown = [];
+    private SpeedUnit _speedUnit = SpeedUnit.MillimetresPerSecond;
 
     public PenListView()
     {
@@ -30,22 +31,29 @@ internal sealed class PenListView : ListView
         Columns.Add("Layer", 156);
         Columns.Add("Mode", 96);
         Columns.Add("Power", 86, HorizontalAlignment.Right);
-        Columns.Add("Speed", 86, HorizontalAlignment.Right);
+        Columns.Add(SpeedUnit.MillimetresPerSecond.Label, 96, HorizontalAlignment.Right);
+        Columns.Add("Speed %", 96, HorizontalAlignment.Right);
         Columns.Add("Passes", 92, HorizontalAlignment.Right);
         Columns.Add("What it will do", 340);
     }
 
-    public void ShowPens(IReadOnlyList<PenSummary> pens)
+    /// <summary>Shows the pens, with real speeds in <paramref name="speedUnit"/> (LightBurn's units).</summary>
+    public void ShowPens(IReadOnlyList<PenSummary> pens, SpeedUnit speedUnit)
     {
         _shown = pens;
+        _speedUnit = speedUnit;
         BeginUpdate();
+        Columns[SpeedColumn].Text = speedUnit.Label;
         Items.Clear();
         foreach (PenSummary pen in pens) Items.Add(RowFor(pen));
         EndUpdate();
     }
 
     /// <summary>Applies the colors again. Called when Windows switches between light and dark.</summary>
-    public void Recolor() => ShowPens(_shown);
+    public void Recolor() => ShowPens(_shown, _speedUnit);
+
+    /// <summary>The column holding the real speed: after Pen, Layer, Mode and Power.</summary>
+    private const int SpeedColumn = 4;
 
     /// <summary>
     /// Keeps the last column as wide as the room that is left, so the list has no
@@ -63,7 +71,7 @@ internal sealed class PenListView : ListView
         if (last.Width != room) last.Width = room;
     }
 
-    private static ListViewItem RowFor(PenSummary pen)
+    private ListViewItem RowFor(PenSummary pen)
     {
         // Each cell gets its own colors, so only the first one carries the layer color.
         ListViewItem row = new($"  {pen.Number}") { UseItemStyleForSubItems = false };
@@ -75,7 +83,7 @@ internal sealed class PenListView : ListView
         }
 
         Color textColor = pen.IsUsed ? Theme.PanelText : Theme.MutedText;
-        string[] cells = [pen.Name, pen.Kind, $"{pen.Power:0.#}", $"{pen.Speed:0.#}", $"{pen.Passes}", pen.Work];
+        string[] cells = [pen.Name, pen.Kind, $"{pen.Power:0.#}", pen.SpeedIn(_speedUnit), $"{pen.Speed:0.#}", $"{pen.Passes}", pen.Work];
         foreach (string cell in cells) row.SubItems.Add(cell).ForeColor = textColor;
         return row;
     }

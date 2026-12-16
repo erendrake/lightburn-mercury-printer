@@ -71,7 +71,7 @@ public class MachineSetupCheckTests
     public void The_message_names_the_machine_both_sizes_and_where_to_fix_it()
     {
         Assert.Equal(
-            "LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 25 x 18.03 in (635 x 458 mm), " +
+            "LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 635 x 458 mm, " +
             "the bed size in Laser Send's Settings, or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
             Problem(300, 200, name: "Diode"));
     }
@@ -88,7 +88,7 @@ public class MachineSetupCheckTests
         LaserSettings settings = new() { WorkspaceWidthMm = 300, WorkspaceHeightMm = 200 };
 
         Assert.Null(MachineSetupCheck.Problem(new LightBurnDeviceInfo("Diode", 300, 200), settings));
-        Assert.Contains("It should be 11.81 x 7.87 in (300 x 200 mm)", MachineSetupCheck.Problem(new LightBurnDeviceInfo("Mercury", 635, 458), settings));
+        Assert.Contains("It should be 300 x 200 mm", MachineSetupCheck.Problem(new LightBurnDeviceInfo("Mercury", 635, 458), settings));
     }
 
     [Fact]

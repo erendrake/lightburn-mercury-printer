@@ -278,7 +278,7 @@ internal sealed class MainForm : Form
             _loadedFileTime = File.GetLastWriteTimeUtc(_path);
             LaserSettings settings = LaserSettings.Load(null);
             _state.ApplyTo(settings);           // where the laser is and the bed size, if set on the Settings page
-            LaserJob job = DrawingConverter.ConvertFile(settings, _path);
+            LaserJob job = DrawingConverter.ConvertFile(settings, _path, SavedUnits());
             _notReadyReason = JobSender.WhyNotReady(settings);
             ShowJob(job);
             return (settings, job);
@@ -290,9 +290,13 @@ internal sealed class MainForm : Form
         }
     }
 
+    /// <summary>The units LightBurn last said it uses, or null if it never said.</summary>
+    private DisplayUnits? SavedUnits() =>
+        DisplayUnits.FromApiNames(_state.LightBurnSpeedUnit, _state.LightBurnDistanceUnit);
+
     private void ShowJob(LaserJob job)
     {
-        _pens.ShowPens(job.Pens);
+        _pens.ShowPens(job.Pens, job.Units.Speed);
 
         // Things to check come first and are marked, then the plain notes.
         IEnumerable<string> checks = job.Warnings.Select(warning => "Check: " + warning);
@@ -320,7 +324,7 @@ internal sealed class MainForm : Form
 
     private void ShowProblem(string message)
     {
-        _pens.ShowPens([]);
+        _pens.ShowPens([], (SavedUnits() ?? DisplayUnits.Default).Speed);
         _details.Text = "This file can't be sent:" + Environment.NewLine + Environment.NewLine + message;
         _showingProblem = true;
         ColorDetails();
@@ -507,12 +511,22 @@ internal sealed class MainForm : Form
         }
         if (!_follow.Checked) return;           // unticked while we were asking
 
+        // LightBurn's units changed: show the same file again in the new units.
+        bool unitsChanged = update.Units is DisplayUnits units && units != SavedUnits();
+        if (unitsChanged)
+        {
+            _state.LightBurnSpeedUnit = update.Units!.Speed.Label;
+            _state.LightBurnDistanceUnit = update.Units.Distance.Label;
+            _state.Save();
+        }
+
         switch (update.State)
         {
             case FollowState.FileFound when update.FilePath is string path:
                 bool differentFile = !string.Equals(path, _path, StringComparison.OrdinalIgnoreCase);
                 bool savedAgain = !differentFile && File.GetLastWriteTimeUtc(path) != _loadedFileTime;
                 if (differentFile || savedAgain) Open(path);
+                else if (unitsChanged) Prepare();
                 break;
 
             case FollowState.NotAuthorized:

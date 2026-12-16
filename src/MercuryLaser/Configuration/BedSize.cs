@@ -78,10 +78,6 @@ public static class BedSize
     /// <summary>A size in millimetres as inches for a person: at most two decimals, no trailing zeros.</summary>
     public static string InchesFromMillimetres(double millimetres) => Format(millimetres / MillimetresPerInch);
 
-    /// <summary>A bed in millimetres described in inches, like "24 x 12 in".</summary>
-    public static string Describe(double widthMm, double depthMm) =>
-        $"{InchesFromMillimetres(widthMm)} x {InchesFromMillimetres(depthMm)} in";
-
     private static string Format(double inches) => Math.Round(inches, 2).ToString("0.##", CultureInfo.InvariantCulture);
 
     private static bool TryNumber(string text, out double value) =>

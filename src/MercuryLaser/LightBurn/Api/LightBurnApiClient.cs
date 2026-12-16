@@ -2,14 +2,15 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using MercuryLaser.Conversion;
 
 namespace MercuryLaser.LightBurn.Api;
 
 /// <summary>
 /// Talks to the local HTTP API that LightBurn 2.2 and later serve while they are open
 /// (a "Labs" feature: it may change between LightBurn versions). We only read: which
-/// file is open, whether it has unsaved changes, and the size and name of the machine
-/// LightBurn is set up for. The API cannot give us the drawing itself, so the file is
+/// file is open, whether it has unsaved changes, the size and name of the machine
+/// LightBurn is set up for, and the units it shows speeds in. The API cannot give us the drawing itself, so the file is
 /// still read from disk.
 ///
 /// Contract: https://github.com/LightBurnSoftware/LightBurn-REST (docs/openapi.yaml).
@@ -39,7 +40,13 @@ public sealed class LightBurnApiClient : IDisposable
     }
 
     /// <summary>
-    /// Asks LightBurn for permission to read project information. LightBurn shows a dialog
+    /// What we ask LightBurn for when pairing. "project" reads the open file and machine;
+    /// "state" reads the display units (GET /api/units). Both are read-only.
+    /// </summary>
+    public static readonly string[] Capabilities = ["project", "state"];
+
+    /// <summary>
+    /// Asks LightBurn for permission to read project information and its display units. LightBurn shows a dialog
     /// naming <paramref name="applicationName"/>; the call waits until the person answers.
     /// Returns the secret to keep and pass to later calls.
     /// </summary>
@@ -48,7 +55,7 @@ public sealed class LightBurnApiClient : IDisposable
         string body = JsonSerializer.Serialize(new Dictionary<string, object>
         {
             ["application_name"] = applicationName,
-            ["capabilities"] = new[] { "project" },
+            ["capabilities"] = Capabilities,
         });
         using HttpRequestMessage request = new(HttpMethod.Post, "api/connect")
         {
@@ -86,8 +93,66 @@ public sealed class LightBurnApiClient : IDisposable
             FileName: root.TryGetProperty("filename", out JsonElement name) ? name.GetString() ?? "" : "",
             Modified: root.TryGetProperty("modified", out JsonElement modified) && modified.ValueKind == JsonValueKind.True,
             ShapeCount: root.TryGetProperty("shape_count", out JsonElement count) && count.TryGetInt32(out int shapes) ? shapes : 0,
-            Device: ReadDevice(root));
+            Device: ReadDevice(root),
+            Units: ReadProjectUnits(root));
     }
+
+    /// <summary>
+    /// Asks LightBurn which units it shows speeds and distances in (GET /api/units). Null
+    /// when it cannot say: an older pairing without the "state" permission is refused, and
+    /// an unknown answer is not guessed at. Never throws for LightBurn's answer, because
+    /// following a file must not fail over how numbers are shown. Still throws if LightBurn
+    /// is closed.
+    /// </summary>
+    public DisplayUnits? GetUnits(string secret)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, "api/units");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", LightBurnApiToken.Compute(secret, _clock()));
+        using HttpResponseMessage response = Send(request, QueryTimeout);
+        if (!response.IsSuccessStatusCode) return null;
+        try
+        {
+            using Stream body = response.Content.ReadAsStream();
+            using JsonDocument json = JsonDocument.Parse(body);
+            JsonElement root = json.RootElement;
+            return root.ValueKind == JsonValueKind.Object
+                ? DisplayUnits.FromApiNames(StringOrNull(root, "units"), StringOrNull(root, "distance_units"))
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// For `mercury lightburn` only: the status code and body LightBurn sends for a GET of
+    /// <paramref name="apiPath"/> (for example "api/project"), exactly as sent. Shows what
+    /// LightBurn reports beyond what we read, so a value can be judged before it is used.
+    /// </summary>
+    public string GetRawAnswer(string secret, string apiPath)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, apiPath);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", LightBurnApiToken.Compute(secret, _clock()));
+        using HttpResponseMessage response = Send(request, QueryTimeout);
+        using StreamReader reader = new(response.Content.ReadAsStream());
+        return $"{(int)response.StatusCode} {reader.ReadToEnd()}";
+    }
+
+    /// <summary>
+    /// The units /api/project names under "units". A fallback for pairings without
+    /// "state": its documentation does not promise fixed values here (the distance label
+    /// is translated), so only names we know are taken.
+    /// </summary>
+    private static DisplayUnits? ReadProjectUnits(JsonElement root) =>
+        root.TryGetProperty("units", out JsonElement units) && units.ValueKind == JsonValueKind.Object
+            ? DisplayUnits.FromApiNames(StringOrNull(units, "speed"), StringOrNull(units, "distance"))
+            : null;
+
+    private static string? StringOrNull(JsonElement owner, string property) =>
+        owner.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     public void Dispose() => _http.Dispose();
 

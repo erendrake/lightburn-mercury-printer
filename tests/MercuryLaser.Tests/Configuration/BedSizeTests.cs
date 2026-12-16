@@ -73,11 +73,4 @@ public class BedSizeTests
         Assert.Equal(24.5, width);
         Assert.Equal(12, depth);
     }
-
-    [Fact]
-    public void A_bed_is_described_in_inches()
-    {
-        Assert.Equal("25 x 18.03 in", BedSize.Describe(635, 458));
-        Assert.Equal("24 x 12.5 in", BedSize.Describe(609.6, 317.5));
-    }
 }

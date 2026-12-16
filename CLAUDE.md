@@ -141,13 +141,13 @@ does not match the settings (LightBurn reports that size in millimetres even
 when set to inches). The window follows Windows' light or dark setting (seen in
 dark mode). The details panel stays visible: Chris's call, do not hide it.
 The corner LightBurn measures from is read from each file's MirrorX / MirrorY
-flags (D48, after dad's front-left file went to the wrong place), so the
+flags (D50, after dad's front-left file went to the wrong place), so the
 LightBurn device may use any corner. Right-hand corners are followed with a
 warning because no such file has been seen.
 Check connection opens an LPR job and aborts it to see whether the print server knows the queue; not yet tried
 on the real box.
 The window has a Settings page for the laser's address, queue name, send
-method and bed size (in inches, D49; the bed drives the LightBurn size check,
+method and bed size (in inches, D51; the bed drives the LightBurn size check,
 the table-edge check and the picture), saved per Windows user (LocalState),
 which wins over pattern.json.
 Send is blocked while more than one LightBurn window is open, and a file with
@@ -155,6 +155,10 @@ more than one LightBurn page is refused (D40, rebuilt on real files in D47:
 pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
 (built without ever seeing those pages). Before sending, the window shows the
 job drawn on the table, flags skipped work, asks once about unsaved changes or
-a repeat send, and logs every send (D46). 603 unit tests pass
-with `dotnet test`.
+a repeat send, and logs every send (D46). A LightBurn layer's speed is a real
+speed (D48): the file stores mm/s, and 1067 mm/s (the driver's SPEED_MAX and
+the manual's 42 inch/sec) is the laser's 100%. `pattern.json` pens and the test
+pattern stay in percent. Speeds and sizes are shown in LightBurn's own units, read
+from its API (D49; pairing asks for `project` and `state`). About 638 unit tests pass
+under `dotnet test` on a Mac (test project only); not yet run on Windows.
 Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.

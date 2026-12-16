@@ -71,16 +71,21 @@ of this and stays off the internet.
 6. **LightBurn template.** A starter file with four layers already set, so dad
    only picks a color:
 
-   | Color | Mode | Purpose | Power / speed (starting guess, replace after the test) |
-   |---|---|---|---|
-   | Red | Line | cut through | 100 / 2 |
-   | Black | Fill | engrave | 40 / 100 |
-   | Blue | Line | light score | 20 / 15 |
-   | Green | Fill | text | 30 / 100 |
+   | Color | Mode | Purpose | Power | Speed in mm/s (starting guess, replace after the test) | Laser's percent |
+   |---|---|---|---|---|---|
+   | Red | Line | cut through | 100 | 21 | 2 |
+   | Black | Fill | engrave | 40 | 1067 | 100 |
+   | Blue | Line | light score | 20 | 160 | 15 |
+   | Green | Fill | text | 30 | 1067 | 100 |
 
-   Speed is the number typed in LightBurn's Speed box, read as a percent. Power
-   is Max Power. The starting numbers are placeholders for thin plywood or MDF;
-   the test pattern is how real ones get chosen.
+   Speed is a real speed: 1067 mm/s is the laser's 100%, so a percent from the
+   old driver or GCC's material tables times 10.67 is the mm/s to type. Any of
+   LightBurn's speed units works: in mm/min the numbers are 60 times larger
+   (100% is 64,020). While Follow LightBurn is ticked, Laser Send shows speeds
+   in the same units LightBurn does. Not yet checked: that LightBurn's
+   Speed box accepts numbers this large for a G-code device. Power is Max
+   Power. The starting numbers are placeholders for thin plywood or MDF; the
+   test pattern is how real ones get chosen.
 
 ## What dad does each time
 
