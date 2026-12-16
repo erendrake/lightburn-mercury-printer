@@ -120,6 +120,13 @@ Other conventions:
    must say `bad 0`.
 4. If you change the job format code, update `docs/job-format.md` in the same
    change and keep its verified / code / inferred markers honest.
+5. CI (`.github/workflows/ci.yml`, on every pull request, Windows runner) runs the
+   same gate: `dotnet format --verify-no-changes`, a `-warnaserror` build of the
+   whole solution, `dotnet test`, and a smoke test that converts the test pattern
+   and `lightburnTestFiles/SimpleShaleTestFile.lbrn2` and requires `bad 0` from
+   `tools/render_job.py`. Locally, the build half is
+   `dotnet build lightburn-mercury.slnx -c Release -warnaserror -p:EnableWindowsTargeting=true`.
+   CI never sends to the laser.
 
 ## Working in a cloud sandbox
 
@@ -175,9 +182,9 @@ units, read from its API (D49; pairing asks for `project` and `state`). A
 LightBurn file's DPI comes from its Fill layers' line interval (default 0.1 mm,
 so 250 DPI); a DPI the laser lacks, layers that disagree, and PPI or frequency
 switched on are flagged (D50). The LightBurn device dad imports is in the repo
-(`lightburn/Mercury.lbzip`, D58). About 705 unit tests pass under `dotnet test`
+(`lightburn/Mercury.lbzip`, D58). About 706 unit tests pass under `dotnet test`
 on a Mac (point it at the test project, since the window only builds on Windows,
-though it compiles from a Mac with `-p:EnableWindowsTargeting=true`); not yet run
-on Windows. Not done yet: the window has not sent to the laser or been seen with
+though it compiles from a Mac with `-p:EnableWindowsTargeting=true`) and on
+Windows in CI. Not done yet: the window has not sent to the laser or been seen with
 the origin mark or the bed size, no file saved by dad's LightBurn has been cut,
 and a LightBurn text object has not been tried. See `docs/testing.md`.

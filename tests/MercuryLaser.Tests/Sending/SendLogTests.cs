@@ -51,16 +51,15 @@ public sealed class SendLogTests : IDisposable
     [InlineData(@"C:\x\a:b*c?.lbrn2", "a-b-c")]
     [InlineData("", "job")]
     [InlineData(@"C:\x\....lbrn2", "job")]
+    [InlineData("/Users/x/Sign v3.lbrn2", "Sign-v3")]
     public void Names_that_cannot_be_file_names_are_cleaned_up(string file, string expected)
     {
-        // Path.GetFileNameWithoutExtension behaves differently for some of these on Windows and
-        // elsewhere, so only the cleaned part is checked.
+        // The same result on every OS: CI runs these on Windows, Chris runs them on a Mac.
         SendRecord? record = Log().Record(file, JobA, "", Target, true, "Sent");
 
         Assert.NotNull(record);
-        Assert.EndsWith(".prn", record!.SavedJob);
+        Assert.EndsWith($"_{expected}.prn", record!.SavedJob);
         Assert.DoesNotContain(record.SavedJob!, c => c is ' ' or '\'' or '(' or ')' or '*' or '?' or ':');
-        if (OperatingSystem.IsWindows() || !file.Contains('\\')) Assert.Contains(expected, record.SavedJob);
     }
 
     [Fact]
@@ -186,7 +185,7 @@ public sealed class SendLogTests : IDisposable
         Assert.Equal(SendLog.JobsKept, Directory.GetFiles(jobs, "*.prn").Length);
         Assert.Equal(SendLog.JobsKept, Directory.GetFiles(jobs, "*.txt").Length);
         Assert.Empty(Directory.GetFiles(jobs, "*_Job0.prn"));                              // the oldest went
-        Assert.Equal(1, Directory.GetFiles(jobs, $"*_Job{SendLog.JobsKept + 4}.prn").Length);  // the newest stayed
+        Assert.Single(Directory.GetFiles(jobs, $"*_Job{SendLog.JobsKept + 4}.prn"));           // the newest stayed
         Assert.Equal(SendLog.JobsKept + 5, log.Read().Count);                              // the log keeps every line
     }
 

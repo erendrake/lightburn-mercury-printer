@@ -27,7 +27,7 @@ public class SendConcernsTests
     {
         IReadOnlyList<string> concerns = SendConcerns.For(null, false, "sign.lbrn2", Earlier);
 
-        Assert.Equal(1, concerns.Count);
+        Assert.Single(concerns);
         Assert.StartsWith($"This same job was already sent at {Earlier.When:t}, and the drawing has not changed since.", concerns[0]);
     }
 
