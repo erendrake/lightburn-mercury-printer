@@ -71,9 +71,9 @@ Cost: LightBurn's order is not honored across the engrave/cut boundary. A Line
 layer placed above a Fill layer in LightBurn still runs after it.
 
 ### D11. Fill is engraved at the job DPI; LightBurn's line interval is ignored
-Default 500 DPI, the only resolution seen in a real job.
-Cost: dad cannot trade resolution for time per layer. Changing `dpi` in
-`pattern.json` changes it for the whole job.
+**Replaced by D48** for LightBurn files: the line interval now sets the job DPI.
+Still true for XPS printouts and the test pattern, which use `dpi` from
+`pattern.json` (default 500, the only resolution seen in a real job).
 
 ### D12. A Fill layer is filled as one picture, even-odd
 All closed shapes on the layer are filled together, so a shape inside another
@@ -501,3 +501,34 @@ real file has gone through it. The same holds for the queue finder (D45) and
 the made-up-queue step (D42), which have not met the real print server.
 Also learned from these files: a device with its origin at back left saves
 `MirrorY="True"` and `MirrorX="False"`.
+
+### D48. LightBurn's line interval sets the job DPI; PPI and frequency are flagged (Chris)
+Chris asked for the DPI to come from LightBurn instead of always being the
+`pattern.json` default, and for anything the Mercury cannot do to be flagged.
+- **Where it comes from:** each Fill and Offset Fill layer that will be
+  engraved has a line interval (`interval`, mm). Its DPI is 25.4 / interval.
+  A file leaves the interval out when it is LightBurn's default, 0.1 mm
+  (254 DPI). LightBurn stores no DPI of its own for these layers.
+- **One DPI per job.** The job has one scale (`SC`) and every coordinate is a
+  pixel at it, so layers cannot each have their own. When Fill layers
+  disagree, the finest wins and a warning names the layers that get finer
+  lines than they asked for (slower, may burn darker).
+- **What the Mercury has:** the old driver's 1000, 600, 500, 300, 250, 200.
+  A layer within 2% of one counts as that one, with only a line in the report.
+  That covers LightBurn's default 254 (run at 250) and intervals rounded from
+  a typed DPI (500 DPI is stored as 0.0508 mm). Anything further off is a
+  warning, and the nearest resolution (by ratio) is used.
+- **Nothing to engrave:** a cut-only file uses `dpi` from the settings. Line
+  layers carry an interval in older files, but LightBurn ignores it on cuts.
+- **PPI and frequency:** a sent layer with `enablePPI` or `overrideFrequency`
+  switched on gets a warning. Every job is sent with `PIAuto;` because what an
+  explicit PPI does to the raster header is unknown (job-format.md, "Still
+  open" 6). The values with their switch off are ignored silently, as
+  LightBurn does.
+Cost and risk: a LightBurn file left on defaults now engraves at 250 DPI, not
+500. **No DPI other than 500 has run on the laser** (testing.md). The run-up,
+X offset and raster padding formulas for other DPIs come from driver code.
+Element names and defaults are from public sample files and LightBurn's
+posted settings struct, not from a file Chris saved with these set: a real
+file with a non-default interval, PPI on and an Offset Fill layer should be
+checked.

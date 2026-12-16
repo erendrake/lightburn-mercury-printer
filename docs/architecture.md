@@ -64,6 +64,7 @@ and a text report.
 | `LightBurnOrigin` | The corner LightBurn measures from |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
+| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D48) |
 
 Format details: [lightburn-file-format.md](lightburn-file-format.md).
 

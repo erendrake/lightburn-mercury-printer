@@ -151,6 +151,8 @@ more than one LightBurn page is refused (D40, rebuilt on real files in D47:
 pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
 (built without ever seeing those pages). Before sending, the window shows the
 job drawn on the table, flags skipped work, asks once about unsaved changes or
-a repeat send, and logs every send (D46). About 570 unit tests
-pass through a stand-in runner; `dotnet test` itself has not been run yet.
+a repeat send, and logs every send (D46). A LightBurn file's DPI comes from
+its Fill layers' line interval (default 0.1 mm, so 250 DPI); a DPI the laser
+lacks, layers that disagree, and PPI or frequency switched on are flagged (D48).
+602 unit tests pass under `dotnet test` on macOS.
 Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.

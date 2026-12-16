@@ -74,6 +74,11 @@ public static class LbrnReader
         Passes = Math.Max(1, (int)Number(cutSetting, "numPasses", 1)),
         Priority = (int)Number(cutSetting, "priority", 0),
         Output = Value(cutSetting, "doOutput") != "0",
+        IntervalMm = Number(cutSetting, "interval", LbrnLayer.DefaultIntervalMm),
+        PpiEnabled = Value(cutSetting, "enablePPI") == "1",
+        Ppi = Number(cutSetting, "PPI", 200),
+        FrequencyOverridden = Value(cutSetting, "overrideFrequency") == "1",
+        FrequencyHz = Number(cutSetting, "frequency", 20000),
     };
 
     // Layer settings are child elements with the number in a Value attribute: <speed Value="100"/>.

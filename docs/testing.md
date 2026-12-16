@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 572 test cases pass through a stand-in runner | **`dotnet test` itself has not been run.** See below |
+| Unit tests | 602 pass under `dotnet test` on macOS (.NET 11 SDK, net10.0), 2026-12-15 | Run offline from the local NuGet cache; vstest needs to open a local port. Not yet run on Windows |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
 | LightBurn origin at back left (the default since D41) | Explained by LightBurn's own before and after pictures; the reader now defaults to it and warns when a file disagrees. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
@@ -20,7 +20,8 @@ row and add the date.
 | Laser applies different power per pen, inside engraving | **Not tested** | From driver code only |
 | Cuts-only job (no engraving first) | **Not tested** | Start sequence is from driver code only |
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
-| DPI other than 500 | **Not tested** | |
+| DPI other than 500 | **Not tested.** LightBurn files now choose it (D48); a file left on LightBurn's default interval runs at 250 | |
+| LightBurn interval, PPI and frequency elements | **Not seen in a file from Chris's LightBurn** | Names and defaults from public samples; save a file with them set and check |
 | LPR send | Checked against a stand-in server on the same machine | Never against the TRENDnet box; queue name unknown |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |
