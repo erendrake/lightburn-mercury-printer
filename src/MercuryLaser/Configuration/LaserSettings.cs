@@ -19,6 +19,10 @@ public sealed class LaserSettings
     public int RawPort { get; set; } = 9100;
 
     // ---- every job ----
+    /// <summary>
+    /// Job resolution for the test pattern, XPS printouts, and LightBurn files with nothing to
+    /// engrave. A LightBurn file with Fill layers takes its resolution from their line interval.
+    /// </summary>
     public int Dpi { get; set; } = 500;
     public bool ParkTopRight { get; set; } = true;
 
@@ -43,10 +47,19 @@ public sealed class LaserSettings
     public double? MoveTopLeftToYmm { get; set; }
 
     // ---- LightBurn files ----
-    // This must match the device profile in LightBurn: its workspace size. The corner
-    // LightBurn measures from is not a setting: it is read from each file (D50).
+    // The bed: the area work may go on, from the laser's home corner. LightBurn's device must
+    // be the same size. The Settings page can set it per person, in inches (LocalState).
+    // The corner LightBurn measures from is not a setting: each file says which corner it was saved for.
     public double WorkspaceWidthMm { get; set; } = MercuryMachine.TableXmm;
     public double WorkspaceHeightMm { get; set; } = MercuryMachine.TableYmm;
+
+    /// <summary>A copy of these settings with a different job resolution. The copy shares the lists.</summary>
+    public LaserSettings WithDpi(int dpi)
+    {
+        LaserSettings copy = (LaserSettings)MemberwiseClone();
+        copy.Dpi = dpi;
+        return copy;
+    }
 
     /// <summary>
     /// Reads a settings file. With no path it looks for pattern.json in the current

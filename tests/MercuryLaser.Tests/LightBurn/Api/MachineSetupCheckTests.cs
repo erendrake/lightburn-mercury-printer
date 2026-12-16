@@ -75,7 +75,7 @@ public class MachineSetupCheckTests
     {
         Assert.Equal(
             "LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 597 x 410 mm, " +
-            "or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
+            "the bed size in Laser Send's Settings, or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
             Problem(300, 200, name: "Diode"));
     }
 

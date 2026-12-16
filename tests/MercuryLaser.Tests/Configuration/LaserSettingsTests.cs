@@ -42,7 +42,7 @@ public class LaserSettingsTests
     [Fact]
     public void A_settings_file_from_before_the_origin_was_read_from_the_drawing_still_loads()
     {
-        // lightBurnOrigin used to be a setting. It is ignored now: the corner comes from each file (D50).
+        // lightBurnOrigin used to be a setting. It is ignored now: the corner comes from each file (D51).
         LaserSettings settings = LaserSettings.Parse("""{ "host": "10.0.0.9", "lightBurnOrigin": "topLeft" }""");
 
         Assert.Equal("10.0.0.9", settings.Host);
@@ -136,6 +136,7 @@ public class LaserSettingsTests
         Assert.Equal(builtIn.Dpi, fromFile.Dpi);
         Assert.Equal(builtIn.Fill.Powers, fromFile.Fill.Powers);
         Assert.Equal(builtIn.Outline.Speeds, fromFile.Outline.Speeds);
+        Assert.Equal(builtIn.WorkspaceHeightMm, fromFile.WorkspaceHeightMm);
         Assert.Equal(
             builtIn.Pens.Select(p => p.Color).Order().ToList(),
             fromFile.Pens.Select(p => p.Color).Order().ToList());

@@ -45,8 +45,16 @@ public static class LightBurnConverter
     /// <summary>What LightBurn writes as the device name when no device is set up.</summary>
     public const string NoDeviceName = "No Machine";
 
-    public static LaserJob Convert(LaserSettings settings, LbrnProject project, string name = "LightBurn")
+    /// <param name="units">
+    /// The units LightBurn shows speeds and sizes in, so the report and notes use the same
+    /// numbers the person typed. Null means mm/s and mm, the units the file stores. It does
+    /// not change the job.
+    /// </param>
+    public static LaserJob Convert(LaserSettings settings, LbrnProject project, string name = "LightBurn",
+                                   DisplayUnits? units = null)
     {
+        DisplayUnits shown = units ?? DisplayUnits.Default;
+        SpeedUnit unit = shown.Speed;
         if (project.PageNames.Count > 1)
         {
             throw new InvalidOperationException(
@@ -57,8 +65,7 @@ public static class LightBurnConverter
 
         LightBurnOrigin origin = OriginOf(project);
         List<string> notes = [.. project.Notes];
-        List<PenWork> pens = [];
-
+        List<LbrnLayer> sent = [];
         foreach (LbrnLayer layer in project.Layers.OrderBy(l => l.Priority).ThenBy(l => l.Index))
         {
             if (layer.Paths.Count == 0 || layer.Mode == "Tool") continue;
@@ -72,8 +79,20 @@ public static class LightBurnConverter
                 notes.Add($"Layer {layer.Name} is an Image layer. Skipped.");
                 continue;
             }
+            sent.Add(layer);
+        }
 
-            PenWork pen = PenFor(layer, settings, origin, notes);
+        // The resolution has to be known before anything is turned into pixels.
+        List<LbrnLayer> engraved = sent.Where(l => IsFill(l) && l.Paths.Any(p => p.Closed)).ToList();
+        ResolutionChoice resolution = LightBurnResolution.Choose(engraved, settings.Dpi);
+        notes.AddRange(resolution.Warnings);
+        notes.AddRange(LightBurnResolution.PulseNotes(sent));
+        LaserSettings atDpi = settings.WithDpi(resolution.Dpi);
+
+        List<PenWork> pens = [];
+        foreach (LbrnLayer layer in sent)
+        {
+            PenWork pen = PenFor(layer, atDpi, origin, unit, notes);
             if (pen.HasWork) pens.Add(pen);
         }
 
@@ -82,42 +101,25 @@ public static class LightBurnConverter
             notes.Add("This file was saved with no machine chosen in LightBurn. Its place on the table may be wrong. " +
                       "Choose the laser in LightBurn, check the drawing, and save it again.");
         }
-        if (origin is LightBurnOrigin.BottomRight or LightBurnOrigin.TopRight)
-        {
-            notes.Add($"This file was saved with LightBurn's origin at the {CornerName(origin)} corner. Laser Send has " +
-                      "never been checked with a file like that. Look closely at the picture of the job before sending.");
-        }
+        if (OriginNote(origin) is string originNote) notes.Add(originNote);
         if (IsNewerThanChecked(project.AppVersion))
         {
             notes.Add($"This file was saved by LightBurn {project.AppVersion}. This program has only been checked with " +
                       $"LightBurn up to {NewestCheckedVersion}. Look closely at the picture of the job before sending.");
         }
-        string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {CornerName(origin)} (from the file), " +
-                        $"workspace {settings.WorkspaceWidthMm:0.#} x {settings.WorkspaceHeightMm:0.#} mm, " +
-                        $"speed in mm/s where {MercuryMachine.TopSpeedMmPerSecond:0} mm/s is the laser's 100%.";
+        string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {CornerName(origin)} (as saved in the file), " +
+                        $"workspace {shown.Distance.Size(settings.WorkspaceWidthMm, settings.WorkspaceHeightMm)}, " +
+                        $"speeds in {unit.Label} where {unit.Write(MercuryMachine.TopSpeedMmPerSecond)} is the laser's 100%. " +
+                        $"Resolution {resolution.Description}";
 
-        LaserJob job = JobBuilder.Build(settings, name, pens, notes, allowMove: false, readAs);
+        LaserJob job = JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown);
         return job with
         {
             Thumbnail = project.Thumbnail,
             Origin = $"LightBurn's 0, 0 is the {CornerName(origin)} corner of the table. That is how this file was saved.",
-            Picture = job.Picture is JobPicture picture ? picture with { Origin = MarkFor(settings, origin) } : null,
+            Picture = job.Picture is JobPicture picture ? picture with { Origin = MarkFor(atDpi, origin) } : null,
         };
     }
-
-    /// <summary>
-    /// The corner a file's numbers are measured from. LightBurn records its device's origin
-    /// in the file as two flags, MirrorX and MirrorY, each time it saves. Neither set is
-    /// front left, and MirrorY alone is back left: both seen in real files. MirrorX is taken
-    /// to mean the right-hand side, which has not been seen, so those files get a note.
-    /// </summary>
-    public static LightBurnOrigin OriginOf(LbrnProject project) => (project.MirrorX, project.MirrorY) switch
-    {
-        (false, false) => LightBurnOrigin.BottomLeft,
-        (false, true) => LightBurnOrigin.TopLeft,
-        (true, false) => LightBurnOrigin.BottomRight,
-        (true, true) => LightBurnOrigin.TopRight,
-    };
 
     /// <summary>Where that corner is on the laser's table and which way the numbers grow, for the picture of the job.</summary>
     public static OriginMark MarkFor(LaserSettings settings, LightBurnOrigin origin)
@@ -130,6 +132,9 @@ public static class LightBurnConverter
             XToTheRight: origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.TopLeft,
             YTowardTheBack: origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.BottomRight);
     }
+
+    /// <summary>Fill and Offset Fill layers are engraved; their line interval sets the resolution.</summary>
+    private static bool IsFill(LbrnLayer layer) => layer.Mode is "Scan" or "Offset";
 
     /// <summary>
     /// Converts a point from LightBurn's workspace (millimetres from its origin corner)
@@ -145,6 +150,38 @@ public static class LightBurnConverter
             (fromBottom ? settings.WorkspaceHeightMm - mm.Y : mm.Y) * scale);
     }
 
+    /// <summary>
+    /// The corner the file was saved for, read from its MirrorX and MirrorY flags.
+    ///
+    /// LightBurn saves positions as distances from the device's origin corner, and the
+    /// flags say which corner that is. Neither flag means front left (seen in a device
+    /// export and in files saved with no machine). MirrorY alone means back left (seen in
+    /// files from Chris's device). MirrorX is taken to mean a right-hand corner by the
+    /// same pattern, but no such file has been seen: see <see cref="OriginNote"/>.
+    /// </summary>
+    public static LightBurnOrigin OriginOf(LbrnProject project) => (project.MirrorX, project.MirrorY) switch
+    {
+        (false, false) => LightBurnOrigin.BottomLeft,
+        (false, true) => LightBurnOrigin.TopLeft,
+        (true, false) => LightBurnOrigin.BottomRight,
+        (true, true) => LightBurnOrigin.TopRight,
+    };
+
+    /// <summary>
+    /// A warning for a file saved for one of the right-hand corners, or null for the left-hand
+    /// ones. Only the left-hand corners have been seen in real files, so a right-hand one is
+    /// read by the same pattern but may come out mirrored.
+    /// </summary>
+    public static string? OriginNote(LightBurnOrigin origin)
+    {
+        if (origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.TopLeft) return null;
+
+        return $"This file was saved in LightBurn with its origin at the {CornerName(origin)} corner. Laser Send has " +
+               "only been checked with the back left and front left corners, so this one may come out mirrored. " +
+               "Look closely at the picture of the job. If it is wrong, set the origin in LightBurn to a left-hand " +
+               "corner and save the file again.";
+    }
+
     /// <summary>The corner the way LightBurn's Device Settings shows it: the table seen from above, front toward you.</summary>
     public static string CornerName(LightBurnOrigin origin) => origin switch
     {
@@ -154,20 +191,21 @@ public static class LightBurnConverter
         _ => "front left",
     };
 
-    private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, List<string> notes)
+    private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, SpeedUnit unit,
+                                  List<string> notes)
     {
         const double Top = MercuryMachine.TopSpeedMmPerSecond;
         const double Slowest = MercuryMachine.SlowestSpeedMmPerSecond;
         if (layer.Speed > Top)
         {
-            notes.Add($"Layer {layer.Name} speed {layer.Speed:0.#} mm/s is faster than the laser's top speed, " +
-                      $"{Top:0} mm/s. Used the top speed.");
+            notes.Add($"Layer {layer.Name} speed {unit.Write(layer.Speed)} is faster than the laser's top speed, " +
+                      $"{unit.Write(Top)}. Used the top speed.");
         }
         // Half a step under the slowest still rounds to it, so only say so below that.
         if (layer.Speed < Slowest / 2)
         {
-            notes.Add($"Layer {layer.Name} speed {layer.Speed:0.##} mm/s is slower than the laser can go. " +
-                      $"Used its slowest, {Slowest:0.#} mm/s.");
+            notes.Add($"Layer {layer.Name} speed {unit.Write(layer.Speed)} is slower than the laser can go. " +
+                      $"Used its slowest, {unit.Write(Slowest)}.");
         }
         double speed = Math.Clamp(layer.Speed, Slowest, Top);
 

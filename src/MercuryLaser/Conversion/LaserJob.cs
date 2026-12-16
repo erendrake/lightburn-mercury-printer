@@ -7,6 +7,9 @@ public sealed record LaserJob(byte[] Bytes, string Report)
 {
     // The same information as Report, in pieces, for a window that wants to lay it out itself.
 
+    /// <summary>The units the report and notes give speeds and sizes in: LightBurn's, when they were known.</summary>
+    public DisplayUnits Units { get; init; } = DisplayUnits.Default;
+
     /// <summary>One entry per pen, in pen order.</summary>
     public IReadOnlyList<PenSummary> Pens { get; init; } = [];
 

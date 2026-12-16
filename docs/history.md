@@ -318,14 +318,14 @@ DHCP. Its status page gave the queue name, `PS-7270EE-P1`. The test pattern
 went over LPR from the Mac, the box counted the job, and the laser's panel
 listed it. Chris deleted it there and a second one was sent, named
 `LowerLeftTest` and placed 20 mm up from the front edge of a 458 mm table.
-Dad asked for the origin at the lower left and Chris agreed (D48).
+Dad asked for the origin at the lower left and Chris agreed (D53).
 Dad then measured the bed with a ruler, about 23.5 x 16 inches, smaller than
-the driver's 25 x 18. The table became 597 x 406 mm everywhere (D49).
+the driver's 25 x 18. The table became 597 x 406 mm everywhere (D54).
 Chris then asked to follow the origin LightBurn saves in each file, with no
-setting to get out of step, and to mark that corner in the window (D50).
+setting to get out of step, and to mark that corner in the window (D55).
 The pattern was run on cardboard (out of focus: two squares showed) and on
 wood (in focus: all squares told apart, but close). Both landed 24 mm from
-the front edge against 20 aimed for, so the depth became 410 mm (D51).
+the front edge against 20 aimed for, so the depth became 410 mm (D56).
 Not done that day in this session: pressing Start, Check connection, the
 window, a LightBurn file.
 

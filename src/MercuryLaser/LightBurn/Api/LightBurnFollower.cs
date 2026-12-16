@@ -1,4 +1,5 @@
 using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
 
 namespace MercuryLaser.LightBurn.Api;
 
@@ -33,9 +34,11 @@ public sealed class LightBurnFollower(LightBurnApiClient api, Func<int> countLig
         if (windows > 1) return new FollowUpdate(FollowState.SeveralWindows, null, false, SeveralWindowsMessage(windows));
 
         OpenProjectInfo project;
+        DisplayUnits? units;
         try
         {
             project = api.GetOpenProject(secret);
+            units = api.GetUnits(secret) ?? project.Units;
         }
         catch (LightBurnApiException e)
         {
@@ -48,14 +51,14 @@ public sealed class LightBurnFollower(LightBurnApiClient api, Func<int> countLig
             return new FollowUpdate(state, null, false, e.Message);
         }
 
-        string? setupProblem = settings is null ? null : MachineSetupCheck.Problem(project.Device, settings);
+        string? setupProblem = settings is null ? null : MachineSetupCheck.Problem(project.Device, settings, units?.Distance);
 
         if (string.IsNullOrWhiteSpace(project.FileName))
         {
             string message = project.ShapeCount == 0
                 ? "Nothing is open in LightBurn."
                 : "The drawing in LightBurn has not been saved yet. Save it there first.";
-            return new FollowUpdate(FollowState.NothingSaved, null, project.Modified, message, setupProblem);
+            return new FollowUpdate(FollowState.NothingSaved, null, project.Modified, message, setupProblem, units);
         }
 
         string? path = OpenFileLocator.Find(project.FileName, searchFolders);
@@ -63,7 +66,7 @@ public sealed class LightBurnFollower(LightBurnApiClient api, Func<int> countLig
         {
             return new FollowUpdate(FollowState.FileNotFound, null, project.Modified,
                 $"LightBurn has \"{Path.GetFileName(project.FileName)}\" open, but its folder is not known here. " +
-                "Open it once with the Open button.", setupProblem);
+                "Open it once with the Open button.", setupProblem, units);
         }
 
         string name = Path.GetFileName(path);
@@ -71,6 +74,6 @@ public sealed class LightBurnFollower(LightBurnApiClient api, Func<int> countLig
             project.Modified
                 ? $"LightBurn has unsaved changes to {name}. Save there to include them."
                 : $"Following LightBurn: {name}",
-            setupProblem);
+            setupProblem, units);
     }
 }

@@ -47,7 +47,7 @@ Why: one place to look, and it is the place dad is learning anyway.
 Cost: at most 16 layers with output per job (the laser has 16 pens). Sub-layers
 are ignored with a note.
 
-### D7. LightBurn's speed number is used as a percent (Chris) [replaced by D53]
+### D7. LightBurn's speed number is used as a percent (Chris) [replaced by D48]
 LightBurn stores speed in mm/s. We use the number as 0.1 to 100 percent, the
 same scale as the old driver. Chris: "0-100 being both speed and power should be
 fine. The other alternative is to measure speed."
@@ -71,9 +71,9 @@ Cost: LightBurn's order is not honored across the engrave/cut boundary. A Line
 layer placed above a Fill layer in LightBurn still runs after it.
 
 ### D11. Fill is engraved at the job DPI; LightBurn's line interval is ignored
-Default 500 DPI, the only resolution seen in a real job.
-Cost: dad cannot trade resolution for time per layer. Changing `dpi` in
-`pattern.json` changes it for the whole job.
+**Replaced by D50** for LightBurn files: the line interval now sets the job DPI.
+Still true for XPS printouts and the test pattern, which use `dpi` from
+`pattern.json` (default 500, the only resolution seen in a real job).
 
 ### D12. A Fill layer is filled as one picture, even-odd
 All closed shapes on the layer are filled together, so a shape inside another
@@ -94,8 +94,8 @@ to convert it to a path.
 The drawing's position in LightBurn's workspace is its position on the table.
 No "current position" or "user origin" modes.
 This requires the LightBurn device to be 635 x 458 mm. The corner LightBurn
-measures from is a setting (`lightBurnOrigin`). Its default was bottom left
-until D41 made it back left.
+measures from was a setting (`lightBurnOrigin`). Its default was bottom left
+until D41 made it back left. Since D51 it comes from each file instead.
 
 ## Process
 
@@ -141,7 +141,7 @@ Choices inside this:
   is ticked, because the first contact makes LightBurn show a permission dialog.
   The choice is remembered. Opening or dropping a file by hand unticks it.
 - **Least access.** We ask for the read-only `project` capability and nothing
-  else. LightBurn's documentation notes that `project` also covers the camera
+  else. (Widened by D49 to `project` and `state`, both read-only.) LightBurn's documentation notes that `project` also covers the camera
   overlay image; we never request it.
 - **The secret is per person, per computer.** Stored in the user's application
   data folder (`LaserSend/state.json`), not in `pattern.json` and not in the repo.
@@ -259,9 +259,9 @@ button tests them without sending a job (D42).
 - **Command line:** uses the same saved values when run without `--config`, so
   `mercury send` goes where the window sends. With `--config` it uses that
   file alone.
-- **Not on the page, on purpose:** resolution, the LightBurn origin corner and
-  workspace size. Those decide where the laser burns and are not for adjusting
-  on the day.
+- **Not on the page, on purpose:** resolution and the LightBurn origin corner
+  (since D51 the origin comes from each file). The workspace size was here too
+  until D52 put the bed size on the page.
 Cost: the address can now come from two places. The page shows what is in use.
 
 ### D39. The icon
@@ -502,149 +502,11 @@ the made-up-queue step (D42), which have not met the real print server.
 Also learned from these files: a device with its origin at back left saves
 `MirrorY="True"` and `MirrorX="False"`.
 
-### D48. LightBurn's origin is front left after all (dad, Chris agrees)
-On site on 2026-12-08 dad asked for the origin at the lower left, the way
-LightBurn and most drawing programs show it, and Chris agreed. This reverses
-the corner chosen in D41. `lightBurnOrigin` now defaults to `bottomLeft` in the
-code and in `pattern.json`, and the LightBurn device has to be set to front
-left to match (setup.md).
-- **What changes for a drawing:** LightBurn's y is measured up from the front
-  edge. The laser counts from its home corner at the back, so y is turned over
-  across the depth of the table (410 mm, see D51). x is unchanged.
-- **The warning of D41 stays, the other way round.** A file with no mirror
-  flags was saved for front left and now agrees with the default. A file saved
-  while the device was at back left carries `MirrorY` and gets the note, until
-  it is opened and saved again with the new device.
-- **Saved settings are not affected.** The Settings page stores only the
-  address, queue name and send method, so the origin comes from `pattern.json`
-  or the built-in default. A copy of `pattern.json` that still says `topLeft`
-  has to be changed by hand.
-- **The test pattern is not affected.** `originXmm` / `originYmm` are still
-  measured from the laser's home corner. To put it near the front left, set
-  `originYmm` to the table's depth minus the gap minus the pattern's height (335 for the
-  default 55 mm pattern, 20 mm up from the front edge).
-Cost: the table depth now matters for where a drawing lands. If the depth in the settings is not
-the real reach, everything shifts toward or away from the front by the
-difference. Nothing has been cut yet to show it.
-
-### D49. The table is 597 x 406 mm, as measured (Chris, dad)
-On site on 2026-12-08 dad held a ruler to the bed: about 23.5 x 16 inches.
-The code had 635 x 458 mm (25 x 18 inches) from the old driver's INI. Chris
-asked for the measured size as the default, in whole millimetres because it
-was read by eye: 597 x 406.
-- **One number, used everywhere:** `MercuryMachine.TableXmm` / `TableYmm`.
-  The LightBurn workspace default, the "off the table" refusal, the test
-  pattern's fit check and the job picture all follow it. `pattern.json` says
-  the same.
-- **The LightBurn device must be set to the same size** (597 x 406 mm, or
-  23.5 x 16 inches). The machine check accepts either within a millimetre and
-  flags the old 635 x 458.
-- **With a front-left origin (D48) the depth decides where things land.**
-  A drawing sits 52 mm nearer the back than it did with 458. An error in the
-  measured depth moves every drawing toward or away from the front by the
-  same amount.
-- **Drawings that used the outer 38 mm on the right or 52 mm at the front are
-  now refused** as off the table.
-Not settled: the driver's 635 x 458 may be how far the head can travel, with
-the bed smaller than that. The second test pattern sent that day
-(`LowerLeftTest`) was placed 383 to 438 mm from the back, which is past a
-406 mm bed. It was started and then stopped before it finished, because the
-chiller and the exhaust fan were not connected, so nothing was burned that
-could be measured. Chris's impression was that it was heading off the bed or
-onto its front edge, which is what those numbers say. One real
-cut at a known LightBurn position, measured from the front and left edges,
-settles both numbers.
-
-### D50. The origin corner is read from the file, and shown (Chris)
-D48 made front left the default of a `lightBurnOrigin` setting. Chris then
-asked whether LightBurn says what its origin is, so Laser Send could follow
-it. The API does not. The file does: LightBurn writes `MirrorX` and `MirrorY`
-from the device's origin on every save. Chris chose to follow the file and
-have no override, because a setting in two places would confuse dad, and
-asked for the window to make the corner plain.
-- **No setting.** `lightBurnOrigin` is gone from the code and from
-  `pattern.json`. `LightBurnConverter.OriginOf` maps the flags to a corner
-  (table in lightburn-file-format.md). An old settings file that still has
-  the line loads, and the line is ignored.
-- **The mismatch warning of D41 and D48 is gone.** There is nothing left to
-  disagree with. The job follows the file, which is what LightBurn's screen
-  shows.
-- **Shown in two places.** The picture of the job has a purple dot on the
-  corner, arrows for the way x and y grow, and "LightBurn's 0, 0: front left"
-  beside it. The details say "LightBurn's 0, 0 is the front left corner of the
-  table. That is how this file was saved." The command line's report says
-  "origin front left (from the file)".
-- **Right-hand corners are a guess.** Front right and back right have never
-  been seen in a file. They are followed, by the pattern of the other two,
-  and the job gets a note that goes in the amber strip.
-- **"No Machine" files** have neither flag and so read as front left. They
-  already get a note that their place on the table may be wrong.
-Cost: there is no way to tell Laser Send to read a file differently from how
-it was saved. The remedy is in LightBurn: set the device's origin, check the
-drawing, save. A change to the device's origin is not seen until the file is
-saved again.
-Not verified: the window's drawing of the mark has only been compiled, and
-nothing has been cut from a LightBurn file yet.
-
-### D51. The table depth is 410 mm, from two cuts (Chris)
-D49 took 406 mm from a ruler held by eye. The test pattern was then aimed
-20 mm up from the front edge of a 406 mm bed (`originYmm` 331) and run twice
-on 2026-12-08: on cardboard out of focus, and on wood in focus. Both times its
-bottom cut line was about 24 mm from the front edge (just under an inch). So
-the front edge is about 410 mm from the laser's zero. Chris agreed to 410.
-- `MercuryMachine.TableYmm` and `pattern.json` say 410. The LightBurn device
-  has to be 597 x 410 mm to match (the machine check flags 597 x 406).
-- A LightBurn drawing now lands 4 mm nearer the front than under D49.
-- **Left to right is unchanged.** The left cut line was 27 mm from the left
-  edge on cardboard and 32 mm on wood, against 30 aimed for. The two
-  straddle it, so the laser's zero is taken to be at the bed's left edge
-  until something better is measured. The width, 597 mm, is still the ruler.
-- **Positions are from home.** The gantry was moved to the front-left corner
-  for autofocus before the wood run and the job landed in the same place
-  front to back. Inferred from these two runs, not from the manual.
-What this does not show: where the back edge of the bed is. If the laser's
-zero is not at the back edge, the bed is not 410 mm deep, but the number is
-still right for placing work from the front, which is what a front-left
-origin needs.
-
-### D52. Sending tries again, but never once the job has started (Chris)
-On 2026-12-08 the print server, which is on wireless, did not answer for about
-a minute and then came back. A send failed in that minute. The same day the
-window on Windows showed the system's own text for a timeout ("A connection
-attempt failed because the connected party did not properly respond..."),
-because the address was still the default. Chris asked for retries and good
-logging.
-- **Tries.** Four, waiting 3, 6 and 12 seconds between them (`RetryPlan`).
-  Each try waits up to 8 seconds for an answer, so the worst case is under a
-  minute. The status line says which try is next.
-- **Only while nothing has gone out.** The print server passes bytes to the
-  laser as they arrive. So a failure after the job's own bytes have started
-  is never repeated automatically: the message says part of the job may have
-  arrived and to look at the laser's panel. A failure before that (no
-  answer, connection dropped while naming the queue or sending the control
-  file) is safe to repeat.
-- **Not tried again:** a refusal. A wrong queue name, or a machine that
-  answers and says no, will say no again.
-- **Messages are ours.** The system's wording is never shown. It goes to the
-  logs as the technical detail.
-- **Logging.** `activity.log`, beside `sends.jsonl`, has a line for every
-  send, try and connection check, with that detail. `sends.jsonl` gained the
-  number of tries, the seconds taken and the detail.
-Cost: a wrong address now takes most of a minute to fail instead of 8 seconds.
-The status line says what is happening meanwhile, and Check connection still
-answers in one try.
-Not verified: none of this has met the real print server. The stand-in in the
-tests hangs up at each step of the conversation; a real wireless dropout may
-look different (a stall instead of a hang-up), which the 20 second read
-limit turns into the same failure.
-
-### D53. LightBurn speeds are real speeds (Chris)
-Replaces D7. Written in a second worktree on 2026-12-08 while the on-site
-testing went on in this one, and brought across the same day. LightBurn has no
-percent unit for speed, only per second or per minute, and its file always
-stores millimetres per second. So the layer's speed is now read as what
-LightBurn says it is, and turned into the laser's percent:
-`percent = mm/s / 1067 x 100`.
+### D48. LightBurn speeds are real speeds (Chris)
+Replaces D7. LightBurn has no percent unit for speed, only per second or per
+minute, and its file always stores millimetres per second. So the layer's
+speed is now read as what LightBurn says it is, and turned into the laser's
+percent: `percent = mm/s / 1067 x 100`.
 - **Where 1067 comes from:** the old driver's `SPEED_MAX = 1067` in
   `GL358_MER.ini`. Chris asked for it to be checked first. The original
   Mercury's manual agrees twice: "The maximum engraving speed of LaserPro
@@ -680,7 +542,254 @@ LightBurn says it is, and turned into the laser's percent:
   below (about 270 mm/s) with power 40 or more burned too much to be useful,
   and LightBurn's own default of 100 mm/s is 9.4%: slow, and hot.
 
-### D54. A LightBurn device ships in the repo (Chris)
+### D49. Speeds shown in LightBurn's own units (Chris)
+D48 made speeds real but showed them in mm/s. LightBurn can show speeds in
+mm/s, mm/min, in/s or in/min, and Chris asked for Laser Send to follow it.
+- **Source:** `GET /api/units`, `"units"`, a fixed list of those four names.
+  LightBurn's spec calls it "strictly the speed unit and always accurate"
+  (fixed in 2.2.00 RC4; earlier builds said mm/s for in/s).
+- **Cost:** `/api/units` needs the `state` capability, so pairing now asks for
+  `project` and `state`. Both are read-only; `state` also covers position,
+  jog settings and events, which we do not use. A pairing's capabilities can't
+  be widened, so existing pairings keep working as they are, and a new pairing
+  shows one dialog listing both.
+- **Fallback for an older pairing:** `/api/units` answers it with 401. Then
+  the `speed` label in `/api/project`'s `units` is used, but only when it is
+  one of the four names. The spec gives that label no fixed list (its distance
+  label is translated), so anything else means mm/s.
+- **Only the display changes.** The job comes from the file's mm/s whatever
+  the unit. The report, the notes, and the window's speed column use the unit;
+  the window shows the file again if the unit changes, and remembers the last
+  unit for files opened without following. `mercury convert` stays in mm/s;
+  `mercury lightburn` prints the unit.
+- **Distances too (added after the first version):** the same answer carries
+  `distance_units` (`mm` or `in`), so sizes in the report, the notes and the
+  machine-size warning follow it. The fallback is `/api/project`'s
+  `units.distance`, taken when it reads mm, in, inch or inches (seen as `in` on
+  Chris's PC). The two parts are independent: a part LightBurn does not name
+  stays mm/s or mm. The test pattern stays in mm, like its settings.
+- **`mercury lightburn` prints LightBurn's raw answers** to `/api/project`,
+  `/api/units`, `/api/status` and `/api/layers`, so the values we do not read
+  yet (`workpiece_size`, `workpiece_offset`, `machine_view`, `supports_z`,
+  `shape_count`, the layer list) can be judged on a real LightBurn before any
+  of them is used.
+- **Not seen yet:** any of this against a real LightBurn. See testing.md.
+
+### D50. LightBurn's line interval sets the job DPI; PPI and frequency are flagged (Chris)
+Chris asked for the DPI to come from LightBurn instead of always being the
+`pattern.json` default, and for anything the Mercury cannot do to be flagged.
+- **Where it comes from:** each Fill and Offset Fill layer that will be
+  engraved has a line interval (`interval`, mm). Its DPI is 25.4 / interval.
+  A file leaves the interval out when it is LightBurn's default, 0.1 mm
+  (254 DPI). LightBurn stores no DPI of its own for these layers.
+- **One DPI per job.** The job has one scale (`SC`) and every coordinate is a
+  pixel at it, so layers cannot each have their own. When Fill layers
+  disagree, the finest wins and a warning names the layers that get finer
+  lines than they asked for (slower, may burn darker).
+- **What the Mercury has:** the old driver's 1000, 600, 500, 300, 250, 200.
+  A layer within 2% of one counts as that one, with only a line in the report.
+  That covers LightBurn's default 254 (run at 250) and intervals rounded from
+  a typed DPI (500 DPI is stored as 0.0508 mm). Anything further off is a
+  warning, and the nearest resolution (by ratio) is used.
+- **Nothing to engrave:** a cut-only file uses `dpi` from the settings. Line
+  layers carry an interval in older files, but LightBurn ignores it on cuts.
+- **PPI and frequency:** a sent layer with `enablePPI` or `overrideFrequency`
+  switched on gets a warning. Every job is sent with `PIAuto;` because what an
+  explicit PPI does to the raster header is unknown (job-format.md, "Still
+  open" 6). The values with their switch off are ignored silently, as
+  LightBurn does.
+Cost and risk: a LightBurn file left on defaults now engraves at 250 DPI, not
+500. **No DPI other than 500 has run on the laser** (testing.md). The run-up,
+X offset and raster padding formulas for other DPIs come from driver code.
+Element names and defaults are from public sample files and LightBurn's
+posted settings struct, not from a file Chris saved with these set: a real
+file with a non-default interval, PPI on and an Offset Fill layer should be
+checked.
+
+### D51. The origin corner comes from the file, not a setting (Chris)
+Dad's first job came out wrong: with his LightBurn device's origin at the front
+left, the job went toward the front edge of the table instead of where
+LightBurn showed it. Cause: placement used the `lightBurnOrigin` setting
+(`topLeft`, D41) for every file. The file's own `MirrorX` / `MirrorY` flags only
+fed a warning, which did not stop the send. A front-left file was read as if
+measured from the back, so the drawing was turned top to bottom on the table.
+It stayed inside 0 to 458 mm, so the table-edge check did not catch it.
+New evidence made the flags trustworthy for the left-hand corners: a LightBurn
+device export (`bareDevice.lbzip`, not in the repo: front left, 597 x 410 mm,
+"No Machine") has neither flag set, and Chris's back-left files have `MirrorY`
+alone.
+Now `LightBurnConverter.OriginOf` reads the corner from the file and the drawing
+is placed from it. The setting is gone; an old `pattern.json` that still has it
+loads fine (unknown keys are ignored). `MirrorX` is taken to mean a right-hand
+corner by the same pattern. No such file has been seen, so those files are
+followed but carry a warning to check the picture.
+Still from the settings: the workspace size, used to measure from the front or
+right edge. Since D52 that is the bed size from the Settings page, which must
+match his LightBurn device (D37 checks it). The corner is his choice.
+Not verified on the laser: whether a front-left file now lands where LightBurn
+shows it. The numbers match the reasoning in lightburn-file-format.md,
+"Coordinates".
+
+### D52. The bed size is on the Settings page, in inches (Chris)
+The laser can be set up with beds of different sizes, so the size is dad's to
+change, not a constant. He sets it on the Settings page in inches, because the
+machine is marked in inches and he works in them. It is saved per person in
+`LocalState` (`BedWidthInches`, `BedDepthInches`) and becomes
+`workspaceWidthMm` / `workspaceHeightMm`, so everything stays in millimetres
+inside. Typed as on a tape measure: 24, 24.5 or 24 1/2 (`BedSize`).
+What the bed now decides, where the fixed 635 x 458 mm table did before:
+- the LightBurn size check (D37): LightBurn's device must match the bed;
+- measuring a front- or right-origin file from the bed's front or right edge;
+- the table-edge check in `JobBuilder`, whose message now names the bed (in
+  LightBurn's units, D49);
+- the picture of the job, which is drawn on the bed.
+The head's travel (`MercuryMachine.TableXmm` / `TableYmm`, from the old
+driver's ini) stays the limit: a bed bigger than that is refused on the page
+and held to it in `JobBuilder`. Parking the head after a job still uses the
+travel, not the bed.
+Assumed, not checked: every bed starts at the laser's home corner (back left),
+so a smaller bed only brings the right and front edges in. If a bed sits
+somewhere else, this needs an offset as well.
+Fixed on the way: the LightBurn size check in the window used the settings
+file alone, without what the Settings page saved.
+
+### D53. LightBurn's origin is front left after all (dad, Chris agrees)
+On site on 2026-12-08 dad asked for the origin at the lower left, the way
+LightBurn and most drawing programs show it, and Chris agreed. This reverses
+the corner chosen in D41. `lightBurnOrigin` now defaults to `bottomLeft` in the
+code and in `pattern.json`, and the LightBurn device has to be set to front
+left to match (setup.md).
+- **What changes for a drawing:** LightBurn's y is measured up from the front
+  edge. The laser counts from its home corner at the back, so y is turned over
+  across the depth of the table (410 mm, see D56). x is unchanged.
+- **The warning of D41 stays, the other way round.** A file with no mirror
+  flags was saved for front left and now agrees with the default. A file saved
+  while the device was at back left carries `MirrorY` and gets the note, until
+  it is opened and saved again with the new device.
+- **Saved settings are not affected.** The Settings page stores only the
+  address, queue name and send method, so the origin comes from `pattern.json`
+  or the built-in default. A copy of `pattern.json` that still says `topLeft`
+  has to be changed by hand.
+- **The test pattern is not affected.** `originXmm` / `originYmm` are still
+  measured from the laser's home corner. To put it near the front left, set
+  `originYmm` to the table's depth minus the gap minus the pattern's height (335 for the
+  default 55 mm pattern, 20 mm up from the front edge).
+Cost: the table depth now matters for where a drawing lands. If the depth in the settings is not
+the real reach, everything shifts toward or away from the front by the
+difference. Nothing has been cut yet to show it.
+
+### D54. The table is 597 x 406 mm, as measured (Chris, dad)
+On site on 2026-12-08 dad held a ruler to the bed: about 23.5 x 16 inches.
+The code had 635 x 458 mm (25 x 18 inches) from the old driver's INI. Chris
+asked for the measured size as the default, in whole millimetres because it
+was read by eye: 597 x 406.
+- **One number, used everywhere:** `MercuryMachine.TableXmm` / `TableYmm`.
+  The LightBurn workspace default, the "off the table" refusal, the test
+  pattern's fit check and the job picture all follow it. `pattern.json` says
+  the same.
+- **The LightBurn device must be set to the same size** (597 x 406 mm, or
+  23.5 x 16 inches). The machine check accepts either within a millimetre and
+  flags the old 635 x 458.
+- **With a front-left origin (D53) the depth decides where things land.**
+  A drawing sits 52 mm nearer the back than it did with 458. An error in the
+  measured depth moves every drawing toward or away from the front by the
+  same amount.
+- **Drawings that used the outer 38 mm on the right or 52 mm at the front are
+  now refused** as off the table.
+Not settled: the driver's 635 x 458 may be how far the head can travel, with
+the bed smaller than that. The second test pattern sent that day
+(`LowerLeftTest`) was placed 383 to 438 mm from the back, which is past a
+406 mm bed. It was started and then stopped before it finished, because the
+chiller and the exhaust fan were not connected, so nothing was burned that
+could be measured. Chris's impression was that it was heading off the bed or
+onto its front edge, which is what those numbers say. One real
+cut at a known LightBurn position, measured from the front and left edges,
+settles both numbers.
+
+### D55. The origin corner is read from the file, and shown (Chris)
+D53 made front left the default of a `lightBurnOrigin` setting. Chris then
+asked whether LightBurn says what its origin is, so Laser Send could follow
+it. The API does not. The file does: LightBurn writes `MirrorX` and `MirrorY`
+from the device's origin on every save. Chris chose to follow the file and
+have no override, because a setting in two places would confuse dad, and
+asked for the window to make the corner plain.
+- **No setting.** `lightBurnOrigin` is gone from the code and from
+  `pattern.json`. `LightBurnConverter.OriginOf` maps the flags to a corner
+  (table in lightburn-file-format.md). An old settings file that still has
+  the line loads, and the line is ignored.
+- **The mismatch warning of D41 and D53 is gone.** There is nothing left to
+  disagree with. The job follows the file, which is what LightBurn's screen
+  shows.
+- **Shown in two places.** The picture of the job has a purple dot on the
+  corner, arrows for the way x and y grow, and "LightBurn's 0, 0: front left"
+  beside it. The details say "LightBurn's 0, 0 is the front left corner of the
+  table. That is how this file was saved." The command line's report says
+  "origin front left (from the file)".
+- **Right-hand corners are a guess.** Front right and back right have never
+  been seen in a file. They are followed, by the pattern of the other two,
+  and the job gets a note that goes in the amber strip.
+- **"No Machine" files** have neither flag and so read as front left. They
+  already get a note that their place on the table may be wrong.
+Cost: there is no way to tell Laser Send to read a file differently from how
+it was saved. The remedy is in LightBurn: set the device's origin, check the
+drawing, save. A change to the device's origin is not seen until the file is
+saved again.
+Not verified: the window's drawing of the mark has only been compiled, and
+nothing has been cut from a LightBurn file yet.
+
+### D56. The table depth is 410 mm, from two cuts (Chris)
+D54 took 406 mm from a ruler held by eye. The test pattern was then aimed
+20 mm up from the front edge of a 406 mm bed (`originYmm` 331) and run twice
+on 2026-12-08: on cardboard out of focus, and on wood in focus. Both times its
+bottom cut line was about 24 mm from the front edge (just under an inch). So
+the front edge is about 410 mm from the laser's zero. Chris agreed to 410.
+- `MercuryMachine.TableYmm` and `pattern.json` say 410. The LightBurn device
+  has to be 597 x 410 mm to match (the machine check flags 597 x 406).
+- A LightBurn drawing now lands 4 mm nearer the front than under D54.
+- **Left to right is unchanged.** The left cut line was 27 mm from the left
+  edge on cardboard and 32 mm on wood, against 30 aimed for. The two
+  straddle it, so the laser's zero is taken to be at the bed's left edge
+  until something better is measured. The width, 597 mm, is still the ruler.
+- **Positions are from home.** The gantry was moved to the front-left corner
+  for autofocus before the wood run and the job landed in the same place
+  front to back. Inferred from these two runs, not from the manual.
+What this does not show: where the back edge of the bed is. If the laser's
+zero is not at the back edge, the bed is not 410 mm deep, but the number is
+still right for placing work from the front, which is what a front-left
+origin needs.
+
+### D57. Sending tries again, but never once the job has started (Chris)
+On 2026-12-08 the print server, which is on wireless, did not answer for about
+a minute and then came back. A send failed in that minute. The same day the
+window on Windows showed the system's own text for a timeout ("A connection
+attempt failed because the connected party did not properly respond..."),
+because the address was still the default. Chris asked for retries and good
+logging.
+- **Tries.** Four, waiting 3, 6 and 12 seconds between them (`RetryPlan`).
+  Each try waits up to 8 seconds for an answer, so the worst case is under a
+  minute. The status line says which try is next.
+- **Only while nothing has gone out.** The print server passes bytes to the
+  laser as they arrive. So a failure after the job's own bytes have started
+  is never repeated automatically: the message says part of the job may have
+  arrived and to look at the laser's panel. A failure before that (no
+  answer, connection dropped while naming the queue or sending the control
+  file) is safe to repeat.
+- **Not tried again:** a refusal. A wrong queue name, or a machine that
+  answers and says no, will say no again.
+- **Messages are ours.** The system's wording is never shown. It goes to the
+  logs as the technical detail.
+- **Logging.** `activity.log`, beside `sends.jsonl`, has a line for every
+  send, try and connection check, with that detail. `sends.jsonl` gained the
+  number of tries, the seconds taken and the detail.
+Cost: a wrong address now takes most of a minute to fail instead of 8 seconds.
+The status line says what is happening meanwhile, and Check connection still
+answers in one try.
+Not verified: none of this has met the real print server. The stand-in in the
+tests hangs up at each step of the conversation; a real wireless dropout may
+look different (a stall instead of a hang-up), which the 20 second read
+limit turns into the same failure.
+
+### D58. A LightBurn device ships in the repo (Chris)
 Without a device, LightBurn saves files as "No Machine" and Laser Send warns
 about each one. Chris asked how hard a real Mercury device would be. He made
 one in LightBurn 2.2.02 (Create Manually, type None, 597 x 410 mm, origin

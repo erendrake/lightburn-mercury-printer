@@ -11,13 +11,13 @@ namespace MercuryLaser.Conversion;
 /// <param name="Passes">How many times the work is repeated.</param>
 /// <param name="Work">In words: "cut 2 path(s)", "engrave 84.4 x 76.5 mm", or "not used".</param>
 /// <param name="Color">The layer's or pen's color, for showing next to the row. Null if unknown.</param>
-/// <param name="SpeedMmPerSecond">The speed in millimetres per second, as LightBurn has it. Null when the speed was typed as a percent.</param>
+/// <param name="SpeedMmPerSecond">The speed in millimetres per second, as LightBurn stores it. Null when the speed was typed as a percent.</param>
 public sealed record PenSummary(
     int Number, string Name, string Kind, double Power, double Speed, int Passes, string Work, Rgb? Color,
     double? SpeedMmPerSecond = null)
 {
-    /// <summary>The speed in millimetres per second for showing, or "-" when the pen has none.</summary>
-    public string SpeedMmPerSecondText => SpeedMmPerSecond is double speed ? $"{speed:0.#}" : "-";
+    /// <summary>The real speed as a number in <paramref name="unit"/>, or "-" when the pen has none.</summary>
+    public string SpeedIn(SpeedUnit unit) => SpeedMmPerSecond is double speed ? unit.Number(speed) : "-";
 
     /// <summary>False for a pen that is defined but has nothing to cut or engrave in this job.</summary>
     public bool IsUsed => Work != NotUsed;

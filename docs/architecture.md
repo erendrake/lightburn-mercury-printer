@@ -34,7 +34,7 @@ and a text report.
 
 | Type | Role |
 |---|---|
-| `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D49 and D51), DPI choices, the X offset, the run-up padding formula |
+| `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
 | `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. |
@@ -65,6 +65,7 @@ and a text report.
 | `LightBurnOrigin` | The corner LightBurn measures from. `LightBurnConverter.OriginOf` reads it from the file's mirror flags; it is not a setting |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
+| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D50) |
 
 Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
@@ -72,7 +73,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
 | Type | Role |
 |---|---|
-| `LightBurnApiClient` | The two HTTP calls we make: `Pair` (ask permission, get a secret) and `GetOpenProject` |
+| `LightBurnApiClient` | The HTTP calls we make: `Pair` (ask permission for `project` and `state`, get a secret), `GetOpenProject`, `GetUnits` (`/api/units`), and `GetRawAnswer` (any GET, printed in full by `mercury lightburn`) |
 | `LightBurnApiToken` | The per-minute token computed from the secret |
 | `OpenProjectInfo` | LightBurn's answer: file name, unsaved-changes flag, shape count, and the device |
 | `LightBurnDeviceInfo` | The device's name, working-area size and distance units, exactly as LightBurn reported them |
@@ -101,6 +102,9 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `FillRegion` | Outlines filled together, with their fill rule |
 | `JobBuilder` | Validates, checks the table bounds, engraves all fills, cuts all paths, writes the report, parks the head |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
+| `SpeedUnit` | One of LightBurn's four speed units: converts and writes a speed from mm/s for showing. Never changes the job |
+| `DistanceUnit` | mm or inches: writes a length or size from mm for showing. Never changes the job |
+| `DisplayUnits` | The speed and distance unit together, as LightBurn reports them; `Default` is mm/s and mm |
 | `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, warnings, the picture of the job, and the thumbnail LightBurn saved in the file |
 | `JobPicture`, `PictureShape` | The placed shapes in millimetres on the laser's table, for drawing what the job will do |
 | `OriginMark` | Where the drawing's 0, 0 sits on the table and which way x and y grow, so the picture can mark that corner |
@@ -136,10 +140,12 @@ looks in the current folder, then beside the program, then uses defaults.
 
 `LocalState` is separate: things remembered per person on one computer
 (LightBurn's permission secret, whether to follow LightBurn, the last folder,
-and where the laser is: address, queue name, send method, as set on the
-window's Settings page). It lives in the user's application data folder as
-`LaserSend/state.json`. `ApplyTo(settings)` puts the saved connection values
-over the ones from `pattern.json`. Both apps do that; the command line skips it
+where the laser is: address, queue name, send method, and the bed size in
+inches, as set on the window's Settings page). It lives in the user's
+application data folder as `LaserSend/state.json`. `ApplyTo(settings)` puts the
+saved values over the ones from `pattern.json` (the bed becomes
+`workspaceWidthMm` / `workspaceHeightMm`). `BedSize` reads inches as typed and
+checks a bed against the head's travel. Both apps do that; the command line skips it
 when `--config` names a file.
 
 ## The apps
@@ -161,7 +167,7 @@ when `--config` names a file.
   sets the few colors that are ours and runs again when Windows changes its
   colors.
 - `LaserSend/SettingsForm`: the Settings page. Address, queue name, LPR or raw,
-  a Check connection button, Save and Cancel. Saves into `LocalState`. Sizes
+  a Check connection button, the bed size in inches, Save and Cancel. Saves into `LocalState`. Sizes
   itself to its contents.
 - `LaserSend/FieldBox`: a one-line box to type in, with an edge we draw
   ourselves (thicker and in the highlight color while typing).
@@ -186,7 +192,7 @@ when `--config` names a file.
 
 | Where | Unit | Origin |
 |---|---|---|
-| LightBurn file, `LbrnProject` | mm | The origin corner saved in the file (front left on dad's device: Y toward the back) |
+| LightBurn file, `LbrnProject` | mm | The origin corner the file was saved for (its `MirrorX` / `MirrorY` flags; front left on dad's device: Y toward the back) |
 | XPS file, `XpsPage` | 1/96 inch | top left of the printed page |
 | `PenWork`, `JobBuilder` | page pixels, fractional (`Point2`) | top left of the table, Y down |
 | `JobWriter` public methods | page pixels, whole (`PixelPoint`) | same |
@@ -209,7 +215,7 @@ give speed in mm/s; `LightBurnConverter` turns it into the percent with
 | `rawPort` | `9100` | send (raw) | TCP port |
 | `dpi` | `500` | all | Job resolution: 1000, 600, 500, 300, 250 or 200. Only 500 has been seen in a real job. |
 | `parkTopRight` | `true` | all | Park the head after the job |
-| `workspaceWidthMm`, `workspaceHeightMm` | `597`, `410` | LightBurn | Must match the LightBurn device |
+| `workspaceWidthMm`, `workspaceHeightMm` | `597`, `410` | all | The bed, from the home corner. Must match the LightBurn device. The Settings page's bed size (inches) wins over these (D52) |
 | `originXmm`, `originYmm` | `30`, `20` | make | Top-left corner of the test pattern |
 | `cellMm`, `gapMm`, `marginMm` | `20`, `5`, `5` | make | Test pattern geometry |
 | `fill`, `outline` | see file | make | `powers` (3 columns) and `speeds` (2 rows) for each block |

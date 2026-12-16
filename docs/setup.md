@@ -52,21 +52,25 @@ of this and stays off the internet.
    device manually (LightBurn will not find the laser, and does not need to),
    then export it from the Devices window and replace the file in the repo.
    A test compares the file with the table size in the code.
-   - work area 597 mm wide, 410 mm high
-   - origin at the front left (the bottom left dot in Device Settings). Laser
-     Send has no setting for this. It reads the corner from each saved file
-     and shows it: a purple dot with X and Y arrows on the picture of the
-     table, and a line in the details ("LightBurn's 0, 0 is the front left
-     corner of the table"). A drawing made while the origin was somewhere
-     else gets flipped by LightBurn; flip it back there and save it again
+   - work area the size of the bed: 597 mm wide, 410 mm high for the whole
+     table, or whatever smaller bed is set on Laser Send's Settings page (in
+     inches)
+   - origin at any corner. Laser Send has no setting for this. It reads the
+     corner from each saved file and shows it: a purple dot with X and Y
+     arrows on the picture of the table, and a line in the details
+     ("LightBurn's 0, 0 is the front left corner of the table"). Dad's device
+     is front left. The left-hand corners have been seen in real files; a file
+     saved for a right-hand corner is followed but gets a warning to check the
+     picture. A drawing made while the origin was somewhere else gets flipped
+     by LightBurn; flip it back there and save it again
    - any G-code type will do. LightBurn never talks to the laser. Its Start,
      Frame, and Send buttons are not used.
 
    LaserSend checks the size while Follow LightBurn is ticked and shows a red
-   strip if it is not 597 x 410 mm (or whatever `workspaceWidthMm` and
-   `workspaceHeightMm` say in `pattern.json`). `mercury lightburn` prints the
-   same check. Neither can see the device's origin corner; that comes from the
-   saved file instead, so save after changing it.
+   strip if it is not the bed size from the Settings page (597 x 410 mm, the
+   whole table, until one is set). `mercury lightburn` prints the same check.
+   Neither can see the device's origin corner; that comes from the saved file
+   instead, so save after changing it.
 5. **Follow LightBurn (optional, needs LightBurn 2.2 or newer).** With LightBurn
    open, tick "Follow LightBurn" in LaserSend. LightBurn shows a dialog asking
    to allow "Laser Send": click Allow within 30 seconds. This happens once per
@@ -84,10 +88,10 @@ of this and stays off the internet.
    | Green | Fill | text | 30 | 1067 | 100 |
 
    Speed is a real speed: 1067 mm/s is the laser's 100%, so a percent from the
-   old driver or GCC's material tables times 10.67 is the mm/s to type. Set
-   LightBurn's speed units to mm/sec so its numbers match the ones Laser Send
-   shows. In mm/min the same speeds are 60 times larger (100% is
-   64,020), and they still come out right. Not yet checked: that LightBurn's
+   old driver or GCC's material tables times 10.67 is the mm/s to type. Any of
+   LightBurn's speed units works: in mm/min the numbers are 60 times larger
+   (100% is 64,020). While Follow LightBurn is ticked, Laser Send shows speeds
+   in the same units LightBurn does. Not yet checked: that LightBurn's
    Speed box accepts numbers this large for a G-code device. Power is Max
    Power. The starting numbers are placeholders for thin plywood or MDF; the
    test pattern is how real ones get chosen.
@@ -122,7 +126,7 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | Message | Meaning |
 |---|---|
 | "This file can't be sent: ..." | Something in the drawing has to change. The text says what. |
-| "The drawing spans ... which is off the 597 x 410 mm table." | Move or shrink it in LightBurn. |
+| "The drawing spans ... which is off the ... bed." | Move or shrink it in LightBurn, or check the bed size on the Settings page. |
 | "The drawing uses N different settings. The laser can hold 16 in one job." | Too many layers. Turn some off or split the job. |
 | Amber "No answer from the print server at ... yet. Trying again in 6 seconds (try 3 of 4)." | Nothing to do. The print server is slow to answer or has dropped off the network for a moment. Laser Send tries four times over about a minute. |
 | "Not sent: Could not reach ... Nothing answered at that address. ... Tried 4 times over ... seconds." | Print server off, PC off the network, or address changed. Settings > Check connection tells which. |

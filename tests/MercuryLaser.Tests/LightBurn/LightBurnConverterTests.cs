@@ -14,6 +14,9 @@ public class LightBurnConverterTests
     private const double TableW = MercuryMachine.TableXmm;
     private const double TableH = MercuryMachine.TableYmm;
 
+    /// <summary>The line interval that makes a Fill layer run at 500 DPI, the scale these tests measure in (D50).</summary>
+    private const double FiveHundredDpi = 0.0508;
+
     private static LaserJob Convert(LaserSettings settings, params string[] elements) =>
         LightBurnConverter.Convert(settings, LbrnReader.Parse(LbrnXml.Project(elements)), "Test");
 
@@ -80,7 +83,7 @@ public class LightBurnConverterTests
     [Fact]
     public void A_Fill_layer_is_engraved_where_LightBurn_shows_it()
     {
-        DecodedJob job = Decoded(LbrnXml.Layer(0, type: "Scan"), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        DecodedJob job = Decoded(LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
         (int left, int top, int right, int bottom) = job.EngravedBounds(1);
 
         Assert.Empty(job.Cuts);
@@ -104,7 +107,7 @@ public class LightBurnConverterTests
     public void A_shape_inside_another_on_a_Fill_layer_makes_a_hole()
     {
         DecodedJob job = Decoded(
-            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi),
             LbrnXml.Square(0, left: 100, bottom: 100, size: 30),
             LbrnXml.Square(0, left: 110, bottom: 110, size: 10));
 
@@ -130,7 +133,7 @@ public class LightBurnConverterTests
     public void Open_shapes_on_a_Fill_layer_are_skipped_with_a_note()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi),
             LbrnXml.Square(0, 100, 100, 10),
             LbrnXml.Path(0, LbrnXml.Corners((200, 100), (210, 100), (210, 110)), "LineOpen"));
         (_, _, int right, _) = JobDecoder.Decode(job.Bytes).EngravedBounds(1);
@@ -226,6 +229,74 @@ public class LightBurnConverterTests
     }
 
     [Fact]
+    public void In_LightBurns_mm_per_minute_the_report_and_notes_use_mm_per_minute_and_the_job_is_unchanged()
+    {
+        string[] drawing =
+        [
+            LbrnXml.Layer(0, speed: 100), LbrnXml.Square(0, 100, 100, 10),
+            LbrnXml.Layer(1, speed: 2000, priority: 1), LbrnXml.Square(1, 200, 100, 10),
+        ];
+        LaserJob inMmPerSecond = Convert(drawing);
+        LaserJob inMmPerMinute = LightBurnConverter.Convert(
+            new LaserSettings(), LbrnReader.Parse(LbrnXml.Project(drawing)), "Test",
+            new DisplayUnits(SpeedUnit.MillimetresPerMinute, DistanceUnit.Millimetres));
+
+        Assert.Equal(inMmPerSecond.Bytes, inMmPerMinute.Bytes);
+        Assert.Equal(SpeedUnit.MillimetresPerMinute, inMmPerMinute.Units.Speed);
+        Assert.Contains("Pen  Name        Kind     Power  mm/min  Speed %  Passes  Work", inMmPerMinute.Report);
+        Assert.Contains("  1  C00         Line        20    6000      9.4       1  cut 1 path(s)", inMmPerMinute.Report);
+        Assert.Contains("Layer C01 speed 120000 mm/min is faster than the laser's top speed, 64020 mm/min. Used the top speed.",
+                        inMmPerMinute.Warnings);
+        Assert.Contains(inMmPerMinute.Notes, note => note.Contains("speeds in mm/min where 64020 mm/min is the laser's 100%."));
+    }
+
+    [Fact]
+    public void In_inches_the_sizes_in_the_report_are_in_inches_and_the_job_is_unchanged()
+    {
+        string[] drawing = [LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi), LbrnXml.Square(0, 100, 100, 50.8)];
+        LaserJob inMm = Convert(drawing);
+        LaserJob inInches = LightBurnConverter.Convert(
+            new LaserSettings(), LbrnReader.Parse(LbrnXml.Project(drawing)), "Test",
+            new DisplayUnits(SpeedUnit.InchesPerMinute, DistanceUnit.Inches));
+
+        Assert.Equal(inMm.Bytes, inInches.Bytes);
+        Assert.StartsWith("Drawing: 2 x 2 in, top-left corner at ", inInches.Placement);
+        Assert.EndsWith(" in from the laser's home corner. 500 DPI.", inInches.Placement);
+        Assert.Matches(@"engrave 2(\.\d+)? x 2(\.\d+)? in", inInches.Pens[0].Work);
+        Assert.Contains(inInches.Notes, note => note.Contains("workspace 23.5 x 16.14 in, speeds in in/min"));
+    }
+
+    [Theory]
+    [InlineData(25.4, "in", "1 in")]
+    [InlineData(635, "in", "25 in")]
+    [InlineData(458, "in", "18.03 in")]
+    [InlineData(12.34, "mm", "12.3 mm")]
+    public void Distances_are_written_in_LightBurns_units(double mm, string units, string written)
+    {
+        Assert.Equal(written, DistanceUnit.FromApiName(units)!.Write(mm));
+    }
+
+    [Theory]
+    [InlineData("mm", "mm")]
+    [InlineData("in", "in")]
+    [InlineData(" Inches ", "in")]
+    [InlineData("cm", null)]
+    [InlineData(null, null)]
+    public void Only_known_distance_unit_names_are_taken(string? name, string? label)
+    {
+        Assert.Equal(label, DistanceUnit.FromApiName(name)?.Label);
+    }
+
+    [Theory]
+    [InlineData("in/min", "2520.5 in/min")]   // 1067 x 60 / 25.4 = 2520.47
+    [InlineData("in/s", "42.01 in/s")]
+    [InlineData("mm/s", "1067 mm/s")]
+    public void The_top_speed_is_written_in_each_of_LightBurns_units(string units, string written)
+    {
+        Assert.Equal(written, SpeedUnit.FromApiName(units)!.Write(1067));
+    }
+
+    [Fact]
     public void A_speed_above_the_lasers_top_speed_is_used_as_the_top_speed_and_reported()
     {
         LaserJob job = Convert(LbrnXml.Layer(0, speed: 2000), LbrnXml.Square(0, 100, 100, 10));
@@ -271,7 +342,7 @@ public class LightBurnConverterTests
     {
         // The Line layer comes first in LightBurn, the Fill layer second.
         DecodedJob job = Decoded(
-            LbrnXml.Layer(0, type: "Cut", priority: 0), LbrnXml.Layer(1, type: "Scan", priority: 1),
+            LbrnXml.Layer(0, type: "Cut", priority: 0), LbrnXml.Layer(1, type: "Scan", interval: FiveHundredDpi, priority: 1),
             LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
 
         Assert.Equal(new List<int> { 2, 1 }, job.PenSelections);
@@ -290,8 +361,8 @@ public class LightBurnConverterTests
     [Fact]
     public void Passes_repeat_engraving()
     {
-        int once = Decoded(LbrnXml.Layer(0, type: "Scan", passes: 1), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
-        int twice = Decoded(LbrnXml.Layer(0, type: "Scan", passes: 2), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
+        int once = Decoded(LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi, passes: 1), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
+        int twice = Decoded(LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi, passes: 2), LbrnXml.Square(0, 100, 100, 10)).Rows.Count;
 
         Assert.Equal(2 * once, twice);
     }
@@ -322,14 +393,14 @@ public class LightBurnConverterTests
     public void The_report_lists_each_pen_and_how_the_file_was_read()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 21.34), LbrnXml.Layer(1, type: "Scan", power: 40, speed: 100, priority: 1),
+            LbrnXml.Layer(0, type: "Cut", power: 100, speed: 21.34), LbrnXml.Layer(1, type: "Scan", interval: FiveHundredDpi, power: 40, speed: 100, priority: 1),
             LbrnXml.Square(0, 100, 100, 20), LbrnXml.Square(1, 200, 100, 20));
 
         Assert.Contains("Pen  Name        Kind     Power    mm/s  Speed %  Passes  Work", job.Report);
         Assert.Contains("  1  C00         Line       100    21.3        2       1  cut 1 path(s)", job.Report);
         Assert.Contains("  2  C01         Fill        40     100      9.4       1  engrave 20", job.Report);
         Assert.Contains("Drawing: 120 x 20 mm, top-left corner at 100, 290 mm from the laser's home corner. 500 DPI.", job.Report);
-        Assert.Contains("Note: Read as: LightBurn 2.2.02 file, origin front left (from the file), workspace 597 x 410 mm, speed in mm/s where 1067 mm/s is the laser's 100%.", job.Report);
+        Assert.Contains("Note: Read as: LightBurn 2.2.02 file, origin front left (as saved in the file), workspace 597 x 410 mm, speeds in mm/s where 1067 mm/s is the laser's 100%.", job.Report);
     }
 
     // ---- warnings: the notes that mean "look before you send" ----
@@ -431,7 +502,7 @@ public class LightBurnConverterTests
     {
         LaserJob job = Convert(
             LbrnXml.Layer(2), LbrnXml.Square(2, 100, 100, 20),                       // C02, a cut, first in LightBurn's order
-            LbrnXml.Layer(3, type: "Scan"), LbrnXml.Square(3, 200, 100, 20));        // C03, a fill
+            LbrnXml.Layer(3, type: "Scan", interval: FiveHundredDpi), LbrnXml.Square(3, 200, 100, 20));        // C03, a fill
 
         IReadOnlyList<PictureShape> shapes = job.Picture!.Shapes;
 
@@ -447,7 +518,7 @@ public class LightBurnConverterTests
     public void A_fill_with_a_hole_keeps_both_outlines_together()
     {
         LaserJob job = Convert(
-            LbrnXml.Layer(0, type: "Scan"),
+            LbrnXml.Layer(0, type: "Scan", interval: FiveHundredDpi),
             LbrnXml.Square(0, left: 100, bottom: 100, size: 30),
             LbrnXml.Square(0, left: 110, bottom: 110, size: 10));
 
@@ -457,20 +528,40 @@ public class LightBurnConverterTests
         Assert.Equal(2, shape.Outlines.Count);
     }
 
-    // ---- the origin corner: read from the file, never from a setting ----
+    // ---- the origin corner: taken from the file ----
 
     private static LbrnProject SavedWith(bool mirrorX, bool mirrorY) =>
         LbrnReader.Parse(LbrnXml.Project(mirrorY, LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10))
                                 .Replace("MirrorX=\"False\"", $"MirrorX=\"{(mirrorX ? "True" : "False")}\""));
 
     [Theory]
-    [InlineData(false, false, LightBurnOrigin.BottomLeft)]      // seen in real files
-    [InlineData(false, true, LightBurnOrigin.TopLeft)]          // seen in real files
-    [InlineData(true, false, LightBurnOrigin.BottomRight)]      // taken from the pattern, never seen
-    [InlineData(true, true, LightBurnOrigin.TopRight)]          // taken from the pattern, never seen
-    public void The_origin_corner_is_read_from_the_files_mirror_flags(bool mirrorX, bool mirrorY, LightBurnOrigin expected)
+    [InlineData(false, false, LightBurnOrigin.BottomLeft)]      // seen: a device export, and files saved with no machine
+    [InlineData(false, true, LightBurnOrigin.TopLeft)]          // seen: files from a back-left device
+    [InlineData(true, false, LightBurnOrigin.BottomRight)]      // not seen: by the same pattern
+    [InlineData(true, true, LightBurnOrigin.TopRight)]          // not seen: by the same pattern
+    public void The_origin_corner_comes_from_the_files_mirror_flags(bool mirrorX, bool mirrorY, LightBurnOrigin expected)
     {
         Assert.Equal(expected, LightBurnConverter.OriginOf(SavedWith(mirrorX, mirrorY)));
+    }
+
+    [Fact]
+    public void A_front_left_file_on_a_smaller_bed_is_measured_up_from_that_beds_front()
+    {
+        // A 12 inch deep bed: LightBurn's front edge is 304.8 mm from the back.
+        LaserSettings smallBed = new() { WorkspaceWidthMm = 20 * 25.4, WorkspaceHeightMm = 12 * 25.4 };
+        LaserJob job = Convert(smallBed, LbrnXml.Layer(0), LbrnXml.Square(0, left: 100, bottom: 50, size: 20));
+        List<PixelPoint> corners = JobDecoder.Decode(job.Bytes).CutPoints(1);
+
+        Assert.Equal(Px(304.8 - 70), corners.Min(p => p.Y));
+        Assert.Equal(Px(304.8 - 50), corners.Max(p => p.Y));
+    }
+
+    [Theory]
+    [InlineData(LightBurnOrigin.BottomLeft)]
+    [InlineData(LightBurnOrigin.TopLeft)]
+    public void The_left_hand_corners_get_no_origin_warning(LightBurnOrigin origin)
+    {
+        Assert.Null(LightBurnConverter.OriginNote(origin));
     }
 
     [Fact]
@@ -484,7 +575,7 @@ public class LightBurnConverterTests
         Assert.Equal(Px(100) + XOffset, corners.Min(p => p.X));
         Assert.Equal(Px(TableH - 70), corners.Min(p => p.Y));
         Assert.Equal(Px(TableH - 50), corners.Max(p => p.Y));
-        Assert.Contains("origin front left (from the file)", job.Report);
+        Assert.Contains("origin front left (as saved in the file)", job.Report);
     }
 
     [Fact]
@@ -498,7 +589,7 @@ public class LightBurnConverterTests
         Assert.Equal(Px(100) + XOffset, corners.Min(p => p.X));
         Assert.Equal(Px(50), corners.Min(p => p.Y));
         Assert.Equal(Px(70), corners.Max(p => p.Y));
-        Assert.Contains("origin back left (from the file)", job.Report);
+        Assert.Contains("origin back left (as saved in the file)", job.Report);
     }
 
     [Fact]
@@ -548,10 +639,12 @@ public class LightBurnConverterTests
         List<PixelPoint> corners = JobDecoder.Decode(job.Bytes).CutPoints(1);
 
         Assert.Equal(
-            $"This file was saved with LightBurn's origin at the {corner} corner. Laser Send has never been checked " +
-            "with a file like that. Look closely at the picture of the job before sending.", string.Join("|", job.Warnings));
+            $"This file was saved in LightBurn with its origin at the {corner} corner. Laser Send has only been " +
+            "checked with the back left and front left corners, so this one may come out mirrored. Look closely at " +
+            "the picture of the job. If it is wrong, set the origin in LightBurn to a left-hand corner and save the file again.",
+            string.Join("|", job.Warnings));
         Assert.Equal(Px(TableW - 110) + XOffset, corners.Min(p => p.X));     // x is measured from the right-hand edge
-        Assert.Contains("Note: This file was saved with LightBurn's origin", job.Report);
+        Assert.Contains("Note: This file was saved in LightBurn with its origin", job.Report);
     }
 
     [Theory]
@@ -634,7 +727,7 @@ public class LightBurnConverterTests
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(
             () => Convert(LbrnXml.Layer(0), LbrnXml.Square(0, left: 630, bottom: 100, size: 20)));
 
-        Assert.Contains($"off the {TableW} x {TableH} mm table", error.Message);
+        Assert.Contains($"off the {TableW} x {TableH} mm bed", error.Message);
     }
 
     [Fact]
@@ -672,4 +765,5 @@ public class LightBurnConverterTests
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Convert([.. elements]));
         Assert.Contains("The laser can hold 16 in one job", error.Message);
     }
+
 }

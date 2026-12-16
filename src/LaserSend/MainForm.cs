@@ -279,8 +279,8 @@ internal sealed class MainForm : Form
         {
             _loadedFileTime = File.GetLastWriteTimeUtc(_path);
             LaserSettings settings = LaserSettings.Load(null);
-            _state.ApplyTo(settings);           // where the laser is, if set on the Settings page
-            LaserJob job = DrawingConverter.ConvertFile(settings, _path);
+            _state.ApplyTo(settings);           // where the laser is and the bed size, if set on the Settings page
+            LaserJob job = DrawingConverter.ConvertFile(settings, _path, SavedUnits());
             _notReadyReason = JobSender.WhyNotReady(settings);
             ShowJob(job);
             return (settings, job);
@@ -292,9 +292,13 @@ internal sealed class MainForm : Form
         }
     }
 
+    /// <summary>The units LightBurn last said it uses, or null if it never said.</summary>
+    private DisplayUnits? SavedUnits() =>
+        DisplayUnits.FromApiNames(_state.LightBurnSpeedUnit, _state.LightBurnDistanceUnit);
+
     private void ShowJob(LaserJob job)
     {
-        _pens.ShowPens(job.Pens);
+        _pens.ShowPens(job.Pens, job.Units.Speed);
 
         // Things to check come first and are marked, then the plain notes.
         IEnumerable<string> checks = job.Warnings.Select(warning => "Check: " + warning);
@@ -325,7 +329,7 @@ internal sealed class MainForm : Form
 
     private void ShowProblem(string message)
     {
-        _pens.ShowPens([]);
+        _pens.ShowPens([], (SavedUnits() ?? DisplayUnits.Default).Speed);
         _details.Text = "This file can't be sent:" + Environment.NewLine + Environment.NewLine + message;
         _showingProblem = true;
         ColorDetails();
@@ -430,7 +434,7 @@ internal sealed class MainForm : Form
 
     // ---- settings ----
 
-    /// <summary>Shows the Settings page: where the laser is on the network.</summary>
+    /// <summary>Shows the Settings page: where the laser is on the network, and the bed size.</summary>
     private void OpenSettings()
     {
         if (SettingsOrNull() is not LaserSettings fromFile)
@@ -519,7 +523,8 @@ internal sealed class MainForm : Form
         try
         {
             string?[] folders = [Path.GetDirectoryName(_path), _state.LastFolder, .. OpenFileLocator.UsualFolders()];
-            update = await Task.Run(() => _follower.Check(secret, folders, SettingsOrNull()));
+            LaserSettings? inUse = SettingsInUseOrNull();
+            update = await Task.Run(() => _follower.Check(secret, folders, inUse));
         }
         finally
         {
@@ -527,12 +532,22 @@ internal sealed class MainForm : Form
         }
         if (!_follow.Checked) return;           // unticked while we were asking
 
+        // LightBurn's units changed: show the same file again in the new units.
+        bool unitsChanged = update.Units is DisplayUnits units && units != SavedUnits();
+        if (unitsChanged)
+        {
+            _state.LightBurnSpeedUnit = update.Units!.Speed.Label;
+            _state.LightBurnDistanceUnit = update.Units.Distance.Label;
+            _state.Save();
+        }
+
         switch (update.State)
         {
             case FollowState.FileFound when update.FilePath is string path:
                 bool differentFile = !string.Equals(path, _path, StringComparison.OrdinalIgnoreCase);
                 bool savedAgain = !differentFile && File.GetLastWriteTimeUtc(path) != _loadedFileTime;
                 if (differentFile || savedAgain) Open(path);
+                else if (unitsChanged) Prepare();
                 break;
 
             case FollowState.NotAuthorized:
@@ -554,7 +569,18 @@ internal sealed class MainForm : Form
         if (lightBurnAnswered) ShowSetupProblem(update.SetupProblem);
     }
 
-    /// <summary>The settings for checking LightBurn's machine, or null if the settings file can't be read right now.</summary>
+    /// <summary>
+    /// The settings in use, with what was saved on the Settings page on top (the bed size, for
+    /// checking LightBurn's machine), or null if the settings file can't be read right now.
+    /// </summary>
+    private LaserSettings? SettingsInUseOrNull()
+    {
+        LaserSettings? settings = SettingsOrNull();
+        if (settings is not null) _state.ApplyTo(settings);
+        return settings;
+    }
+
+    /// <summary>The settings file alone, or null if it can't be read right now.</summary>
     private static LaserSettings? SettingsOrNull()
     {
         try

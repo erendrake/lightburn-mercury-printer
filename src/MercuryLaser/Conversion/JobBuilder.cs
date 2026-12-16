@@ -19,9 +19,13 @@ public static class JobBuilder
     /// </param>
     /// <param name="allowMove">Whether the moveTopLeftTo settings may reposition the drawing.</param>
     /// <param name="readAs">One line on how the file was read. In the report, but not a warning.</param>
+    /// <param name="units">The units to write speeds and sizes in. Null means mm/s and mm. The job is the same either way.</param>
     public static LaserJob Build(LaserSettings settings, string name, IReadOnlyList<PenWork> pens,
-                                 IReadOnlyList<string> notes, bool allowMove, string? readAs = null)
+                                 IReadOnlyList<string> notes, bool allowMove, string? readAs = null,
+                                 DisplayUnits? units = null)
     {
+        DisplayUnits shown = units ?? DisplayUnits.Default;
+        DistanceUnit distance = shown.Distance;
         Validate(pens);
 
         double mmPerPixel = 25.4 / settings.Dpi;
@@ -30,12 +34,16 @@ public static class JobBuilder
 
         double leftMm = (min.X + shift.X) * mmPerPixel, topMm = (min.Y + shift.Y) * mmPerPixel;
         double rightMm = (max.X + shift.X) * mmPerPixel, bottomMm = (max.Y + shift.Y) * mmPerPixel;
-        if (leftMm < -0.01 || topMm < -0.01
-            || rightMm > MercuryMachine.TableXmm + 0.01 || bottomMm > MercuryMachine.TableYmm + 0.01)
+        // The bed from the settings, never more than the head can reach.
+        double bedWidthMm = Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm);
+        double bedDepthMm = Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm);
+        if (leftMm < -0.01 || topMm < -0.01 || rightMm > bedWidthMm + 0.01 || bottomMm > bedDepthMm + 0.01)
         {
             throw new InvalidOperationException(
-                $"The drawing spans {leftMm:0.#} to {rightMm:0.#} mm across and {topMm:0.#} to {bottomMm:0.#} mm down, " +
-                $"which is off the {MercuryMachine.TableXmm} x {MercuryMachine.TableYmm} mm table.");
+                $"The drawing spans {distance.Number(leftMm)} to {distance.Write(rightMm)} across and " +
+                $"{distance.Number(topMm)} to {distance.Write(bottomMm)} down, " +
+                $"which is off the {distance.Size(bedWidthMm, bedDepthMm)} bed. " +
+                "Move it in LightBurn, or check the bed size in Settings.");
         }
 
         List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();
@@ -45,7 +53,7 @@ public static class JobBuilder
         for (int i = 0; i < pens.Count; i++)
         {
             if (pens[i].Fills.Count == 0) continue;
-            workDone[i].Add(Engrave(job, i + 1, pens[i], shift, mmPerPixel));
+            workDone[i].Add(Engrave(job, i + 1, pens[i], shift, mmPerPixel, distance));
         }
         for (int i = 0; i < pens.Count; i++)
         {
@@ -57,26 +65,28 @@ public static class JobBuilder
             i + 1, pen.Name, pen.Detail, pen.Power, pen.Speed, pen.Passes,
             workDone[i].Count > 0 ? string.Join(", ", workDone[i]) : PenSummary.NotUsed, pen.Color,
             pen.SpeedMmPerSecond)).ToList();
-        string placement = $"Drawing: {rightMm - leftMm:0.#} x {bottomMm - topMm:0.#} mm, " +
-                           $"top-left corner at {leftMm:0.#}, {topMm:0.#} mm from the laser's home corner. {settings.Dpi} DPI.";
+        string placement = $"Drawing: {distance.Size(rightMm - leftMm, bottomMm - topMm)}, " +
+                           $"top-left corner at {distance.Number(leftMm)}, {distance.Write(topMm)} from the laser's home corner. " +
+                           $"{settings.Dpi} DPI.";
 
         // Park the head 10 mm past the right edge of the work, so the piece is clear.
         int? parkAtPageX = settings.ParkTopRight
             ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * settings.Dpi / 25.4)
             : null;
         List<string> allNotes = readAs is null ? [.. notes] : [.. notes, readAs];
-        return new LaserJob(job.Finish(parkAtPageX), ReportText(summaries, placement, allNotes))
+        return new LaserJob(job.Finish(parkAtPageX), ReportText(summaries, placement, allNotes, shown.Speed))
         {
+            Units = shown,
             Pens = summaries,
             Placement = placement,
             Notes = allNotes,
             Warnings = [.. notes],
-            Picture = PictureOf(pens, shift, mmPerPixel),
+            Picture = PictureOf(pens, shift, mmPerPixel, bedWidthMm, bedDepthMm),
         };
     }
 
-    /// <summary>The placed shapes in millimetres on the table: engraved areas first, then cut lines.</summary>
-    private static JobPicture PictureOf(IReadOnlyList<PenWork> pens, Point2 shift, double mmPerPixel)
+    /// <summary>The placed shapes in millimetres on the bed: engraved areas first, then cut lines.</summary>
+    private static JobPicture PictureOf(IReadOnlyList<PenWork> pens, Point2 shift, double mmPerPixel, double bedWidthMm, double bedDepthMm)
     {
         IReadOnlyList<Point2> OnTable(List<Point2> points) =>
             points.Select(p => new Point2((p.X + shift.X) * mmPerPixel, (p.Y + shift.Y) * mmPerPixel)).ToList();
@@ -92,18 +102,18 @@ public static class JobBuilder
             if (pens[i].Cuts.Count > 0)
                 shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: false, EvenOdd: false, pens[i].Cuts.Select(OnTable).ToList()));
         }
-        return new JobPicture(MercuryMachine.TableXmm, MercuryMachine.TableYmm, shapes);
+        return new JobPicture(bedWidthMm, bedDepthMm, shapes);
     }
 
     /// <summary>The whole description as plain text, for the command line.</summary>
-    private static string ReportText(List<PenSummary> pens, string placement, IReadOnlyList<string> notes)
+    private static string ReportText(List<PenSummary> pens, string placement, IReadOnlyList<string> notes, SpeedUnit unit)
     {
         StringBuilder report = new();
-        report.AppendLine("Pen  Name        Kind     Power    mm/s  Speed %  Passes  Work");
+        report.AppendLine($"Pen  Name        Kind     Power  {unit.Label,6}  Speed %  Passes  Work");
         foreach (PenSummary pen in pens)
         {
             report.AppendLine($"{pen.Number,3}  {pen.Name,-10}  {pen.Kind,-7}  {pen.Power,5:0.#}  " +
-                              $"{pen.SpeedMmPerSecondText,6}  {pen.Speed,7:0.#}  {pen.Passes,6}  {pen.Work}");
+                              $"{pen.SpeedIn(unit),6}  {pen.Speed,7:0.#}  {pen.Passes,6}  {pen.Work}");
         }
         report.AppendLine();
         report.AppendLine(placement);
@@ -145,7 +155,8 @@ public static class JobBuilder
     }
 
     /// <summary>Draws all of a pen's fills into one bitmap and engraves it, once per pass.</summary>
-    private static string Engrave(JobWriter job, int penNumber, PenWork pen, Point2 shift, double mmPerPixel)
+    private static string Engrave(JobWriter job, int penNumber, PenWork pen, Point2 shift, double mmPerPixel,
+                                  DistanceUnit distance)
     {
         List<FillRegion> placed = pen.Fills
             .Select(f => new FillRegion(f.Rings.Select(ring => Place(ring, shift)).ToList(), f.EvenOdd)).ToList();
@@ -162,7 +173,7 @@ public static class JobBuilder
 
         for (int pass = 0; pass < pen.Passes; pass++)
             job.EngraveBitmap(penNumber, left, top, bitmap);
-        return $"engrave {width * mmPerPixel:0.#} x {height * mmPerPixel:0.#} mm";
+        return $"engrave {distance.Size(width * mmPerPixel, height * mmPerPixel)}";
     }
 
     /// <summary>Rounds a pen's cut paths to whole pixels and cuts them, once per pass.</summary>

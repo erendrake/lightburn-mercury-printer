@@ -10,11 +10,12 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 582 pass under real xUnit: `dotnet test tests/MercuryLaser.Tests` on a Mac (SDK 11.0.100, .NET 10 runtime), 2026-12-08 | Not yet run on Windows. Before that day they had only gone through a stand-in runner; see below |
+| Unit tests | 705 pass under real xUnit: `dotnet test tests/MercuryLaser.Tests` on a Mac, 2026-12-16 | Not yet run on Windows. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
-| LightBurn origin corner, read from each file (D50, 2026-12-08) | Front left and back left are read from real files' mirror flags, and a back-left file's decoded job matches the thumbnail LightBurn saved in it. Right-hand corners are inferred and get a note. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
+| LightBurn origin corner, read from each file (D55, 2026-12-08; made again as D51) | Front left and back left are read from real files' mirror flags, and a back-left file's decoded job matches the thumbnail LightBurn saved in it. Right-hand corners are inferred and get a note. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
 | The origin mark in the window (purple dot, X and Y arrows, the corner's name) | Compiled against the real Windows Forms libraries on a Mac. **Not seen running** | The data behind it (`OriginMark`) is covered by tests |
+| Bed size on the Settings page, in inches (D52) | Compiled against the real Windows Forms libraries on a Mac. **Not seen running** | Reading inches, the limits, and what the bed drives are covered by tests |
 | Check connection against a real print server | **Not tried.** Checked against a stand-in only, including "some other machine at that address" | It opens a job and cancels it; watch the laser the first time |
 | Our writer's output arrives at the laser | Yes: the test pattern showed up on the laser's panel as a job, twice (2026-12-08) | Chris, on site. The second was renamed in the file to `LowerLeftTest` and placed at `originYmm` 383 |
 | Our writer's output runs on the laser | Yes, once: the test pattern (`FrontLeftTest`, at `originYmm` 331) ran to the end on cardboard on 2026-12-08. Raster sweeps for the filled squares first, then the vector cuts | Chris, on site. The cut-out measured about 2 1/8 x 6 inches (54 x 152 mm) against 55 x 155 mm drawn. Cardboard burns back, so that shows the scale is right to a few millimetres, no better. It landed just under 1 inch (about 24 mm) up from the front edge and 1 1/16 inch (about 27 mm) from the left edge, against 20 and 30 mm aimed for: within about 4 mm. The laser was not focused for this run. The same job was then run on wood, in focus, the same day: about 24.4 mm up from the front edge and about 32 mm (1 1/4 inch) from the left edge. Both runs put it about 4 mm further from the front than aimed, which says the bed's front edge is about 410 mm from the laser's zero, not 406. The gantry had been moved to the front-left corner for autofocus before the wood run and the job still landed in the same place front to back, so positions are taken from home, not from where the head is |
@@ -22,15 +23,17 @@ row and add the date.
 | Laser applies different power per pen, inside engraving | **A hint, not a test.** On the unfocused cardboard run of 2026-12-08 only two filled squares showed: power 60 at speed 50 best, power 40 at speed 50 faintly. That is the order the settings predict. Repeated on wood, in focus, the same day: all the squares could be told apart, but they did not differ much (Chris) | Chris, on site. So pen changes inside engraving do something. How much, and whether in proportion, is what a wider grid is for: 15 fills from power 40 to 100 and speed 50 down to 10 (`FillGrid15`). That grid ran on wood the same day, a 16-pen job with every pen its own setting: "this all worked, looks great" (Chris). The slower, higher-power squares burned too much to be useful, so the useful engraving range on that wood is at or below about power 40 at speed 50. Which squares looked how was not written down |
 | Cuts-only job (no engraving first) | **Not tested** | Start sequence is from driver code only |
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
-| LightBurn mm/s to the laser's percent (1067 mm/s = 100%) | **Not measured, and not cut.** Brought in on 2026-12-08 after that day's cuts, which were all in percent | Top speed is from the driver's INI and the Mercury manual (decisions D53). Nobody has timed the head |
-| DPI other than 500 | **Not tested** | |
+| Speeds and sizes shown in LightBurn's units (`/api/units`, fallback `units.speed` / `units.distance`) | **Not tried on a real LightBurn** | Fake API only. Check each of the four speed units, inches and mm, an old pairing (401 on `/api/units`) and a new one (decisions D49) |
+| LightBurn mm/s to the laser's percent (1067 mm/s = 100%) | **Not measured, and not cut.** Brought in on 2026-12-08 after that day's cuts, which were all in percent | Top speed is from the driver's INI and the Mercury manual (decisions D48). Nobody has timed the head |
+| DPI other than 500 | **Not tested.** LightBurn files now choose it (D50); a file left on LightBurn's default interval runs at 250 | |
+| LightBurn interval, PPI and frequency elements | **Not seen in a file from Chris's LightBurn** | Names and defaults from public samples; save a file with them set and check |
 | LPR send | Works against the real TRENDnet box: two jobs of about 78,700 bytes sent from a Mac with `mercury send`, 2026-12-08. The box's status page counted both and showed protocol LPR | Queue name `PS-7270EE-P1`. Not yet sent from the window or from Windows |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
-| Trying again when the print server does not answer (D52) | Checked against a stand-in that hangs up at each step, and with the waits replaced in tests. **Not seen against the real box**, whose dropout on 2026-12-08 is what it was built for | Tests in `JobSenderTests` and `LprClientTests` |
+| Trying again when the print server does not answer (D57) | Checked against a stand-in that hangs up at each step, and with the waits replaced in tests. **Not seen against the real box**, whose dropout on 2026-12-08 is what it was built for | Tests in `JobSenderTests` and `LprClientTests` |
 | The window on Windows, built on a Mac | It started on Chris's Windows PC on 2026-12-08 and showed a timeout for the default address 192.168.1.43. Nothing else about it is confirmed | Chris. The message then was the system's own text; since reworded |
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |
-| LightBurn reader: position and orientation on the table | **Assumed** | The corner comes from the file (D50); the table is taken as 597 x 410 mm. The width is from a ruler held by eye (D49). The depth is from two test-pattern cuts (D51). One LightBurn-format job has been cut: `TextTest`, 2026-12-08, the word TEST from Chris's sample drawing once filled (power 40, speed 50) and once outlined (power 25, speed 10), read as front left and aimed 30 mm from the left and 20 mm up from the front. It ran on wood and "worked" (Chris). The file was made by a script from those letters, not saved by LightBurn, and where it landed was not measured |
-| A full-size LightBurn-format job under real speeds (D53) | Cut twice on 2026-12-08: a 238 x 238 mm plaque on 1/8 inch plywood, 168 KB, engraved lettering plus 5.7 m of scored lines with long curves. At power 40 / 533 mm/s (50%) engraved and power 25 / 107 mm/s (10%) scored it was "much too light". Run again at power 60 and 45, same speeds, it was "perfect" (Chris) | Chris, on site. The same percentages had marked a different piece of wood well earlier that day, so the plywood needs more. Whether the second run went over the first on the same board was not written down. The file was made by a script, not saved by LightBurn |
+| LightBurn reader: position and orientation on the table | **Assumed** | The corner comes from the file (D55); the table is taken as 597 x 410 mm. The width is from a ruler held by eye (D54). The depth is from two test-pattern cuts (D56). One LightBurn-format job has been cut: `TextTest`, 2026-12-08, the word TEST from Chris's sample drawing once filled (power 40, speed 50) and once outlined (power 25, speed 10), read as front left and aimed 30 mm from the left and 20 mm up from the front. It ran on wood and "worked" (Chris). The file was made by a script from those letters, not saved by LightBurn, and where it landed was not measured |
+| A full-size LightBurn-format job under real speeds (D48) | Cut twice on 2026-12-08: a 238 x 238 mm plaque on 1/8 inch plywood, 168 KB, engraved lettering plus 5.7 m of scored lines with long curves. At power 40 / 533 mm/s (50%) engraved and power 25 / 107 mm/s (10%) scored it was "much too light". Run again at power 60 and 45, same speeds, it was "perfect" (Chris) | Chris, on site. The same percentages had marked a different piece of wood well earlier that day, so the plywood needs more. Whether the second run went over the first on the same board was not written down. The file was made by a script, not saved by LightBurn |
 | LightBurn 2.2 text objects | **Not tested** | No sample contains one. The lettering cut on 2026-12-08 was stored as outlines, not as a text object |
 | Cuts with curves | Cut once: the outlined TEST of `TextTest`, 471 short segments, 2026-12-08 | Chris, on site. "Worked"; how smooth the curves are was not written down |
 | XPS reader | Checked on a CorelDRAW Web printout and a LightBurn printout | Desktop CorelDRAW X8 output never seen |
@@ -110,7 +113,8 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there): all 586 cases passed. It has not been run on Windows.
+does not build there). The latest run, 2026-12-16, passed all 705 cases. It has
+not been run on Windows.
 
 Line coverage has not been measured. `dotnet test --collect:"XPlat Code Coverage"`
 will produce it (coverlet is referenced).
@@ -185,7 +189,7 @@ None of this has been seen running by its author.
   layer colors where it will be worked. It should match LightBurn's screen.
   A purple dot with X and Y arrows should sit on the corner LightBurn measures
   from, with "LightBurn's 0, 0: front left" beside it just outside the table
-  (D50). Not seen running. Engraved areas are solid, cuts are
+  (D55). Not seen running. Engraved areas are solid, cuts are
   lines. LightBurn's own picture sits below it.
 - **Amber strip** when a layer is switched off or an Image layer exists. With
   two such things it should say "2 things to check" and list them in the
@@ -197,7 +201,7 @@ None of this has been seen running by its author.
   sends count). The second time it should ask.
 - **Send log.** Settings > Sent jobs... opens a folder with `sends.jsonl` and a
   `jobs` folder holding a `.prn` and a `.txt` per send.
-- **Retries (D52).** Not seen running. To see it: set a wrong address that
+- **Retries (D57).** Not seen running. To see it: set a wrong address that
   nothing answers at, click Send. The status line should turn amber with "No
   answer from the print server at ... yet. Trying again in 3 seconds (try 2 of
   4)", count up to try 4, and end red with "Tried 4 times over ... seconds",
@@ -235,6 +239,13 @@ with a thin edge that thickens in the highlight color while typing, no colored
 underline, the page exactly as tall as its contents, a line above Save and
 Cancel, both buttons at the right. If the buttons sit at the left or the page
 comes up tiny, the automatic sizing is not doing what was assumed.
+
+Bed size (D52, not seen yet): two boxes in inches, filled with 23.5 and 16.14
+(597 x 410 mm) until something is saved. Type 20 1/2 and 12, Save, open
+Settings again: they should come back as 20.5 and 12. The picture of a job should then be the
+smaller bed, and a drawing past its front edge should be refused, naming the bed.
+Typing 30 for the width should be refused with the laser's reach. Check the
+words "inches wide by" and "inches deep" sit level with the numbers.
 
 Find it for me, on site: it should fill in the queue name within a few seconds.
 Compare it with the Port Name on the print server's System page. If it finds
@@ -324,8 +335,16 @@ units and show exactly what the driver sends for mixed pens.
 7. Does LightBurn 2.2 save outlines with text?
 8. Does LightBurn's API report the open file with its folder, or only its name?
    Does the API need switching on first? (`mercury lightburn` shows both.)
-9. Are curves smooth enough as short straight cuts?
-10. Do repeated passes on engraving behave?
+9. In each of LightBurn's speed units (and with inch distances but metric
+   speeds), does `/api/units` name the right one? Does `/api/project`'s
+   `units.speed` agree, or is it translated? Does the new pairing dialog list
+   both `project` and `state`? (`mercury lightburn` prints the unit it used.)
+10. What do the API values we do not use yet hold on a real LightBurn:
+    `workpiece_size`, `workpiece_offset`, `machine_view`, `supports_z`, and what
+    `shape_count` counts? `mercury lightburn` prints the raw answers; save its
+    output with the device set up, once in mm and once in inches.
+11. Are curves smooth enough as short straight cuts?
+12. Do repeated passes on engraving behave?
 
 ## Known gaps in the code
 

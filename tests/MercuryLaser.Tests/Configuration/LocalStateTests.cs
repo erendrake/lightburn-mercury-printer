@@ -108,7 +108,7 @@ public sealed class LocalStateTests : IDisposable
         Assert.Equal(500, settings.Dpi);
         Assert.Equal(515, settings.LprPort);
         Assert.Equal(9100, settings.RawPort);
-        Assert.Equal(597, settings.WorkspaceWidthMm);
+        Assert.Equal(597, settings.WorkspaceWidthMm);           // about 23.5 x 16 inches, measured on the laser
     }
 
     [Fact]
@@ -123,5 +123,38 @@ public sealed class LocalStateTests : IDisposable
         Assert.Equal("PS-123456-P1", loaded.LprQueue);
         Assert.Equal("raw", loaded.SendMethod);
         Assert.True(loaded.FollowLightBurn);
+    }
+
+    [Fact]
+    public void A_bed_set_in_inches_becomes_the_workspace_in_millimetres()
+    {
+        LaserSettings settings = new();
+        new LocalState { BedWidthInches = 20, BedDepthInches = 12.5 }.ApplyTo(settings);
+
+        Assert.Equal(508, settings.WorkspaceWidthMm, 6);
+        Assert.Equal(317.5, settings.WorkspaceHeightMm, 6);
+    }
+
+    [Theory]
+    [InlineData(24.0, null)]                    // only half set
+    [InlineData(30.0, 12.0)]                    // wider than the laser reaches
+    [InlineData(0.0, 12.0)]
+    public void A_bed_that_cannot_be_used_leaves_the_files_size(double? width, double? depth)
+    {
+        LaserSettings settings = new();
+        new LocalState { BedWidthInches = width, BedDepthInches = depth }.ApplyTo(settings);
+
+        Assert.Equal(597, settings.WorkspaceWidthMm);
+        Assert.Equal(410, settings.WorkspaceHeightMm);
+    }
+
+    [Fact]
+    public void The_bed_size_is_saved_and_comes_back()
+    {
+        Assert.True(new LocalState { BedWidthInches = 24.5, BedDepthInches = 12 }.Save(StatePath));
+        LocalState loaded = LocalState.Load(StatePath);
+
+        Assert.Equal(24.5, loaded.BedWidthInches);
+        Assert.Equal(12, loaded.BedDepthInches);
     }
 }

@@ -60,8 +60,8 @@ XML. One root element, then settings, layers, and shapes as siblings.
   converter adds a note for that, because the drawing's place on the table
   may then be wrong. Other names are not judged. Not yet seen: a file saved
   after a device was set up. Older files in the sample set have no such attribute.
-- `MirrorX` / `MirrorY` describe the device origin at save time. They decide
-  which corner the drawing is read from (D50). See "Coordinates".
+- `MirrorX` / `MirrorY` describe the device origin at save time, and decide
+  which corner the drawing is measured from (D51, D55). See "Coordinates".
 - `Thumbnail` holds a small picture of the drawing as LightBurn drew it when the
   file was saved: a PNG (256 x 256 in Chris's file), base64-coded in the
   `Source` attribute. LaserSend shows it. It includes every layer, whether or
@@ -79,14 +79,24 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 | `index` | layer number; shapes point at it with `CutIndex` | lookup key |
 | `name` | `C00`, `C02`, or whatever the user typed | pen name in the report |
 | `maxPower` | Max Power, percent | pen power |
-| `speed` | Speed, always mm/s whatever units LightBurn shows | pen speed: percent of the laser's 1067 mm/s, clamped to 0.1 .. 100 (decisions D53) |
+| `speed` | Speed, always mm/s whatever units LightBurn shows | pen speed: percent of the laser's 1067 mm/s, clamped to 0.1 .. 100 (decisions D48) |
 | `numPasses` | Passes | repeat count |
 | `priority` | position in LightBurn's layer list | order of pens |
 | `doOutput` | the Output switch, `0` = off | layer skipped with a note |
 | `SubLayer` children | extra sub-layers | ignored with a note; only the main settings are used |
+| `interval` | Line Interval, mm. Left out when it is the default 0.1 mm (254 DPI) | Fill / Offset Fill layers: job DPI = 25.4 / interval, see D50 |
+| `enablePPI`, `PPI` | PPI switch (`1` = on, default off) and pulses per inch (default 200) | flagged when on; the job always runs on PPI Auto |
+| `overrideFrequency`, `frequency` | frequency switch (default off) and Hz (default 20000) | flagged when on |
 
-Not used: `minPower`, line interval, scan angle, overscan, kerf, tabs, air
-assist, and everything else. See [decisions.md](decisions.md) D6 to D12 for why.
+LightBurn writes a setting only when it differs from the default (Chris's
+2.2.02 files have no `interval` on their Fill layer). Older files write every
+setting on every layer. The names and defaults for `interval`, `PPI` and
+`frequency` come from public sample files and LightBurn's posted settings
+struct; none of Chris's files has them set yet. Image layers have their own
+`dpi`; Fill layers do not.
+
+Not used: `minPower`, scan angle, overscan, kerf, tabs, air assist, and
+everything else. See [decisions.md](decisions.md) D6 to D12, D48 and D50 for why.
 
 **Layer colors.** A layer's color is not stored in the file. LightBurn's palette
 is fixed, so the layer number decides it: 00 black, 01 blue, 02 red, 03 green
@@ -190,9 +200,9 @@ Skipped and counted in a note ("Skipped 2 shape(s) of unknown type ...").
 - Millimetres, exactly as LightBurn shows them.
 - Measured from the device's origin corner. With a bottom-left origin, Y goes
   up. The laser's job format is top-left origin, Y down.
-- `LightBurnConverter.ToPagePixels` flips according to the corner the file was saved for
-  (`OriginOf`, from the mirror flags) and the workspace size from `pattern.json`
-  (default 597 x 410 mm):
+- `LightBurnConverter.ToPagePixels` flips according to the corner the file was
+  saved for (`LightBurnConverter.OriginOf`, from `MirrorX` / `MirrorY`) and the
+  bed size (`pattern.json`, or the Settings page; default 597 x 410 mm):
 
 ```
 page_x = (origin on the right  ? width  - x : x) * dpi / 25.4
@@ -201,8 +211,8 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
 
 - This is an assumption, not a verified fact. The sample files were saved with
   no real device ("No Machine"). The first job on the laser will show whether
-  the default is right. (Written when the corner was a setting. Since D50 it
-  is read from the file.)
+  the default is right. (Written when the corner was a setting. Since D51 and
+  D55 it is read from the file.)
 - Whether the saved coordinates change when `MirrorX` / `MirrorY` are set is
   not settled. That is why the reader only warns.
 - One observation, 2026-12-03, from a screenshot (the file itself was not read):
@@ -227,17 +237,17 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
   warns only when the file's flags disagree with the setting. Neither flag set
   is taken as "saved for front left"; any flag set as "some other corner".
   Seen since (D47's files): back left saves `MirrorY="True"`, `MirrorX="False"`.
-- Changed on 2026-12-08 (decisions D48): dad wants the origin at the front
+- Changed on 2026-12-08 (decisions D53): dad wants the origin at the front
   left, so `bottomLeft` is the default again. Y is then measured up from the
-  front edge and turned over across the table's depth (410 mm since D51). The warning works the
+  front edge and turned over across the table's depth (410 mm since D56). The warning works the
   same way round: a file with a mirror flag is now the one that gets it.
   Still not cut, so the position on the table is still an assumption.
-- Changed again the same day (decisions D50): the corner is no longer a
+- Changed again the same day (decisions D55): the corner is no longer a
   setting at all. It is read from the flags of each file:
 
   | `MirrorX` | `MirrorY` | Corner | Evidence |
   |---|---|---|---|
-  | False | False | front left | Real files (saved with "No Machine") |
+  | False | False | front left | Real files (saved with "No Machine"); the device exported for dad (`lightburn/Mercury.lbzip`) |
   | False | True | back left | Real files (Chris's device, 2026-12-04) |
   | True | False | front right | Inferred from the pattern. Never seen. The job gets a note |
   | True | True | back right | Inferred from the pattern. Never seen. The job gets a note |
@@ -247,6 +257,8 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
   LightBurn saved in the file, including TEST reading backwards, which is how
   that drawing looked on LightBurn's screen. So for the two corners seen, the
   job matches LightBurn's screen.
+- Made again on 2026-12-15 (decisions D51), on a build that did not have the
+  change above yet, after dad's front-left file went to the wrong place.
 
 ## From shapes to laser work
 
@@ -312,18 +324,28 @@ LightBurn (below).
 - **`GET /api/project`** returns `filename`, `modified`, `shape_count`, and (with
   a project loaded) `units` (`distance`, `speed`), `workspace` (`machine_size`,
   `workpiece_size`, `workpiece_offset`, each an `x`/`y` pair, and `machine_view`)
-  and `device` (`name`, `supports_z`). The specification says distances are in
-  the person's display units. **Observed on LightBurn 2.2.02: `machine_size` is
-  in millimetres even when `units.distance` names inches.** We use `filename`,
+  and `device` (`name`, `supports_z`). The current specification says
+  `workspace` is "always in mm" and that `units.distance` is a translated UI
+  label. **Observed on LightBurn 2.2.02: `machine_size` is in millimetres even
+  when `units.distance` names inches**, which agrees. We use `filename`,
   `modified`, `shape_count`, `device.name`, and `workspace.machine_size` read as
-  millimetres, for the machine setup check (decisions D37).
+  millimetres, for the machine setup check (decisions D37). `units.speed` is a
+  fallback for the speed unit (below); the spec gives it no fixed list.
+- **`GET /api/units`** (capability `state`) returns
+  `{ "units": "mm/min", "distance_units": "mm" }`. `units` is the speed unit,
+  one of `mm/s`, `mm/min`, `in/s`, `in/min`; `distance_units` is `mm` or `in`.
+  Used to show speeds and sizes the way LightBurn shows them (decisions D49).
+- **Capabilities are fixed per pairing.** To get more, an application pairs
+  again and the person sees a new dialog. We ask for `project` and `state`.
 - **Nothing in the API mentions windows, instances, documents or pages.** The
   port is fixed, so with two LightBurn windows open only one can be answering,
   and the API does not say which. That is why following stops when more than
   one LightBurn is running (decisions D40).
-- **Nothing reports the device's origin corner.** `/api/status` (capability
-  `state`, which we do not ask for) adds only `connected`, `device_name`,
-  `supports_z` and `supports_overrides`.
+- **Nothing in 2.2.x reports the device's origin corner.** `/api/status` adds
+  only `connected`, `device_name`, `supports_z` and `supports_overrides`. The
+  spec after 2.2 adds `GET /api/shapes`, whose `axes`, `page` and `page_count`
+  would give the origin corner and the current page; not in 2.2.02 as far as
+  the changelog shows.
 - **Failures:** every authorization problem is a bare `401`, on purpose, whatever
   the cause. The remedy is always to pair again. Connection refused means
   LightBurn is not running.
@@ -336,7 +358,8 @@ Not documented, so not known: whether `filename` includes the folder, what the
 unit name for inches is, what `workspace` and `device` hold when no device is
 set up, and whether the API has to be switched on somewhere first.
 `mercury lightburn` prints exactly what LightBurn reports for the file name and
-the machine.
+the machine, and then LightBurn's raw answers to `/api/project`, `/api/units`,
+`/api/status` and `/api/layers`.
 
 Seen working on Chris's PC on 2026-12-03 (LightBurn 2.2.02): pairing,
 following a saved file (found on disk), and the device's name and size.

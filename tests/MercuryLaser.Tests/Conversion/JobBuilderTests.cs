@@ -144,7 +144,7 @@ public class JobBuilderTests
             () => Build(CutPen("a", left: 12000, top: 100, size: 1000)));
 
         Assert.Contains("609.6 to 660.4 mm across", error.Message);
-        Assert.Contains($"off the {MercuryMachine.TableXmm} x {MercuryMachine.TableYmm} mm table", error.Message);
+        Assert.Contains("off the 597 x 410 mm bed", error.Message);
     }
 
     [Fact]
@@ -183,5 +183,38 @@ public class JobBuilderTests
         PenWork idle = new() { Name = "idle", Power = 10, Speed = 10 };
 
         Assert.Throws<InvalidOperationException>(() => Build(idle));
+    }
+
+    private static LaserSettings SmallBed() => new() { WorkspaceWidthMm = 20 * 25.4, WorkspaceHeightMm = 12 * 25.4 };
+
+    [Fact]
+    public void Work_past_the_front_of_a_smaller_bed_is_refused()
+    {
+        // 7000 px at 500 DPI is 355.6 mm down: on the machine, but past a 12 inch bed.
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => Build(SmallBed(), CutPen("a", left: 100, top: 7000, size: 100)));
+
+        Assert.Contains("off the 508 x 304.8 mm bed", error.Message);
+        Assert.Contains("check the bed size in Settings", error.Message);
+    }
+
+    [Fact]
+    public void The_picture_is_the_bed_in_use()
+    {
+        JobPicture picture = Build(SmallBed(), CutPen("a", left: 100, top: 100, size: 100)).Picture!;
+
+        Assert.Equal(508, picture.TableWidthMm, 6);
+        Assert.Equal(304.8, picture.TableHeightMm, 6);
+    }
+
+    [Fact]
+    public void A_bed_bigger_than_the_machine_is_held_to_what_the_head_reaches()
+    {
+        LaserSettings tooBig = new() { WorkspaceWidthMm = 900, WorkspaceHeightMm = 900 };
+
+        JobPicture picture = Build(tooBig, CutPen("a", left: 100, top: 100, size: 100)).Picture!;
+        Assert.Equal(597, picture.TableWidthMm);
+        Assert.Equal(410, picture.TableHeightMm);
+        Assert.Throws<InvalidOperationException>(() => Build(tooBig, CutPen("a", left: 100, top: 9500, size: 100)));
     }
 }
