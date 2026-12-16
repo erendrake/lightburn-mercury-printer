@@ -186,7 +186,7 @@ public sealed class SendLogTests : IDisposable
         Assert.Equal(SendLog.JobsKept, Directory.GetFiles(jobs, "*.prn").Length);
         Assert.Equal(SendLog.JobsKept, Directory.GetFiles(jobs, "*.txt").Length);
         Assert.Empty(Directory.GetFiles(jobs, "*_Job0.prn"));                              // the oldest went
-        Assert.Equal(1, Directory.GetFiles(jobs, $"*_Job{SendLog.JobsKept + 4}.prn").Length);  // the newest stayed
+        Assert.Single(Directory.GetFiles(jobs, $"*_Job{SendLog.JobsKept + 4}.prn"));           // the newest stayed
         Assert.Equal(SendLog.JobsKept + 5, log.Read().Count);                              // the log keeps every line
     }
 
