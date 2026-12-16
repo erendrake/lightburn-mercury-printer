@@ -11,13 +11,14 @@ public static class DrawingConverter
     /// Converts a file, choosing the reader by its extension: a LightBurn project
     /// (.lbrn2) or an XPS printout (.oxps / .xps).
     /// </summary>
-    public static LaserJob ConvertFile(LaserSettings settings, string path)
+    /// <param name="units">The units LightBurn shows speeds and sizes in, for the report. Null means mm/s and mm.</param>
+    public static LaserJob ConvertFile(LaserSettings settings, string path, DisplayUnits? units = null)
     {
         string extension = Path.GetExtension(path).ToLowerInvariant();
         return extension switch
         {
             ".lbrn2" or ".lbrn" => LightBurnConverter.Convert(
-                settings, LbrnReader.Read(path), Path.GetFileNameWithoutExtension(path)),
+                settings, LbrnReader.Read(path), Path.GetFileNameWithoutExtension(path), units),
             ".oxps" or ".xps" => XpsConverter.Convert(settings, XpsReader.Read(path)),
             _ => throw new NotSupportedException(
                 $"Don't know how to read \"{extension}\" files. Use a LightBurn .lbrn2 file or an XPS printout."),

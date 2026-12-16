@@ -47,7 +47,7 @@ Why: one place to look, and it is the place dad is learning anyway.
 Cost: at most 16 layers with output per job (the laser has 16 pens). Sub-layers
 are ignored with a note.
 
-### D7. LightBurn's speed number is used as a percent (Chris)
+### D7. LightBurn's speed number is used as a percent (Chris) [replaced by D48]
 LightBurn stores speed in mm/s. We use the number as 0.1 to 100 percent, the
 same scale as the old driver. Chris: "0-100 being both speed and power should be
 fine. The other alternative is to measure speed."
@@ -141,7 +141,7 @@ Choices inside this:
   is ticked, because the first contact makes LightBurn show a permission dialog.
   The choice is remembered. Opening or dropping a file by hand unticks it.
 - **Least access.** We ask for the read-only `project` capability and nothing
-  else. LightBurn's documentation notes that `project` also covers the camera
+  else. (Widened by D49 to `project` and `state`, both read-only.) LightBurn's documentation notes that `project` also covers the camera
   overlay image; we never request it.
 - **The secret is per person, per computer.** Stored in the user's application
   data folder (`LaserSend/state.json`), not in `pattern.json` and not in the repo.
@@ -501,3 +501,69 @@ real file has gone through it. The same holds for the queue finder (D45) and
 the made-up-queue step (D42), which have not met the real print server.
 Also learned from these files: a device with its origin at back left saves
 `MirrorY="True"` and `MirrorX="False"`.
+
+### D48. LightBurn speeds are real speeds (Chris)
+Replaces D7. LightBurn has no percent unit for speed, only per second or per
+minute, and its file always stores millimetres per second. So the layer's
+speed is now read as what LightBurn says it is, and turned into the laser's
+percent: `percent = mm/s / 1067 x 100`.
+- **Where 1067 comes from:** the old driver's `SPEED_MAX = 1067` in
+  `GL358_MER.ini`. Chris asked for it to be checked first. The original
+  Mercury's manual agrees twice: "The maximum engraving speed of LaserPro
+  Mercury is 1066 mm/sec (42 inch/sec)" and, in the specification, "Speed
+  Control: Adjustable from 0.1% to 100% of 42 inch/sec". 42 x 25.4 = 1066.8.
+  The Mercury II and III documents say the same.
+- **What it fixes:** under D7, a LightBurn set to mm/min stored 50 as 0.83 and
+  we sent 0.8% without a word. Now the display unit does not matter.
+- **Limits:** a speed above 1067 mm/s is sent as 100% with a note. A speed
+  below half the smallest step (0.1% = 1.07 mm/s) is sent as 0.1% with a
+  note. Steps are 0.1%, about 1.07 mm/s or 64 mm/min.
+- **Shown:** the pen list has both numbers, mm/s as in LightBurn and the
+  percent the laser's own panel shows.
+- **Not changed:** `pattern.json` pens and the test pattern still take
+  percent. They are the old driver's numbers and have no LightBurn behind
+  them.
+- **Honest limits:** nobody has measured the head. The manual describes 100%
+  as the speed the motion system travels when cutting or engraving straight,
+  so curves and short cut lines run slower than the number.
+  Whether percent is linear in between is the driver's own assumption (its
+  run-up formula), not something seen. LightBurn's time estimates know
+  nothing about this laser.
+- **Cost:** GCC's material tables and the old driver's settings are in
+  percent. Multiply by 10.67 for mm/s, or by 640 for mm/min. Files saved
+  under D7 need their speeds retyped: 100 used to mean full speed and is now
+  9.4%.
+
+### D49. Speeds shown in LightBurn's own units (Chris)
+D48 made speeds real but showed them in mm/s. LightBurn can show speeds in
+mm/s, mm/min, in/s or in/min, and Chris asked for Laser Send to follow it.
+- **Source:** `GET /api/units`, `"units"`, a fixed list of those four names.
+  LightBurn's spec calls it "strictly the speed unit and always accurate"
+  (fixed in 2.2.00 RC4; earlier builds said mm/s for in/s).
+- **Cost:** `/api/units` needs the `state` capability, so pairing now asks for
+  `project` and `state`. Both are read-only; `state` also covers position,
+  jog settings and events, which we do not use. A pairing's capabilities can't
+  be widened, so existing pairings keep working as they are, and a new pairing
+  shows one dialog listing both.
+- **Fallback for an older pairing:** `/api/units` answers it with 401. Then
+  the `speed` label in `/api/project`'s `units` is used, but only when it is
+  one of the four names. The spec gives that label no fixed list (its distance
+  label is translated), so anything else means mm/s.
+- **Only the display changes.** The job comes from the file's mm/s whatever
+  the unit. The report, the notes, and the window's speed column use the unit;
+  the window shows the file again if the unit changes, and remembers the last
+  unit for files opened without following. `mercury convert` stays in mm/s;
+  `mercury lightburn` prints the unit.
+- **Distances too (added after the first version):** the same answer carries
+  `distance_units` (`mm` or `in`), so sizes in the report, the notes and the
+  machine-size warning follow it. The fallback is `/api/project`'s
+  `units.distance`, taken when it reads mm, in, inch or inches (seen as `in` on
+  Chris's PC). The two parts are independent: a part LightBurn does not name
+  stays mm/s or mm. The test pattern stays in mm, like its settings.
+- **`mercury lightburn` prints LightBurn's raw answers** to `/api/project`,
+  `/api/units`, `/api/status` and `/api/layers`, so the values we do not read
+  yet (`workpiece_size`, `workpiece_offset`, `machine_view`, `supports_z`,
+  `shape_count`, the layer list) can be judged on a real LightBurn before any
+  of them is used.
+- **Not seen yet:** any of this against a real LightBurn. See testing.md.
+

@@ -151,6 +151,10 @@ more than one LightBurn page is refused (D40, rebuilt on real files in D47:
 pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
 (built without ever seeing those pages). Before sending, the window shows the
 job drawn on the table, flags skipped work, asks once about unsaved changes or
-a repeat send, and logs every send (D46). About 570 unit tests
-pass through a stand-in runner; `dotnet test` itself has not been run yet.
+a repeat send, and logs every send (D46). A LightBurn layer's speed is a real
+speed (D48): the file stores mm/s, and 1067 mm/s (the driver's SPEED_MAX and
+the manual's 42 inch/sec) is the laser's 100%. `pattern.json` pens and the test
+pattern stay in percent. Speeds and sizes are shown in LightBurn's own units, read
+from its API (D49; pairing asks for `project` and `state`). About 615 unit tests pass
+under `dotnet test` on a Mac (test project only); not yet run on Windows.
 Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.

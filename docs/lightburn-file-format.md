@@ -79,7 +79,7 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 | `index` | layer number; shapes point at it with `CutIndex` | lookup key |
 | `name` | `C00`, `C02`, or whatever the user typed | pen name in the report |
 | `maxPower` | Max Power, percent | pen power |
-| `speed` | Speed as stored, mm/s | pen speed **as a percent**, clamped to 0.1 .. 100 |
+| `speed` | Speed, always mm/s whatever units LightBurn shows | pen speed: percent of the laser's 1067 mm/s, clamped to 0.1 .. 100 (decisions D48) |
 | `numPasses` | Passes | repeat count |
 | `priority` | position in LightBurn's layer list | order of pens |
 | `doOutput` | the Output switch, `0` = off | layer skipped with a note |
@@ -234,7 +234,8 @@ Done in `LightBurnConverter.Convert(settings, project, name)`:
    `Tool` layers are dropped. Output-off and `Image` layers are dropped with a
    note.
 2. Each remaining layer becomes a pen: power = `maxPower` clamped to 0 .. 100,
-   speed = `speed` clamped to 0.1 .. 100, passes = `numPasses`.
+   speed = `speed` / 1067 x 100 clamped to 0.1 .. 100 (with a note when it
+   had to be clamped), passes = `numPasses`.
 3. `Cut` layer: every sub-path is a cut.
 4. `Scan` / `Offset` layer: all closed sub-paths together are one even-odd fill.
    Open sub-paths are skipped with a note.
@@ -289,18 +290,28 @@ LightBurn (below).
 - **`GET /api/project`** returns `filename`, `modified`, `shape_count`, and (with
   a project loaded) `units` (`distance`, `speed`), `workspace` (`machine_size`,
   `workpiece_size`, `workpiece_offset`, each an `x`/`y` pair, and `machine_view`)
-  and `device` (`name`, `supports_z`). The specification says distances are in
-  the person's display units. **Observed on LightBurn 2.2.02: `machine_size` is
-  in millimetres even when `units.distance` names inches.** We use `filename`,
+  and `device` (`name`, `supports_z`). The current specification says
+  `workspace` is "always in mm" and that `units.distance` is a translated UI
+  label. **Observed on LightBurn 2.2.02: `machine_size` is in millimetres even
+  when `units.distance` names inches**, which agrees. We use `filename`,
   `modified`, `shape_count`, `device.name`, and `workspace.machine_size` read as
-  millimetres, for the machine setup check (decisions D37).
+  millimetres, for the machine setup check (decisions D37). `units.speed` is a
+  fallback for the speed unit (below); the spec gives it no fixed list.
+- **`GET /api/units`** (capability `state`) returns
+  `{ "units": "mm/min", "distance_units": "mm" }`. `units` is the speed unit,
+  one of `mm/s`, `mm/min`, `in/s`, `in/min`; `distance_units` is `mm` or `in`.
+  Used to show speeds and sizes the way LightBurn shows them (decisions D49).
+- **Capabilities are fixed per pairing.** To get more, an application pairs
+  again and the person sees a new dialog. We ask for `project` and `state`.
 - **Nothing in the API mentions windows, instances, documents or pages.** The
   port is fixed, so with two LightBurn windows open only one can be answering,
   and the API does not say which. That is why following stops when more than
   one LightBurn is running (decisions D40).
-- **Nothing reports the device's origin corner.** `/api/status` (capability
-  `state`, which we do not ask for) adds only `connected`, `device_name`,
-  `supports_z` and `supports_overrides`.
+- **Nothing in 2.2.x reports the device's origin corner.** `/api/status` adds
+  only `connected`, `device_name`, `supports_z` and `supports_overrides`. The
+  spec after 2.2 adds `GET /api/shapes`, whose `axes`, `page` and `page_count`
+  would give the origin corner and the current page; not in 2.2.02 as far as
+  the changelog shows.
 - **Failures:** every authorization problem is a bare `401`, on purpose, whatever
   the cause. The remedy is always to pair again. Connection refused means
   LightBurn is not running.
@@ -313,7 +324,8 @@ Not documented, so not known: whether `filename` includes the folder, what the
 unit name for inches is, what `workspace` and `device` hold when no device is
 set up, and whether the API has to be switched on somewhere first.
 `mercury lightburn` prints exactly what LightBurn reports for the file name and
-the machine.
+the machine, and then LightBurn's raw answers to `/api/project`, `/api/units`,
+`/api/status` and `/api/layers`.
 
 Seen working on Chris's PC on 2026-12-03 (LightBurn 2.2.02): pairing,
 following a saved file (found on disk), and the device's name and size.

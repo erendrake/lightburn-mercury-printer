@@ -41,6 +41,15 @@ internal sealed class FakeLightBurnApi : HttpMessageHandler
             }
             """);
 
+    /// <summary>
+    /// Answers each path (for example "/api/units") with its own status and JSON, the way
+    /// LightBurn answers different calls. Any other path gets 404.
+    /// </summary>
+    public static FakeLightBurnApi ByPath(params FakeAnswer[] answers) =>
+        new(request => answers.FirstOrDefault(a => a.Path == request.Path) is FakeAnswer answer
+            ? new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Json, Encoding.UTF8, "application/json") }
+            : new HttpResponseMessage(HttpStatusCode.NotFound));
+
     /// <summary>Behaves as if nothing is listening: LightBurn is closed.</summary>
     public static FakeLightBurnApi NotListening() =>
         new(_ => throw new HttpRequestException("Connection refused"));

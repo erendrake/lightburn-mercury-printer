@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using MercuryLaser.Conversion;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Tests.Support;
 
@@ -60,8 +61,79 @@ public class LightBurnApiClientTests
             """;
         using LightBurnApiClient client = ClientFor(FakeLightBurnApi.Answering(HttpStatusCode.OK, Answer));
 
-        Assert.Equal(new OpenProjectInfo("sign.lbrn2", false, 2, new LightBurnDeviceInfo("Mercury", 635, 458, "mm")),
+        Assert.Equal(new OpenProjectInfo("sign.lbrn2", false, 2, new LightBurnDeviceInfo("Mercury", 635, 458, "mm"),
+                                         DisplayUnits.Default),
                      client.GetOpenProject(Secret));
+    }
+
+    [Theory]
+    [InlineData("mm/s")]
+    [InlineData("mm/min")]
+    [InlineData("in/s")]
+    [InlineData("in/min")]
+    public void GetUnits_reads_the_units_LightBurn_shows(string units)
+    {
+        // The shape in LightBurn's docs/openapi.yaml: "units" is speed, "distance_units" is distance.
+        FakeLightBurnApi api = FakeLightBurnApi.ByPath(
+            new FakeAnswer("/api/units", HttpStatusCode.OK, $$"""{ "units": "{{units}}", "distance_units": "in" }"""));
+        using LightBurnApiClient client = ClientFor(api);
+
+        DisplayUnits? read = client.GetUnits(Secret);
+        Assert.Equal(units, read?.Speed.Label);
+        Assert.Equal(DistanceUnit.Inches, read?.Distance);
+        Assert.Equal("GET", api.Requests.Single().Method);
+        Assert.StartsWith("Bearer ", api.Requests.Single().Authorization);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "{}")]                     // an older pairing without "state"
+    [InlineData(HttpStatusCode.OK, """{ "units": "furlongs/fortnight" }""")]
+    [InlineData(HttpStatusCode.OK, """{ "distance_units": "cubits" }""")]
+    [InlineData(HttpStatusCode.OK, "not json")]
+    public void GetUnits_is_null_rather_than_a_guess_or_an_error(HttpStatusCode status, string json)
+    {
+        using LightBurnApiClient client = ClientFor(FakeLightBurnApi.ByPath(new FakeAnswer("/api/units", status, json)));
+
+        Assert.Null(client.GetUnits(Secret));
+    }
+
+    [Fact]
+    public void GetUnits_keeps_the_part_it_knows_and_leaves_the_other_at_millimetres()
+    {
+        using LightBurnApiClient client = ClientFor(FakeLightBurnApi.ByPath(
+            new FakeAnswer("/api/units", HttpStatusCode.OK, """{ "distance_units": "in" }""")));
+
+        Assert.Equal(new DisplayUnits(SpeedUnit.MillimetresPerSecond, DistanceUnit.Inches), client.GetUnits(Secret));
+    }
+
+    [Fact]
+    public void The_projects_distance_label_inches_is_taken_when_its_speed_label_is_not_known()
+    {
+        // Seen on Chris's PC: units.distance "in". What units.speed holds there is not known yet.
+        const string Answer = """{ "filename": "a.lbrn2", "units": { "distance": "in", "speed": "?" } }""";
+        using LightBurnApiClient client = ClientFor(FakeLightBurnApi.Answering(HttpStatusCode.OK, Answer));
+
+        Assert.Equal(new DisplayUnits(SpeedUnit.MillimetresPerSecond, DistanceUnit.Inches), client.GetOpenProject(Secret).Units);
+    }
+
+    [Fact]
+    public void GetRawAnswer_gives_the_status_and_body_exactly_as_sent()
+    {
+        const string Body = """{ "connected": false, "supports_z": true }""";
+        FakeLightBurnApi api = FakeLightBurnApi.ByPath(new FakeAnswer("/api/status", HttpStatusCode.OK, Body));
+        using LightBurnApiClient client = ClientFor(api);
+
+        Assert.Equal("200 " + Body, client.GetRawAnswer(Secret, "api/status"));
+        Assert.Equal("GET", api.Requests.Single().Method);
+    }
+
+    [Fact]
+    public void A_project_speed_label_that_is_not_a_known_unit_is_ignored()
+    {
+        const string Answer = """{ "filename": "a.lbrn2", "units": { "distance": "Millimètres", "speed": "mm/sec" } }""";
+        using LightBurnApiClient client = ClientFor(FakeLightBurnApi.Answering(HttpStatusCode.OK, Answer));
+
+        Assert.Null(client.GetOpenProject(Secret).Units);
     }
 
     [Theory]
@@ -188,7 +260,7 @@ public class LightBurnApiClientTests
 
         using JsonDocument body = JsonDocument.Parse(request.Body);
         Assert.Equal("Laser Send", body.RootElement.GetProperty("application_name").GetString());
-        Assert.Equal(new List<string?> { "project" },
+        Assert.Equal(new List<string?> { "project", "state" },
                      body.RootElement.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToList());
     }
 

@@ -55,7 +55,9 @@ public class RealLightBurnFileTests
 
         // These numbers are from the conversion whose decoded picture was compared with the
         // drawing on 2026-12-03. If they change, look at the picture again (tools/render_job.py).
-        Assert.Equal(44220, job.Bytes.Length);              // includes the 19-character job name
+        // The length was 44220 until 2026-12-08, when the layers' 100 mm/s became speed 9.4%
+        // instead of 100%: a slower pen gets less run-up on each row. Picture looked at again then.
+        Assert.Equal(43466, job.Bytes.Length);              // includes the 19-character job name
         Assert.Equal(new List<int> { 3, 1, 2 }, decoded.PenSelections);
         Assert.Equal(1001, decoded.Rows.Count);
         Assert.Equal(8, decoded.Cuts.Count);
@@ -98,9 +100,9 @@ public class RealLightBurnFileTests
     {
         string report = DrawingConverter.ConvertFile(AsSaved(), FilePath).Report;
 
-        Assert.Contains("  1  C00         Line        20    100       1  cut 1 path(s)", report);
-        Assert.Contains("  2  C02         Line        20    100       1  cut 1 path(s)", report);
-        Assert.Contains("  3  C03         Fill        20    100       1  engrave 84.4 x 76.5 mm", report);
+        Assert.Contains("  1  C00         Line        20     100      9.4       1  cut 1 path(s)", report);
+        Assert.Contains("  2  C02         Line        20     100      9.4       1  cut 1 path(s)", report);
+        Assert.Contains("  3  C03         Fill        20     100      9.4       1  engrave 84.4 x 76.5 mm", report);
         Assert.Contains("Drawing: 84.3 x 127.2 mm, top-left corner at 107.8, 294.4 mm from the laser's home corner. 500 DPI.", report);
     }
 }
