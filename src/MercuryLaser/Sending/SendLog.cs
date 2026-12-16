@@ -124,8 +124,11 @@ public sealed class SendLog(string folder, Func<DateTimeOffset>? clock = null)
     /// <summary>The drawing's name with anything that cannot be in a file name taken out.</summary>
     private static string SafeName(string file)
     {
-        // Split on both kinds of slash by hand, so a Windows path is handled the same everywhere.
-        string name = Path.GetFileNameWithoutExtension(file[(file.LastIndexOfAny(['/', '\\']) + 1)..]);
+        // Split on both kinds of slash and drop the extension by hand, so every name is handled the
+        // same everywhere. Path.GetFileNameWithoutExtension would read "a:b" as drive "a:" on Windows.
+        string name = file[(file.LastIndexOfAny(['/', '\\']) + 1)..];
+        int dot = name.LastIndexOf('.');
+        if (dot > 0) name = name[..dot];
         char[] cleaned = name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray();
         string safe = new string(cleaned).Trim('-');
         if (safe.Length > 40) safe = safe[..40];
