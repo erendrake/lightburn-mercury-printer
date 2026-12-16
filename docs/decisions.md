@@ -679,3 +679,30 @@ LightBurn says it is, and turned into the laser's percent:
   about 107 mm/s for the outline. On that wood, engraving at 25% speed and
   below (about 270 mm/s) with power 40 or more burned too much to be useful,
   and LightBurn's own default of 100 mm/s is 9.4%: slow, and hot.
+
+### D54. A LightBurn device ships in the repo (Chris)
+Without a device, LightBurn saves files as "No Machine" and Laser Send warns
+about each one. Chris asked how hard a real Mercury device would be. He made
+one in LightBurn 2.2.02 (Create Manually, type None, 597 x 410 mm, origin
+front left), exported it from the Devices window, and it is in the repo as
+`lightburn/Mercury.lbzip`. Dad drags it into LightBurn once.
+- **What the file is:** LightBurn calls it a User Bundle. It is a zip with
+  `LightBurnSoftware.json` (a manifest: one "import-device" entry with the
+  device's name and an `icon` of `protocol:No Machine`) and a `.lbdev` file
+  (the device as JSON: `DisplayName`, `Width`, `Height`, `MirrorX`, `MirrorY`,
+  `Type`, and window layout settings).
+- **Kept in step by a test:** `DeviceBundleTests` reads the file and compares
+  its size with `MercuryMachine` and its mirror flags with front left. Change
+  the table and the test fails until the device is exported again.
+- **A logo needs LightBurn's blessing.** A banner image, a custom device icon
+  and a menu of links come with a Vendor Bundle (`.lbvendor`). LightBurn's
+  documentation says exporting one needs a licence with a Vendor flag, from
+  their support. The manifest's `icon` field suggests where an image would be
+  named, but the form a custom one takes is not documented and not tried.
+  If it is ever done, use Laser Send's own icon (`assets/`), not GCC's
+  Mercury logo.
+- **Seen in the file, not acted on:** `RestAppApiEnabled` is false and
+  `RestAppApiPort` is 0 in this device. That looks like the switch for the
+  local API that Follow LightBurn uses. If Follow LightBurn does not connect
+  on a PC set up from this bundle, look there first.
+Not verified: nobody has imported this file into another LightBurn yet.

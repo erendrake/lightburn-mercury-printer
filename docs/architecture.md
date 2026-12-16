@@ -11,6 +11,7 @@ the namespace.
     tools/render_job.py          decode a job to a summary and a picture
     tools/make_icon.py           draws the LaserSend icon
     assets/                      the icon as one PNG per size (16 to 256)
+    lightburn/Mercury.lbzip      the LightBurn device to import: a zip with a manifest and the device as JSON
     pattern.json                 settings, copied beside each program by the build
     .editorconfig                style rules
     Directory.Build.props        settings shared by every project

@@ -41,11 +41,17 @@ of this and stays off the internet.
      (`host`, `lprQueue`, `sendMethod` there are used only until the Settings
      page is saved once). Leave the rest of `pattern.json` alone unless the
      on-site test says otherwise.
-4. **LightBurn device.** LightBurn's API cannot create a device, so this is done
-   by hand once. Afterwards, export the device from LightBurn's Devices window
-   and keep the file, so the next PC can import it instead of repeating this.
-   Create a device manually (LightBurn will not find the laser, and does not
-   need to):
+4. **LightBurn device.** Drag `lightburn/Mercury.lbzip` from this repo into
+   LightBurn's window and click Import. That adds a device called Mercury with
+   the right size and origin, and files saved with it no longer say "No
+   Machine". (LightBurn 2.0 or newer. The file is a device Chris exported from
+   LightBurn 2.2.02 on 2026-12-08; importing it on another PC has not been
+   tried yet.)
+
+   To make one by hand instead, or after the table size changes: create a
+   device manually (LightBurn will not find the laser, and does not need to),
+   then export it from the Devices window and replace the file in the repo.
+   A test compares the file with the table size in the code.
    - work area 597 mm wide, 410 mm high
    - origin at the front left (the bottom left dot in Device Settings). Laser
      Send has no setting for this. It reads the corner from each saved file
