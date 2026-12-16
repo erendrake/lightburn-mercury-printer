@@ -58,6 +58,7 @@ format, the LightBurn file format, architecture, and testing.
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
     assets/                      the icon as one PNG per size
+    lightburn/Mercury.lbzip      the LightBurn device to import (597 x 410 mm, origin front left)
     pattern.json                 settings (print server, DPI, test pattern, workspace)
     docs/                        notes: read these before changing behavior
 
@@ -140,11 +141,15 @@ LaserSend can follow the file open in LightBurn through LightBurn's local API
 does not match the settings (LightBurn reports that size in millimetres even
 when set to inches). The window follows Windows' light or dark setting (seen in
 dark mode). The details panel stays visible: Chris's call, do not hide it.
-The corner LightBurn measures from is read from each file's MirrorX / MirrorY
-flags (D51, after dad's front-left file went to the wrong place), so the
-LightBurn device may use any corner. Right-hand corners are followed with a
-warning because no such file has been seen.
-Check connection opens an LPR job and aborts it to see whether the print server knows the queue; not yet tried
+LightBurn's origin corner is not a setting: it is read from each file's MirrorX /
+MirrorY flags, so the job matches LightBurn's screen and the LightBurn device may
+use any corner (D51, D55; dad uses front left, D53). Right-hand corners are
+followed with a warning because no such file has been seen. The window marks the
+corner on the job picture and names it in the details; that drawing has been
+compiled but not seen running. The table is 597 x 410 mm (D54, D56: width by
+ruler, depth from two test cuts; the old driver says 635 x 458), and that is the
+most the bed size on the Settings page can be. Check connection opens an LPR job
+and aborts it to see whether the print server knows the queue; not yet tried
 on the real box.
 The window has a Settings page for the laser's address, queue name, send
 method and bed size (in inches, D52; the bed drives the LightBurn size check,
@@ -155,13 +160,24 @@ more than one LightBurn page is refused (D40, rebuilt on real files in D47:
 pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
 (built without ever seeing those pages). Before sending, the window shows the
 job drawn on the table, flags skipped work, asks once about unsaved changes or
-a repeat send, and logs every send (D46). A LightBurn layer's speed is a real
-speed (D48): the file stores mm/s, and 1067 mm/s (the driver's SPEED_MAX and
-the manual's 42 inch/sec) is the laser's 100%. `pattern.json` pens and the test
-pattern stay in percent. Speeds and sizes are shown in LightBurn's own units, read
-from its API (D49; pairing asks for `project` and `state`). A LightBurn file's
-DPI comes from its Fill layers' line interval (default 0.1 mm, so 250 DPI); a
-DPI the laser lacks, layers that disagree, and PPI or frequency switched on are
-flagged (D50). About 660 unit tests pass under `dotnet test` on a Mac (test project
-only); not yet run on Windows.
-Nothing has run on the laser. Next step is the on-site test in `docs/testing.md`.
+a repeat send, and logs every send (D46). On 2026-12-08 the command line on a
+Mac sent jobs over LPR to the real print server and they ran on the laser: the
+test pattern on cardboard and wood, a 16-pen grid of fills, and LightBurn-format
+files with filled and outlined lettering. All ran to the end and looked right to
+Chris; per-pen settings do differ. The test pattern takes any grid of powers and
+speeds up to 16 pens. Sending tries again when the print server does not answer,
+but never after job data has started to go out, and writes a diary
+(`activity.log`) beside the send log (D57). A LightBurn layer's speed is a real
+speed (D48): the file stores mm/s, and 1067 mm/s (the driver's SPEED_MAX and the
+manual's 42 inch/sec) is the laser's 100%; not measured. `pattern.json` pens and
+the test pattern stay in percent. Speeds and sizes are shown in LightBurn's own
+units, read from its API (D49; pairing asks for `project` and `state`). A
+LightBurn file's DPI comes from its Fill layers' line interval (default 0.1 mm,
+so 250 DPI); a DPI the laser lacks, layers that disagree, and PPI or frequency
+switched on are flagged (D50). The LightBurn device dad imports is in the repo
+(`lightburn/Mercury.lbzip`, D58). About 705 unit tests pass under `dotnet test`
+on a Mac (point it at the test project, since the window only builds on Windows,
+though it compiles from a Mac with `-p:EnableWindowsTargeting=true`); not yet run
+on Windows. Not done yet: the window has not sent to the laser or been seen with
+the origin mark or the bed size, no file saved by dad's LightBurn has been cut,
+and a LightBurn text object has not been tried. See `docs/testing.md`.

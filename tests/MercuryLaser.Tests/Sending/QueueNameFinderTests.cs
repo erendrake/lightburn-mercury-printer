@@ -126,7 +126,9 @@ public class QueueNameFinderTests
     {
         IOException error = Assert.Throws<IOException>(() => Find(new FakeWebPages { NothingThere = true }));
 
-        Assert.Contains("Could not open the print server's page at http://192.168.1.43/", error.Message);
+        Assert.Equal(
+            "Could not open the print server's page at http://192.168.1.43/. Nothing answered there. " +
+            "Check that the print server is switched on and that the address is right.", error.Message);
     }
 
     [Fact]

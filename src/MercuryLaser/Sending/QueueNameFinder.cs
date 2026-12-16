@@ -91,7 +91,9 @@ public sealed partial class QueueNameFinder : IDisposable
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            throw new IOException($"Could not open the print server's page at {page}: {e.InnerException?.Message ?? e.Message}");
+            // The system's own wording for a failed connection is no help to the person reading it.
+            throw new IOException($"Could not open the print server's page at {page}. Nothing answered there. " +
+                                  "Check that the print server is switched on and that the address is right.");
         }
     }
 

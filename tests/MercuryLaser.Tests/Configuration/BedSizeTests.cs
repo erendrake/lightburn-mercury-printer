@@ -34,20 +34,20 @@ public class BedSizeTests
     }
 
     [Theory]
-    [InlineData(25, 18)]
-    [InlineData(24, 12)]
-    [InlineData(25, 18.03)]                     // 458 mm, the machine's full depth
+    [InlineData(23.5, 16)]
+    [InlineData(20, 12)]
+    [InlineData(23.5, 16.14)]                   // 597 x 410 mm, the bed measured on the laser
     public void A_bed_the_laser_can_reach_is_fine(double width, double depth)
     {
         Assert.Null(BedSize.Mistake(width, depth));
     }
 
     [Theory]
-    [InlineData(25.1, 18)]
-    [InlineData(25, 18.1)]
+    [InlineData(23.6, 16)]
+    [InlineData(23.5, 16.2)]
     public void A_bed_bigger_than_the_laser_reaches_is_refused(double width, double depth)
     {
-        Assert.Equal("The laser can only reach 25 inches wide by 18.03 inches deep. Type a bed that fits in that.",
+        Assert.Equal("The laser can only reach 23.5 inches wide by 16.14 inches deep. Type a bed that fits in that.",
                      BedSize.Mistake(width, depth));
     }
 
@@ -69,8 +69,8 @@ public class BedSizeTests
     [Fact]
     public void Read_gives_both_sizes_when_they_are_fine()
     {
-        Assert.Null(BedSize.Read("24 1/2", "12", out double width, out double depth));
-        Assert.Equal(24.5, width);
+        Assert.Null(BedSize.Read("20 1/2", "12", out double width, out double depth));
+        Assert.Equal(20.5, width);
         Assert.Equal(12, depth);
     }
 }

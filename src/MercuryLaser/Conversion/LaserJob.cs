@@ -16,6 +16,12 @@ public sealed record LaserJob(byte[] Bytes, string Report)
     /// <summary>The drawing's size and where it sits on the table, in one sentence.</summary>
     public string Placement { get; init; } = "";
 
+    /// <summary>
+    /// Which corner of the table the drawing's numbers are measured from, in one sentence.
+    /// Empty when that does not apply (a printout, the test pattern).
+    /// </summary>
+    public string Origin { get; init; } = "";
+
     /// <summary>Everything worth saying about how the file was read, in plain words.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 

@@ -9,8 +9,15 @@ public static class MercuryMachine
     /// <summary>Setting slots in a job. Each holds one speed and one power.</summary>
     public const int Pens = 16;
 
-    public const double TableXmm = 635.0;
-    public const double TableYmm = 458.0;
+    /// <summary>
+    /// The bed on dad's laser, measured on 2026-12-08. The width is by eye with a ruler
+    /// (about 23.5 inches). The depth is from two test cuts: a pattern aimed 20 mm from the
+    /// front edge landed 24 mm from it both times, so the front edge is 410 mm from the
+    /// laser's zero, not the 406 the ruler gave. The old driver's INI says 635 x 458 mm
+    /// (25 x 18 inches), which is larger than the bed that is there.
+    /// </summary>
+    public const double TableXmm = 597.0;
+    public const double TableYmm = 410.0;
 
     /// <summary>The resolutions the old driver offers. Only 500 has been seen in a real job.</summary>
     public static readonly int[] DpiChoices = [1000, 600, 500, 300, 250, 200];

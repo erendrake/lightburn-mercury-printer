@@ -308,6 +308,27 @@ minimum on the last column; lowered to 120. His real printer turned out to sit
 at the laser's address on his own network, behind a login page, which is why
 Check connection had answered at all.
 
+## 19. On site: the Mac, the first real send, and front left
+
+2026-12-08, on dad's network. The .NET 10 and 11 SDKs went onto Chris's Mac and
+`dotnet test` ran for real for the first time: all passed. The library and the
+command line run there as they are. The window does not: Windows Forms.
+The print server was not at 192.168.1.43 but at 192.168.1.28, handed out by
+DHCP. Its status page gave the queue name, `PS-7270EE-P1`. The test pattern
+went over LPR from the Mac, the box counted the job, and the laser's panel
+listed it. Chris deleted it there and a second one was sent, named
+`LowerLeftTest` and placed 20 mm up from the front edge of a 458 mm table.
+Dad asked for the origin at the lower left and Chris agreed (D53).
+Dad then measured the bed with a ruler, about 23.5 x 16 inches, smaller than
+the driver's 25 x 18. The table became 597 x 406 mm everywhere (D54).
+Chris then asked to follow the origin LightBurn saves in each file, with no
+setting to get out of step, and to mark that corner in the window (D55).
+The pattern was run on cardboard (out of focus: two squares showed) and on
+wood (in focus: all squares told apart, but close). Both landed 24 mm from
+the front edge against 20 aimed for, so the depth became 410 mm (D56).
+Not done that day in this session: pressing Start, Check connection, the
+window, a LightBurn file.
+
 ## Corrections Chris made along the way
 
 Kept because they are easy to get wrong again.

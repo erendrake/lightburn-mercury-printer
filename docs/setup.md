@@ -41,27 +41,36 @@ of this and stays off the internet.
      (`host`, `lprQueue`, `sendMethod` there are used only until the Settings
      page is saved once). Leave the rest of `pattern.json` alone unless the
      on-site test says otherwise.
-4. **LightBurn device.** LightBurn's API cannot create a device, so this is done
-   by hand once. Afterwards, export the device from LightBurn's Devices window
-   and keep the file, so the next PC can import it instead of repeating this.
-   Create a device manually (LightBurn will not find the laser, and does not
-   need to):
-   - work area the size of the bed: 635 mm wide, 458 mm high for the full
-     table, or whatever bed is set on Laser Send's Settings page (in inches)
-   - origin at any corner. Laser Send reads the corner from each saved file.
-     Back left (the top left dot in Device Settings) is the laser's own home
-     corner. The left-hand corners have been seen in real files; a file saved
-     for a right-hand corner is followed but gets a warning to check the
-     picture. A drawing made before the origin was changed gets flipped by
-     LightBurn; flip it back there and save it again
+4. **LightBurn device.** Drag `lightburn/Mercury.lbzip` from this repo into
+   LightBurn's window and click Import. That adds a device called Mercury with
+   the right size and origin, and files saved with it no longer say "No
+   Machine". (LightBurn 2.0 or newer. The file is a device Chris exported from
+   LightBurn 2.2.02 on 2026-12-08; importing it on another PC has not been
+   tried yet.)
+
+   To make one by hand instead, or after the table size changes: create a
+   device manually (LightBurn will not find the laser, and does not need to),
+   then export it from the Devices window and replace the file in the repo.
+   A test compares the file with the table size in the code.
+   - work area the size of the bed: 597 mm wide, 410 mm high for the whole
+     table, or whatever smaller bed is set on Laser Send's Settings page (in
+     inches)
+   - origin at any corner. Laser Send has no setting for this. It reads the
+     corner from each saved file and shows it: a purple dot with X and Y
+     arrows on the picture of the table, and a line in the details
+     ("LightBurn's 0, 0 is the front left corner of the table"). Dad's device
+     is front left. The left-hand corners have been seen in real files; a file
+     saved for a right-hand corner is followed but gets a warning to check the
+     picture. A drawing made while the origin was somewhere else gets flipped
+     by LightBurn; flip it back there and save it again
    - any G-code type will do. LightBurn never talks to the laser. Its Start,
      Frame, and Send buttons are not used.
 
    LaserSend checks the size while Follow LightBurn is ticked and shows a red
-   strip if it is not the bed size from the Settings page (25 x 18.03 in, the
-   full table, until one is set). `mercury lightburn` prints the
-   same check. Neither can see the origin corner; that comes from each saved
-   file instead.
+   strip if it is not the bed size from the Settings page (597 x 410 mm, the
+   whole table, until one is set). `mercury lightburn` prints the same check.
+   Neither can see the device's origin corner; that comes from the saved file
+   instead, so save after changing it.
 5. **Follow LightBurn (optional, needs LightBurn 2.2 or newer).** With LightBurn
    open, tick "Follow LightBurn" in LaserSend. LightBurn shows a dialog asking
    to allow "Laser Send": click Allow within 30 seconds. This happens once per
@@ -102,7 +111,7 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 
 ## Rules of thumb for drawings
 
-- Stay inside the 635 x 458 mm workspace. Anything outside is refused.
+- Stay inside the 597 x 410 mm workspace. Anything outside is refused.
 - At most 16 layers switched on per file.
 - Line layers cut. Fill layers engrave. Everything engraved is done before
   anything is cut.
@@ -117,9 +126,12 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | Message | Meaning |
 |---|---|
 | "This file can't be sent: ..." | Something in the drawing has to change. The text says what. |
-| "The drawing spans ... which is off the 25 x 18.03 in bed ..." | Move or shrink it in LightBurn, or check the bed size on the Settings page. |
+| "The drawing spans ... which is off the ... bed." | Move or shrink it in LightBurn, or check the bed size on the Settings page. |
 | "The drawing uses N different settings. The laser can hold 16 in one job." | Too many layers. Turn some off or split the job. |
-| "Not sent: Could not reach ..." | Print server off, PC off the network, or address changed. Settings > Check connection tells which. |
+| Amber "No answer from the print server at ... yet. Trying again in 6 seconds (try 3 of 4)." | Nothing to do. The print server is slow to answer or has dropped off the network for a moment. Laser Send tries four times over about a minute. |
+| "Not sent: Could not reach ... Nothing answered at that address. ... Tried 4 times over ... seconds." | Print server off, PC off the network, or address changed. Settings > Check connection tells which. |
+| "Not sent: ... Something answered at that address, but it does not take jobs there." | The address belongs to some other machine, or the send method is wrong. Fix it under Settings. This is not tried again. |
+| "Not sent: The connection to the print server broke while the job was going to the laser. Part of it may have arrived. ..." | Look at the laser's panel. If the job is listed, delete it there. Then send again. Laser Send never repeats this one by itself, so the laser cannot end up with one and a half jobs. |
 | "Not sent: The print server refused the job ..." | Queue name wrong. Fix it under Settings. |
 | "Not sent: The print server's queue name has not been set yet. ..." | Type the queue name under Settings. |
 | "Sent at 3:42 PM. Press Start on the laser." | Done. |
@@ -131,10 +143,11 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | Red note: "2 LightBurn windows are open. ..." and the Send button is gray | Close all but one LightBurn window. Sending comes back by itself. |
 | "This LightBurn file has 2 pages (...). ..." | Save the page to be cut as a file of its own, with one page. |
 | Amber "Not ready to send. The print server's queue name has not been set yet. Click Settings." | Type the queue name under Settings (print-server.md says where to find it). |
-| "Note: This file was saved in LightBurn with its origin at the front left corner, but ..." | The file is older than the back-left device, or was saved without the laser chosen. Open it in LightBurn, check it is the right way up, save it again. |
+| The purple origin mark is not in the front left corner | The file was saved while the LightBurn device had its origin in another corner (back left, for a while). The job still matches LightBurn's screen. To move the origin: set it in LightBurn's Device Settings, check the drawing is the right way up, save it again. |
+| "This file was saved with LightBurn's origin at the front right (or back right) corner. ..." | Laser Send has never been checked with a right-hand origin. Compare the picture of the job with LightBurn's screen before sending, or change the device's origin to front left and save again. |
 | A question box before sending | It lists what is worth a second thought: unsaved changes in LightBurn, the same job sent a moment ago, or a LightBurn machine that does not match. No is the safe answer. |
 | Amber strip above the list | Something in the drawing was skipped or changed. Read it, or the lines marked "Check:" in the details, before sending. |
-| Red strip: "LightBurn's machine ... is set to ... It should be 635 x 458 mm ..." | LightBurn's device has the wrong working size, so the work would land in the wrong place. Fix it in LightBurn under Edit > Device Settings, then check the drawing. Send asks before going ahead while this shows. |
+| Red strip: "LightBurn's machine ... is set to ... It should be 597 x 410 mm ..." | LightBurn's device has the wrong working size, so the work would land in the wrong place. Fix it in LightBurn under Edit > Device Settings, then check the drawing. Send asks before going ahead while this shows. |
 | "Note: This file was saved with no machine chosen in LightBurn. ..." | The file was saved before the laser was set up as LightBurn's device. Choose the laser in LightBurn, check where the drawing sits, save again. |
 
 ## The parked XPS route (other programs)
@@ -160,6 +173,12 @@ Settings > Sent jobs... opens `%LocalAppData%\LaserSend\sent`. `sends.jsonl` has
 line for every send (time, file, where it went, whether it went). The `jobs`
 folder has the last 20 jobs exactly as sent (`.prn`) and what the window showed
 for each (`.txt`). `python tools/render_job.py <file>.prn out.png` draws one.
+
+`activity.log` in the same folder is the diary: a line with the time for every
+send, every try inside it, every Check connection, and for each failure the
+system's own error text after a `|`. The window shows dad plain words; this is
+where the technical cause is. Ask for this file first. Each line of
+`sends.jsonl` also says how many tries a send took and how long.
 
 ## Not done yet
 

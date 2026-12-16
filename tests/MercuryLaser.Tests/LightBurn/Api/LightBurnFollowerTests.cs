@@ -124,7 +124,7 @@ public sealed class LightBurnFollowerTests : IDisposable
     {
         string path = SavedFile("sign.lbrn2");
 
-        FollowUpdate update = Check(FakeLightBurnApi.WithMachine(path, 635, 458));
+        FollowUpdate update = Check(FakeLightBurnApi.WithMachine(path, 597, 410));
 
         // The fake names mm/s in the project's "units", which stands in when /api/units says nothing.
         Assert.Equal(new FollowUpdate(FollowState.FileFound, path, false, "Following LightBurn: sign.lbrn2",
@@ -178,7 +178,7 @@ public sealed class LightBurnFollowerTests : IDisposable
 
         Assert.Equal(FollowState.FileFound, update.State);
         Assert.Equal(path, update.FilePath);
-        Assert.Equal("LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 635 x 458 mm, " +
+        Assert.Equal("LightBurn's machine \"Diode\" is set to 300 x 200 mm. It should be 597 x 410 mm, " +
                      "the bed size in Laser Send's Settings, or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
                      update.SetupProblem);
     }
@@ -191,7 +191,7 @@ public sealed class LightBurnFollowerTests : IDisposable
         // The size is reported in millimetres whatever the units (seen on LightBurn 2.2.02).
         FollowUpdate update = Check(FakeLightBurnApi.WithMachine(path, 300, 200, units: "in", deviceName: "Diode"));
 
-        Assert.Equal("LightBurn's machine \"Diode\" is set to 11.81 x 7.87 in. It should be 25 x 18.03 in, " +
+        Assert.Equal("LightBurn's machine \"Diode\" is set to 11.81 x 7.87 in. It should be 23.5 x 16.14 in, " +
                      "the bed size in Laser Send's Settings, or the work will land in the wrong place. Fix it in LightBurn: Edit, Device Settings.",
                      update.SetupProblem);
     }

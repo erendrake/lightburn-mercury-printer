@@ -63,8 +63,11 @@ real queue name. `host` is the TRENDnet TEW-P1PG (192.168.1.43).
 
 ## LightBurn setup
 
-Create a device with a 635 x 458 mm work area. The origin can be any corner:
-each saved file says which corner it was drawn for, and Laser Send follows it.
+Import `lightburn/Mercury.lbzip` into LightBurn (drag it into the window), or
+create a device with a 597 x 410 mm work area by hand. The origin can be any
+corner: it is not set anywhere in Laser Send, but read from each saved file, and
+the window marks that corner on its picture of the table. A smaller bed can be
+set in inches on Laser Send's Settings page; LightBurn's device must match it.
 
 ## Code style
 

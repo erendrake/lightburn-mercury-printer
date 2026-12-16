@@ -112,7 +112,25 @@ public static class LightBurnConverter
                         $"speeds in {unit.Label} where {unit.Write(MercuryMachine.TopSpeedMmPerSecond)} is the laser's 100%. " +
                         $"Resolution {resolution.Description}";
 
-        return JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown) with { Thumbnail = project.Thumbnail };
+        LaserJob job = JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown);
+        return job with
+        {
+            Thumbnail = project.Thumbnail,
+            Origin = $"LightBurn's 0, 0 is the {CornerName(origin)} corner of the table. That is how this file was saved.",
+            Picture = job.Picture is JobPicture picture ? picture with { Origin = MarkFor(atDpi, origin) } : null,
+        };
+    }
+
+    /// <summary>Where that corner is on the laser's table and which way the numbers grow, for the picture of the job.</summary>
+    public static OriginMark MarkFor(LaserSettings settings, LightBurnOrigin origin)
+    {
+        double mmPerPixel = 25.4 / settings.Dpi;
+        Point2 pixels = ToPagePixels(new Point2(0, 0), settings, origin);
+        return new OriginMark(
+            new Point2(pixels.X * mmPerPixel, pixels.Y * mmPerPixel),
+            CornerName(origin),
+            XToTheRight: origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.TopLeft,
+            YTowardTheBack: origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.BottomRight);
     }
 
     /// <summary>Fill and Offset Fill layers are engraved; their line interval sets the resolution.</summary>

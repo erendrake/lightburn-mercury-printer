@@ -61,7 +61,7 @@ XML. One root element, then settings, layers, and shapes as siblings.
   may then be wrong. Other names are not judged. Not yet seen: a file saved
   after a device was set up. Older files in the sample set have no such attribute.
 - `MirrorX` / `MirrorY` describe the device origin at save time, and decide
-  which corner the drawing is measured from (D51). See "Coordinates".
+  which corner the drawing is measured from (D51, D55). See "Coordinates".
 - `Thumbnail` holds a small picture of the drawing as LightBurn drew it when the
   file was saved: a PNG (256 x 256 in Chris's file), base64-coded in the
   `Source` attribute. LaserSend shows it. It includes every layer, whether or
@@ -202,7 +202,7 @@ Skipped and counted in a note ("Skipped 2 shape(s) of unknown type ...").
   up. The laser's job format is top-left origin, Y down.
 - `LightBurnConverter.ToPagePixels` flips according to the corner the file was
   saved for (`LightBurnConverter.OriginOf`, from `MirrorX` / `MirrorY`) and the
-  workspace size from `pattern.json` (default 635 x 458 mm):
+  bed size (`pattern.json`, or the Settings page; default 597 x 410 mm):
 
 ```
 page_x = (origin on the right  ? width  - x : x) * dpi / 25.4
@@ -211,7 +211,8 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
 
 - This is an assumption, not a verified fact. The sample files were saved with
   no real device ("No Machine"). The first job on the laser will show whether
-  the default is right. (Since D51 there is no setting: the file's flags decide.)
+  the default is right. (Written when the corner was a setting. Since D51 and
+  D55 it is read from the file.)
 - Whether the saved coordinates change when `MirrorX` / `MirrorY` are set is
   not settled. That is why the reader only warns.
 - One observation, 2026-12-03, from a screenshot (the file itself was not read):
@@ -232,18 +233,32 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
 - Consequence: with the device at back left, the right setting is
   `lightBurnOrigin: topLeft`, which is also the laser's own home corner, so
   LightBurn's numbers and the laser's agree with no flip at all.
-- Done on 2026-12-04 (decisions D41): `topLeft` became the default setting,
-  and the reader warned when the file's flags disagreed with it.
-- Changed on 2026-12-15 (decisions D51), after dad's front-left file went to the
-  wrong place: the flags now decide the corner. Seen so far:
+- Done on 2026-12-04 (decisions D41): `topLeft` is the default, and the reader
+  warns only when the file's flags disagree with the setting. Neither flag set
+  is taken as "saved for front left"; any flag set as "some other corner".
+  Seen since (D47's files): back left saves `MirrorY="True"`, `MirrorX="False"`.
+- Changed on 2026-12-08 (decisions D53): dad wants the origin at the front
+  left, so `bottomLeft` is the default again. Y is then measured up from the
+  front edge and turned over across the table's depth (410 mm since D56). The warning works the
+  same way round: a file with a mirror flag is now the one that gets it.
+  Still not cut, so the position on the table is still an assumption.
+- Changed again the same day (decisions D55): the corner is no longer a
+  setting at all. It is read from the flags of each file:
 
-| MirrorX | MirrorY | Corner | Evidence |
-|---|---|---|---|
-| False | False | front left | a device export (`bareDevice.lbzip`); files saved with "No Machine" |
-| False | True | back left | Chris's files from his device |
-| True | False | front right | not seen, by the same pattern; warned |
-| True | True | back right | not seen, by the same pattern; warned |
+  | `MirrorX` | `MirrorY` | Corner | Evidence |
+  |---|---|---|---|
+  | False | False | front left | Real files (saved with "No Machine"); the device exported for dad (`lightburn/Mercury.lbzip`) |
+  | False | True | back left | Real files (Chris's device, 2026-12-04) |
+  | True | False | front right | Inferred from the pattern. Never seen. The job gets a note |
+  | True | True | back right | Inferred from the pattern. Never seen. The job gets a note |
 
+  Checked on 2026-12-08 against `lightburnTestFiles/SimpleShaleTestFile.lbrn2`
+  (back left, one page): the decoded job has the same layout as the thumbnail
+  LightBurn saved in the file, including TEST reading backwards, which is how
+  that drawing looked on LightBurn's screen. So for the two corners seen, the
+  job matches LightBurn's screen.
+- Made again on 2026-12-15 (decisions D51), on a build that did not have the
+  change above yet, after dad's front-left file went to the wrong place.
 
 ## From shapes to laser work
 

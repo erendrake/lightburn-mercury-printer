@@ -108,7 +108,7 @@ public sealed class LocalStateTests : IDisposable
         Assert.Equal(500, settings.Dpi);
         Assert.Equal(515, settings.LprPort);
         Assert.Equal(9100, settings.RawPort);
-        Assert.Equal(635, settings.WorkspaceWidthMm);
+        Assert.Equal(597, settings.WorkspaceWidthMm);           // about 23.5 x 16 inches, measured on the laser
     }
 
     [Fact]
@@ -129,9 +129,9 @@ public sealed class LocalStateTests : IDisposable
     public void A_bed_set_in_inches_becomes_the_workspace_in_millimetres()
     {
         LaserSettings settings = new();
-        new LocalState { BedWidthInches = 24, BedDepthInches = 12.5 }.ApplyTo(settings);
+        new LocalState { BedWidthInches = 20, BedDepthInches = 12.5 }.ApplyTo(settings);
 
-        Assert.Equal(609.6, settings.WorkspaceWidthMm, 6);
+        Assert.Equal(508, settings.WorkspaceWidthMm, 6);
         Assert.Equal(317.5, settings.WorkspaceHeightMm, 6);
     }
 
@@ -144,8 +144,8 @@ public sealed class LocalStateTests : IDisposable
         LaserSettings settings = new();
         new LocalState { BedWidthInches = width, BedDepthInches = depth }.ApplyTo(settings);
 
-        Assert.Equal(635, settings.WorkspaceWidthMm);
-        Assert.Equal(458, settings.WorkspaceHeightMm);
+        Assert.Equal(597, settings.WorkspaceWidthMm);
+        Assert.Equal(410, settings.WorkspaceHeightMm);
     }
 
     [Fact]

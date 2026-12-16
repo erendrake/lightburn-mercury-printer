@@ -20,7 +20,9 @@
   "marginMm": 5,
 
   // Power and speed are both 0 to 100, the same numbers the old driver shows.
-  // Each block is 3 powers (columns, left to right) x 2 speeds (rows, top then bottom).
+  // Each block has one column per power (left to right) and one row per speed (top to bottom).
+  // Every square is a setting of its own and the laser holds 16 in a job, the cutout included.
+  // To leave a block out, give it no powers and no speeds: { "powers": [], "speeds": [] }.
   "fill":    { "powers": [20, 40, 60], "speeds": [50, 100] },
   "outline": { "powers": [10, 20, 40], "speeds": [5, 15] },
 
@@ -45,8 +47,8 @@
   // Each LightBurn layer becomes a pen, using the layer's own power, speed, passes and order.
   // The "pens" list above is not used for these. LightBurn's speed is a real speed:
   // 1067 mm/s (64,020 mm/min) is the laser's 100%. The numbers above stay in percent.
-  // These two must match the device profile in LightBurn:
-  , "workspaceWidthMm": 635, "workspaceHeightMm": 458
+  // These two must match the device profile in LightBurn. The Settings page's bed size wins over them.
+  , "workspaceWidthMm": 597, "workspaceHeightMm": 410    // width by ruler, depth from two test cuts
   // The corner LightBurn measures from is not set here: each saved file says which corner
   // it was drawn for, and that is followed. Any corner works.
 

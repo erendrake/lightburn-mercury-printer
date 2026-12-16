@@ -15,8 +15,8 @@ public class LaserSettingsTests
         Assert.Equal(515, settings.LprPort);
         Assert.Equal(9100, settings.RawPort);
         Assert.Equal(500, settings.Dpi);
-        Assert.Equal(635, settings.WorkspaceWidthMm);
-        Assert.Equal(458, settings.WorkspaceHeightMm);
+        Assert.Equal(597, settings.WorkspaceWidthMm);           // about 23.5 x 16 inches, measured on the laser
+        Assert.Equal(410, settings.WorkspaceHeightMm);
         Assert.Null(settings.MoveTopLeftToXmm);
     }
 
@@ -37,6 +37,15 @@ public class LaserSettingsTests
         PenSpec black = Assert.Single(pens, p => p.Color == "#000000");
         Assert.True(black.Engrave);
         Assert.False(black.Cut);
+    }
+
+    [Fact]
+    public void A_settings_file_from_before_the_origin_was_read_from_the_drawing_still_loads()
+    {
+        // lightBurnOrigin used to be a setting. It is ignored now: the corner comes from each file (D51).
+        LaserSettings settings = LaserSettings.Parse("""{ "host": "10.0.0.9", "lightBurnOrigin": "topLeft" }""");
+
+        Assert.Equal("10.0.0.9", settings.Host);
     }
 
     [Fact]

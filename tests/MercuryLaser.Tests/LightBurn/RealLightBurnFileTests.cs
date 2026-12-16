@@ -56,13 +56,14 @@ public class RealLightBurnFileTests
         // These numbers are from the conversion whose decoded picture was compared with the
         // drawing on 2026-12-16. If they change, look at the picture again (tools/render_job.py).
         // History: 44220 bytes at 500 DPI and speed 100% (2026-12-03); 43466 when the layers' 100 mm/s
-        // became speed 9.4% (2026-12-08, a slower pen gets less run-up on each row). The Fill layer has
-        // LightBurn's default line interval, 0.1 mm, so since D50 the job is 250 DPI.
-        Assert.Equal(21351, job.Bytes.Length);                  // includes the 19-character job name
+        // became speed 9.4% (2026-12-08, a slower pen gets less run-up on each row); 43450 after the
+        // table was measured at 597 x 410 mm the same day, which moved the drawing 48 mm toward the
+        // back. The Fill layer has LightBurn's default line interval, 0.1 mm, so since D50 the job is 250 DPI.
+        Assert.Equal(21304, job.Bytes.Length);                  // includes the 19-character job name
         Assert.Equal(new List<int> { 3, 1, 2 }, decoded.PenSelections);
-        Assert.Equal(502, decoded.Rows.Count);
+        Assert.Equal(500, decoded.Rows.Count);
         Assert.Equal(8, decoded.Cuts.Count);
-        Assert.Equal((1305, 3398, 2134, 4149), decoded.EngravedBounds(3));
+        Assert.Equal((1305, 2926, 2134, 3676), decoded.EngravedBounds(3));
         Assert.Equal("Big_Laser_Test_File", decoded.Name);
     }
 
@@ -74,10 +75,23 @@ public class RealLightBurnFileTests
     private static LaserSettings AsSaved() => new();
 
     [Fact]
-    public void Saved_with_no_mirror_flags_it_is_read_from_the_front_left_corner()
+    public void It_is_read_from_the_front_left_corner_because_that_is_how_it_was_saved()
     {
+        LaserJob job = DrawingConverter.ConvertFile(new LaserSettings(), FilePath);
+
         Assert.Equal(LightBurnOrigin.BottomLeft, LightBurnConverter.OriginOf(LbrnReader.Read(FilePath)));
-        Assert.DoesNotContain("origin at", DrawingConverter.ConvertFile(AsSaved(), FilePath).Report);
+        Assert.StartsWith("LightBurn's 0, 0 is the front left corner of the table.", job.Origin);
+        Assert.Contains("origin front left (as saved in the file)", job.Report);
+        Assert.DoesNotContain("origin at", job.Report);
+    }
+
+    [Theory]
+    [InlineData(TestFiles.TwoPageLightBurnProject)]
+    [InlineData(TestFiles.ThreePageLightBurnProject)]
+    public void The_files_saved_from_a_back_left_device_say_so(string file)
+    {
+        // Chris saved these on 2026-12-04 with the device origin at back left.
+        Assert.Equal(LightBurnOrigin.TopLeft, LightBurnConverter.OriginOf(LbrnReader.Read(TestFiles.PathTo(file))));
     }
 
     [Fact]
@@ -102,7 +116,7 @@ public class RealLightBurnFileTests
 
         Assert.Contains("  1  C00         Line        20     100      9.4       1  cut 1 path(s)", report);
         Assert.Contains("  2  C02         Line        20     100      9.4       1  cut 1 path(s)", report);
-        Assert.Contains("  3  C03         Fill        20     100      9.4       1  engrave 84.5 x 76.5 mm", report);
-        Assert.Contains("Drawing: 84.3 x 127.2 mm, top-left corner at 107.8, 294.4 mm from the laser's home corner. 250 DPI.", report);
+        Assert.Contains("  3  C03         Fill        20     100      9.4       1  engrave 84.5 x 76.6 mm", report);
+        Assert.Contains("Drawing: 84.3 x 127.2 mm, top-left corner at 107.8, 246.4 mm from the laser's home corner. 250 DPI.", report);
     }
 }

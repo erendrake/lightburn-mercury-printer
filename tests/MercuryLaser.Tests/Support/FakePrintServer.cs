@@ -14,13 +14,13 @@ internal sealed class FakePrintServer : IDisposable
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly Task _session;
 
-    private FakePrintServer(bool lpd, int refuseAtStep)
+    private FakePrintServer(bool lpd, int refuseAtStep, int hangUpAtStep = 0)
     {
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
         _session = Task.Run(() =>
         {
-            if (lpd) ServeLpd(refuseAtStep);
+            if (lpd) ServeLpd(refuseAtStep, hangUpAtStep);
             else ServeRaw();
         });
     }
@@ -48,6 +48,13 @@ internal sealed class FakePrintServer : IDisposable
     /// <summary>An LPD server. <paramref name="refuseAtStep"/> makes it answer "no" at that step (1 = the queue).</summary>
     public static FakePrintServer Lpd(int refuseAtStep = 0) => new(lpd: true, refuseAtStep);
 
+    /// <summary>
+    /// An LPD server that drops the connection where it should answer at <paramref name="step"/>
+    /// (1 = the queue, 5 = after the whole job has arrived), the way a box does that falls off
+    /// its wireless link.
+    /// </summary>
+    public static FakePrintServer LpdThatHangsUpAt(int step) => new(lpd: true, refuseAtStep: 0, hangUpAtStep: step);
+
     /// <summary>Waits until the connection has been dealt with.</summary>
     public void WaitUntilDone()
     {
@@ -64,7 +71,7 @@ internal sealed class FakePrintServer : IDisposable
         Data = received.ToArray();
     }
 
-    private void ServeLpd(int refuseAtStep)
+    private void ServeLpd(int refuseAtStep, int hangUpAtStep)
     {
         using TcpClient client = _listener.AcceptTcpClient();
         NetworkStream stream = client.GetStream();
@@ -73,6 +80,7 @@ internal sealed class FakePrintServer : IDisposable
         bool Reply()
         {
             step++;
+            if (step == hangUpAtStep) return false;     // say nothing; leaving closes the connection
             bool accept = step != refuseAtStep;
             stream.WriteByte(accept ? (byte)0 : (byte)1);
             return accept;

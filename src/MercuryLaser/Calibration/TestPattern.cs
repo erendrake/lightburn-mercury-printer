@@ -10,14 +10,14 @@ namespace MercuryLaser.Calibration;
 /// The first thing to run on the laser: a grid that shows whether different pens really
 /// get different power and speed.
 ///
-/// Left block: 6 engraved squares. Right block: 6 outlined squares. In each block the
-/// columns are power (low to high) and the rows are speed. One cut around everything, last.
+/// Left block: engraved squares. Right block: outlined squares. In each block the columns
+/// are power (low to high) and the rows are speed, one column per power and one row per
+/// speed in the settings. Either block can be left out by giving it no powers and no
+/// speeds. One cut around everything, last. Every square is a pen of its own, and the
+/// laser holds 16 pens in a job, so that is the most squares (15 with the cut around).
 /// </summary>
 public static class TestPattern
 {
-    private const int Columns = 3;
-    private const int Rows = 2;
-
     /// <summary>Builds the job. The report is the legend: which pen is which square.</summary>
     public static LaserJob Build(LaserSettings settings)
     {
@@ -26,6 +26,7 @@ public static class TestPattern
         int Px(double mm) => (int)Math.Round(mm * settings.Dpi / 25.4);
         double step = settings.CellMm + settings.GapMm;
         int cell = Px(settings.CellMm);
+        int fillColumns = settings.Fill.Powers.Length;
 
         List<PenSetting> pens = [];
         StringBuilder legend = new();
@@ -33,22 +34,22 @@ public static class TestPattern
         List<(int Pen, double Xmm, double Ymm)> outlines = [];
 
         legend.AppendLine("Pen  Kind     Power  Speed  Position (column, row from top-left)");
-        for (int row = 0; row < Rows; row++)
+        for (int row = 0; row < settings.Fill.Speeds.Length; row++)
         {
-            for (int col = 0; col < Columns; col++)
+            for (int col = 0; col < fillColumns; col++)
             {
                 pens.Add(PenSetting.FromPercent(settings.Fill.Speeds[row], settings.Fill.Powers[col]));
                 fills.Add((pens.Count, settings.MarginMm + col * step, settings.MarginMm + row * step));
                 legend.AppendLine($"{pens.Count,3}  fill     {settings.Fill.Powers[col],5}  {settings.Fill.Speeds[row],5}  column {col + 1}, row {row + 1}");
             }
         }
-        for (int row = 0; row < Rows; row++)
+        for (int row = 0; row < settings.Outline.Speeds.Length; row++)
         {
-            for (int col = 0; col < Columns; col++)
+            for (int col = 0; col < settings.Outline.Powers.Length; col++)
             {
                 pens.Add(PenSetting.FromPercent(settings.Outline.Speeds[row], settings.Outline.Powers[col]));
-                outlines.Add((pens.Count, settings.MarginMm + (col + Columns) * step, settings.MarginMm + row * step));
-                legend.AppendLine($"{pens.Count,3}  outline  {settings.Outline.Powers[col],5}  {settings.Outline.Speeds[row],5}  column {col + Columns + 1}, row {row + 1}");
+                outlines.Add((pens.Count, settings.MarginMm + (col + fillColumns) * step, settings.MarginMm + row * step));
+                legend.AppendLine($"{pens.Count,3}  outline  {settings.Outline.Powers[col],5}  {settings.Outline.Speeds[row],5}  column {col + fillColumns + 1}, row {row + 1}");
             }
         }
         int cutoutPen = 0;
@@ -77,9 +78,19 @@ public static class TestPattern
     }
 
     /// <summary>The overall size of the pattern, in millimetres.</summary>
-    public static (double WidthMm, double HeightMm) Size(LaserSettings settings) =>
-        (2 * settings.MarginMm + 2 * Columns * settings.CellMm + (2 * Columns - 1) * settings.GapMm,
-         2 * settings.MarginMm + Rows * settings.CellMm + (Rows - 1) * settings.GapMm);
+    public static (double WidthMm, double HeightMm) Size(LaserSettings settings)
+    {
+        int columns = settings.Fill.Powers.Length + settings.Outline.Powers.Length;
+        int rows = Math.Max(settings.Fill.Speeds.Length, settings.Outline.Speeds.Length);
+        return (2 * settings.MarginMm + columns * settings.CellMm + Math.Max(columns - 1, 0) * settings.GapMm,
+                2 * settings.MarginMm + rows * settings.CellMm + Math.Max(rows - 1, 0) * settings.GapMm);
+    }
+
+    /// <summary>How many pens the pattern needs: one per square, and one for the cut around it.</summary>
+    public static int PenCount(LaserSettings settings) =>
+        settings.Fill.Powers.Length * settings.Fill.Speeds.Length
+        + settings.Outline.Powers.Length * settings.Outline.Speeds.Length
+        + (settings.Cutout.Enabled ? 1 : 0);
 
     private static PixelPoint[] Box(int left, int top, int width, int height) =>
         [(left, top), (left + width, top), (left + width, top + height), (left, top + height), (left, top)];
@@ -91,10 +102,18 @@ public static class TestPattern
             if (!ok) throw new InvalidOperationException(message);
         }
 
-        Require(settings.Fill.Powers.Length == Columns && settings.Fill.Speeds.Length == Rows,
-                "fill needs exactly 3 powers and 2 speeds.");
-        Require(settings.Outline.Powers.Length == Columns && settings.Outline.Speeds.Length == Rows,
-                "outline needs exactly 3 powers and 2 speeds.");
+        // A block with powers but no speeds (or the other way round) has no squares, which is never what was meant.
+        Require((settings.Fill.Powers.Length == 0) == (settings.Fill.Speeds.Length == 0),
+                "fill needs both powers and speeds, or neither to leave the filled squares out.");
+        Require((settings.Outline.Powers.Length == 0) == (settings.Outline.Speeds.Length == 0),
+                "outline needs both powers and speeds, or neither to leave the outlined squares out.");
+        Require(settings.Fill.Powers.Length + settings.Outline.Powers.Length > 0,
+                "The pattern has no squares. Give fill or outline some powers and speeds.");
+        int penCount = PenCount(settings);
+        Require(penCount <= MercuryMachine.Pens,
+                $"The pattern needs {penCount} different settings (one per square, and one for the cut around it). " +
+                $"The laser can hold {MercuryMachine.Pens} in one job. Use fewer powers or speeds.");
+
         IEnumerable<double> powers = settings.Fill.Powers.Concat(settings.Outline.Powers).Append(settings.Cutout.Power);
         IEnumerable<double> speeds = settings.Fill.Speeds.Concat(settings.Outline.Speeds).Append(settings.Cutout.Speed);
         Require(powers.All(p => p is >= 0 and <= 100), "Powers must be 0 to 100.");

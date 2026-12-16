@@ -142,10 +142,10 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void A_machine_that_matches_is_described_with_a_word_about_the_origin()
     {
-        string text = Program.DescribeMachine(new LightBurnDeviceInfo("Mercury", 635, 458), new LaserSettings());
+        string text = Program.DescribeMachine(new LightBurnDeviceInfo("Mercury", 597, 410), new LaserSettings());
 
-        Assert.Contains("LightBurn's machine: \"Mercury\", working size reported as 635 x 458, distance units not reported.", text);
-        Assert.Contains("That matches the settings (635 x 458 mm).", text);
+        Assert.Contains("LightBurn's machine: \"Mercury\", working size reported as 597 x 410, distance units not reported.", text);
+        Assert.Contains("That matches the settings (597 x 410 mm).", text);
         Assert.Contains("The origin corner is not checked here: each saved file says which corner it was drawn for", text);
     }
 
@@ -160,9 +160,9 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void The_machine_line_shows_the_units_LightBurn_named_so_surprises_can_be_seen()
     {
-        string text = Program.DescribeMachine(new LightBurnDeviceInfo("Murcury", 635, 458, "in"), new LaserSettings());
+        string text = Program.DescribeMachine(new LightBurnDeviceInfo("Murcury", 597, 410, "in"), new LaserSettings());
 
-        Assert.Contains("working size reported as 635 x 458, distance units \"in\".", text);
+        Assert.Contains("working size reported as 597 x 410, distance units \"in\".", text);
         Assert.Contains("That matches the settings", text);
     }
 

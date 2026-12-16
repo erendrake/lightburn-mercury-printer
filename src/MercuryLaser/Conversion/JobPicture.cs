@@ -9,4 +9,8 @@ namespace MercuryLaser.Conversion;
 /// <param name="TableWidthMm">Width of the bed in use (from the settings), from the home corner.</param>
 /// <param name="TableHeightMm">Depth of the bed in use, back to front.</param>
 /// <param name="Shapes">Engraved areas first, then cut lines, so the lines are drawn on top.</param>
-public sealed record JobPicture(double TableWidthMm, double TableHeightMm, IReadOnlyList<PictureShape> Shapes);
+public sealed record JobPicture(double TableWidthMm, double TableHeightMm, IReadOnlyList<PictureShape> Shapes)
+{
+    /// <summary>Where the drawing's 0, 0 is on the table. Null when the drawing has no such corner (a printout).</summary>
+    public OriginMark? Origin { get; init; }
+}
