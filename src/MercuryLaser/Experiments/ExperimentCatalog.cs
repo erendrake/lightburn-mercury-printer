@@ -16,6 +16,11 @@ public static class ExperimentCatalog
         CutWidthExperiment.Create(),
         SameSpotTwiceExperiment.Create(),
         CornersExperiment.Create(),
+        RowDirectionExperiment.Create(),
+        AngledFillExperiment.Create(),
+        RunUpExperiment.Create(),
+        RowSpacingExperiment.Create(),
+        BottomUpExperiment.Create(),
     };
 
     /// <summary>The experiment with this number.</summary>
