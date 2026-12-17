@@ -99,7 +99,7 @@ public static class StampExperiment
         double width = Math.Round(widthMm, 3), height = Math.Round(heightMm, 3);
         if (width <= MaxWidthMm && height <= MaxHeightMm) return;
         throw new InvalidOperationException(
-            $"The stamp would be {Math.Ceiling(width):0} x {Math.Ceiling(height):0} mm. Make the text shorter; it may be up to {MaxWidthMm:0} x {MaxHeightMm:0} mm.");
+            $"The stamp would be {Math.Ceiling(width):0} x {Math.Ceiling(height):0} mm. Make the text shorter; the stamp may be up to {MaxWidthMm:0} x {MaxHeightMm:0} mm.");
     }
 
     private static LaserJob Build(ExperimentContext context, int step)

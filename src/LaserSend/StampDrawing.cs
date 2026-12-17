@@ -73,7 +73,9 @@ internal static class StampDrawing
         if (!(bounds.Width > 0 && bounds.Height > 0)) throw new InvalidOperationException(StampArtwork.EmptyTextMessage);
 
         // Refuse text too long for a stamp before drawing it: very long text would need a huge canvas.
-        // The same pixel sums as Frame, and the same check as the job, so the two say the same size.
+        // This checks the outline's box, worked through Frame's size sum; the job later checks the box
+        // of the ink actually drawn. The two can differ by a pixel or two, so near the limit the size
+        // shown here and the job's can differ by up to 1 mm. Both use the same check and message.
         double marginPx = marginMm * dpi / 25.4, ringPx = ringMm * dpi / 25.4;
         StampExperiment.CheckSize(
             Math.Ceiling(StampArtwork.FramedLength(Math.Ceiling(bounds.Width), marginPx, ringPx)) * 25.4 / dpi,

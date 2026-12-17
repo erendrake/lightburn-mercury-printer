@@ -40,6 +40,7 @@ internal sealed class ExperimentsForm : Form
     private const int PictureShareOfWidthPercent = 38;
     private const int StepButtonWidth = 170;
     private const string FontNotHere = "That font is not on this PC, so the standard one is used.";
+    private const string GettingReady = "Getting the stamp ready...";
 
     // ---- the bar across the top ----
     private readonly ComboBox _picker = new()
@@ -176,6 +177,7 @@ internal sealed class ExperimentsForm : Form
         {
             _fieldGate.Edited();
             _canSend = false;                   // the job on hand is for the old values
+            ShowStatus(GettingReady, MessageKind.Neutral);
             UpdateButtons();
         };
         _stampFields.Changed += (_, _) =>
@@ -275,6 +277,7 @@ internal sealed class ExperimentsForm : Form
         _canSend = false;
         bool stamp = experiment.Number == StampExperiment.Number;
         _fieldGate.Rebuilt();                   // built from the boxes as they are now
+        _stampFields.Settle();                  // so no pending change rebuilds it again later
 
         try
         {

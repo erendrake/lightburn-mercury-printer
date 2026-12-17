@@ -223,16 +223,16 @@ public class StampTests
         foreach (int step in new[] { 0, 1 })
         {
             InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => BuildStep(step, new StampInput(wide, 45, 1, false)));
-            Assert.Equal("The stamp would be 210 x 100 mm. Make the text shorter; it may be up to 200 x 150 mm.", error.Message);
+            Assert.Equal("The stamp would be 210 x 100 mm. Make the text shorter; the stamp may be up to 200 x 150 mm.", error.Message);
             error = Assert.Throws<InvalidOperationException>(() => BuildStep(step, new StampInput(tall, 45, 1, false)));
             // 160.02 mm: sizes are rounded up, so a stamp over the limit never reads as the limit.
-            Assert.Equal("The stamp would be 100 x 161 mm. Make the text shorter; it may be up to 200 x 150 mm.", error.Message);
+            Assert.Equal("The stamp would be 100 x 161 mm. Make the text shorter; the stamp may be up to 200 x 150 mm.", error.Message);
         }
 
         // The window refuses with the same words before drawing.
-        Assert.Equal("The stamp would be 250 x 40 mm. Make the text shorter; it may be up to 200 x 150 mm.",
+        Assert.Equal("The stamp would be 250 x 40 mm. Make the text shorter; the stamp may be up to 200 x 150 mm.",
             Assert.Throws<InvalidOperationException>(() => StampExperiment.CheckSize(250, 40)).Message);
-        Assert.Equal("The stamp would be 201 x 40 mm. Make the text shorter; it may be up to 200 x 150 mm.",
+        Assert.Equal("The stamp would be 201 x 40 mm. Make the text shorter; the stamp may be up to 200 x 150 mm.",
             Assert.Throws<InvalidOperationException>(() => StampExperiment.CheckSize(200.01, 40)).Message);
         StampExperiment.CheckSize(200, 150);
         StampExperiment.CheckSize(2000 * 25.4 / 254, 150.0000000001);       // a rounding hair over is not over

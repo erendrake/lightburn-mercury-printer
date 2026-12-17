@@ -91,6 +91,17 @@ internal sealed class StampFields : FlowLayoutPanel
         }
     }
 
+    /// <summary>
+    /// The job is being built from the boxes as they are now, so a typing pause still running,
+    /// or a change held during a send, is already covered: drop it. Without this a pause that was
+    /// running when the step changed would fire after a send and write over its status.
+    /// </summary>
+    public void Settle()
+    {
+        _typingPause.Stop();
+        _held = false;
+    }
+
     private void EditedNow()
     {
         Edited?.Invoke(this, EventArgs.Empty);
