@@ -28,7 +28,6 @@ public static class CutWidthExperiment
                     CuttingThroughExperiment.SafetyLine,
                     "Do this after the cutting-through test (experiment 9). Use the speed that cut all the way through; Chris will give you the number.",
                     "Put the material on the table at the front left, with room under it so the pieces can drop out.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "A square is cut out, and then a bigger square around it.",

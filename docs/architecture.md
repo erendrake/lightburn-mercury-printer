@@ -49,6 +49,7 @@ and a text report.
 | `Rgb` | A plain color: a shape's color in a printout, or a LightBurn layer's color |
 | `Subpath` | One outline, flattened to straight segments, open or closed |
 | `MonoBitmap` | A 1-bit picture in the laser's row layout |
+| `GrayBitmap` | One level per pixel, for 3D mode rows (`JobWriter.EngraveGray`, a guessed form) |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
 

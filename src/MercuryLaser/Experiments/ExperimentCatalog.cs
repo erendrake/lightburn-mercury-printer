@@ -20,11 +20,17 @@ public static class ExperimentCatalog
         CutWidthExperiment.Create(),
         SameSpotTwiceExperiment.Create(),
         CornersExperiment.Create(),
+        RowDirectionExperiment.Create(),
+        AngledFillExperiment.Create(),
+        RunUpExperiment.Create(),
+        RowSpacingExperiment.Create(),
+        BottomUpExperiment.Create(),
         RelativeStartExperiment.Create(),
         PenChangeExperiment.Create(),
         SeventeenthPenExperiment.Create(),
         MemoryExperiment.Create(),
         ShapesExperiment.Create(),
+        GrayRampExperiment.Create(),
         LargeJobExperiment.Create(),
     };
 
