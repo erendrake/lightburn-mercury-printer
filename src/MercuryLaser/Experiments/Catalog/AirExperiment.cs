@@ -13,7 +13,7 @@ public static class AirExperiment
 
     private static readonly string[] AirWatchFor =
     [
-        "Look at the compressor's pressure gauge while the squares are being filled. Watch whether the needle dips, or whether the compressor starts up to refill.",
+        "Watch the compressor's pressure gauge while the squares are being filled. Does the needle dip? If you cannot see a gauge, keep a hand on the compressor and feel whether it shakes as it starts up to refill.",
         "Watch the smoke. Does it rise straight up, or get pushed sideways?",
         "Afterwards, look at the wood next to the squares for a brown stain. Is there less of it than on the other job?",
     ];
@@ -29,7 +29,7 @@ public static class AirExperiment
         [
             new ExperimentParameter("power", "Power of the squares", ParameterUnit.Power, [30], 1, 100),
             new ExperimentParameter("speed", "Speed of the squares", ParameterUnit.Speed, [50], 1, 90),
-            new ExperimentParameter("linePower", "Power of the outline on cardboard", ParameterUnit.Power, [15], 1, 100),
+            new ExperimentParameter("linePower", "Power of the outline on cardboard", ParameterUnit.Power, [15], 1, 40),
             new ExperimentParameter("lineSpeed", "Speed of the outline on cardboard", ParameterUnit.Speed, [10], 1, 90),
         ],
         [
@@ -44,15 +44,16 @@ public static class AirExperiment
                 null,
                 null,
                 "No job. The gauge needle or the compressor kicking on is how steps 2 to 4 are read without relying on hearing."),
-            AirStep("Squares with the air off", "AirOff", 0,
+            AirStep("Squares with the air off", "AirOff", 0, "2", "A piece of plain wood, flat and held down",
                 "Three squares, all pens air off (RS0)."),
-            AirStep("Squares with the air on", "AirOn", 65535,
+            AirStep("Squares with the air on", "AirOn", 65535, "3", "A piece of plain wood, flat and held down. Use a new piece, or one with a clean part you can slide to the front left",
                 "The same three squares, RS65535 as the old driver writes it."),
             new ExperimentStep(
                 "Two squares, the air on for only the first",
-                "A piece of plain wood, flat and held down",
+                "A piece of plain wood, flat and held down. Use a new piece, or one with a clean part you can slide to the front left",
                 [
-                    "Put the wood on the table at the front left.",
+                    "Put the wood on the table at the front left, on a clean part, so the squares do not land on earlier burns.",
+                    "Write the number 4 on the wood in pencil.",
                     "Send the job and press Start on the laser.",
                 ],
                 [
@@ -62,17 +63,18 @@ public static class AirExperiment
                 context => BuildSquares(context, 4, "AirOne", 2, mask: null, secondAirOff: true),
                 ["If it smokes a lot or catches fire, press Stop on the laser and tell Chris."],
                 "Pen 1 air on, pen 2 air off (RS65533). Tells whether air is per pen."),
-            LineStep("Outline with the air off", "LineOff", 5, 0, "If the first two squares looked the same, skip this step and the next one.",
+            LineStep("Outline with the air off", "LineOff", 5, 0, "If the squares with the air off and the squares with the air on looked the same, skip this step and the next one.", "A piece of cardboard, flat and held down",
                 "Outline only, RS0."),
-            LineStep("Outline with the air on", "LineOn", 6, 65535, "If the first two squares looked the same, skip this step. If you skipped the one before, skip this too.",
+            LineStep("Outline with the air on", "LineOn", 6, 65535, "If you skipped the last step, skip this one too.", "A new piece of cardboard, or one with a clean part you can slide to the front left",
                 "The same outline as a separate job, RS65535. Expected identical to the last step: there is no command for air during line work."),
         ]);
 
-    private static ExperimentStep AirStep(string title, string word, int mask, string forChris) => new(
+    private static ExperimentStep AirStep(string title, string word, int mask, string number, string material, string forChris) => new(
         title,
-        "A piece of plain wood, flat and held down",
+        material,
         [
-            "Put the wood on the table at the front left, with the compressor still on.",
+            "Put the wood on the table at the front left, on a clean part, with the compressor still on.",
+            $"Write the number {number} on the wood in pencil.",
             "Send the job and press Start on the laser.",
         ],
         AirWatchFor,
@@ -80,12 +82,13 @@ public static class AirExperiment
         ["If it smokes a lot or catches fire, press Stop on the laser and tell Chris."],
         forChris);
 
-    private static ExperimentStep LineStep(string title, string word, int step, int mask, string skip, string forChris) => new(
+    private static ExperimentStep LineStep(string title, string word, int step, int mask, string skip, string material, string forChris) => new(
         title,
-        "A piece of cardboard, flat and held down",
+        material,
         [
             skip,
-            "Put the cardboard on the table at the front left, with the compressor still on.",
+            "Put the cardboard on the table at the front left, on a clean part, with the compressor still on.",
+            $"Write the number {step} on the cardboard in pencil.",
             "Send the job and press Start on the laser.",
         ],
         [

@@ -16,6 +16,10 @@ public static class MeasuringSheetExperiment
     private const double TickEveryMm = 100;
     private const double ShapeMm = 100;
     private const int CirclePoints = 360;
+    private const double CircleCentreXMm = 100;
+    private const double CircleCentreYMm = 315;
+    private const double SquareLeftMm = 200;
+    private const double SquareTopMm = 265;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
@@ -23,7 +27,7 @@ public static class MeasuringSheetExperiment
         5, ExperimentGroup.MeasuringTheMachine, "Measuring sheet: edges, distance, round and square",
         "One job on a single pen: a cross (two 10 mm lines) centred 10 mm in from each corner of the 597 x 410 mm table (machine constants, not the Settings size), " +
         "a 500 mm line along the front with a 5 mm tick every 100 mm (30 mm from the left, 30 mm back from the front edge), " +
-        "a 100 mm circle (360 points) and a 100 mm square. Needs the Settings bed to be the full table, otherwise the build refuses with the bed-size message. " +
+        "a 100 mm circle (360 points, centre 100 mm from the left and 315 mm from the back) and a 100 mm square (left edge 200 mm, top edge 265 mm) just behind the rule, so one 520 x 150 mm strip carries all three. Needs the Settings bed to be the full table, otherwise the build refuses with the bed-size message. " +
         "Expected square diagonal 141.4 mm. Steps 2 to 5 send nothing.",
         false,
         [
@@ -33,13 +37,13 @@ public static class MeasuringSheetExperiment
         [
             new ExperimentStep(
                 "Draw the measuring sheet",
-                "Cardboard: a small piece in each corner of the table, and a long strip along the front, from the left side",
+                "Cardboard: a small piece in each corner of the table, and one strip 520 mm long and 150 mm deep along the front",
                 [
-                    "Lay a small piece of cardboard over each corner of the table, and a long strip along the front. Hold them down.",
+                    "Lay a small piece of cardboard over each corner of the table. Lay one strip of cardboard, about 520 mm (20 inches) long and 150 mm (6 inches) deep, along the front edge, starting at the left side. Hold them all down.",
                     "Send the job and press Start on the laser.",
                 ],
                 [
-                    "A small cross is drawn in each corner, a long line with short marks along the front, and a circle and a square near the middle.",
+                    "A small cross is drawn in each corner. On the strip along the front, a long line with short marks, and behind it a circle and a square.",
                     "Keep the cardboard where it is for the next steps.",
                 ],
                 Build,
@@ -53,7 +57,7 @@ public static class MeasuringSheetExperiment
                     "For each of the four crosses, measure from the middle of the cross to the left edge of the table, and to the front edge.",
                     "Write the four pairs of numbers down, in millimetres or inches, and tell Chris which unit.",
                 ],
-                ["Each cross should be 10 mm from both edges of its corner."]),
+                ["The crosses at the left should be 10 mm from the left edge, and the ones at the right 587 mm. The crosses at the front should be 10 mm from the front edge, and the ones at the back 400 mm. (In inches: 0.4, 23.1 and 15.7.)"]),
             Measure("Measure the long line", "A tape measure",
                 [
                     "Lay the tape along the long line at the front, from the first short mark.",
@@ -74,10 +78,16 @@ public static class MeasuringSheetExperiment
         ]);
 
     private static ExperimentStep Measure(string title, string material, string[] setUp, string[] watchFor) => new(
-        title, material, setUp, watchFor, null, null, "Nothing is sent. Compare with the expected values in the notes above.");
+        title, material, setUp, watchFor, null, null, "Nothing is sent. Expected, centre of each cross: 10 mm (left pair) or 587 mm (right pair) from the left edge; 10 mm (front pair) or 400 mm (back pair) from the front edge. Ticks 100 mm apart, 500 mm in all. Circle 100 mm both ways. Square diagonals 141.4 mm each.");
 
     private static LaserJob Build(ExperimentContext context)
     {
+        if (context.Settings.WorkspaceWidthMm < MercuryMachine.TableXmm - 0.01 || context.Settings.WorkspaceHeightMm < MercuryMachine.TableYmm - 0.01)
+        {
+            throw new InvalidOperationException(
+                $"This sheet needs the whole table ({MercuryMachine.TableXmm:0} x {MercuryMachine.TableYmm:0} mm). The bed size in Settings is smaller. Tell Chris.");
+        }
+
         Point2 At(double xMm, double yMm) => new(ExperimentLayout.Px(context.Settings, xMm), ExperimentLayout.Px(context.Settings, yMm));
 
         PenWork pen = new() { Name = "Marks", Detail = "Line", Power = context.Values.One("power"), Speed = context.Values.One("speed") };
@@ -101,7 +111,7 @@ public static class MeasuringSheetExperiment
         }
 
         double radius = ShapeMm / 2;
-        Point2 centre = new(150, 150);
+        Point2 centre = new(CircleCentreXMm, CircleCentreYMm);
         List<Point2> circle = [];
         for (int i = 0; i <= CirclePoints; i++)
         {
@@ -109,7 +119,7 @@ public static class MeasuringSheetExperiment
             circle.Add(At(centre.X + radius * Math.Cos(angle), centre.Y + radius * Math.Sin(angle)));
         }
         pen.Cuts.Add(circle);
-        pen.Cuts.Add(ExperimentShapes.Rectangle(context.Settings, 300, 100, ShapeMm, ShapeMm));
+        pen.Cuts.Add(ExperimentShapes.Rectangle(context.Settings, SquareLeftMm, SquareTopMm, ShapeMm, ShapeMm));
 
         return JobBuilder.Build(context.Settings, Self.Value.JobName(1, "Sheet"), [pen], [], allowMove: false);
     }

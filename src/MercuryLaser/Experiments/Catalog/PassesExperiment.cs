@@ -13,7 +13,7 @@ public static class PassesExperiment
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         6, ExperimentGroup.MeasuringTheMachine, "Does going over it twice burn deeper?",
-        "Three 20 mm fill squares, one pen each, with 1, 2 and 3 passes. Each pen repeats its own work for its passes.",
+        "20 mm fill squares, one pen each, with 1, 2 and 3 passes by default. Each pen repeats its own work for its passes.",
         false,
         [
             new ExperimentParameter("power", "Power of every square", ParameterUnit.Power, [30], 1, 100),
@@ -22,14 +22,14 @@ public static class PassesExperiment
         ],
         [
             new ExperimentStep(
-                "Squares gone over once, twice and three times",
+                "Squares gone over more and more times",
                 "A piece of plain wood, flat and held down",
                 [
                     "Put the wood on the table at the front left.",
                     "Send the job and press Start on the laser.",
                 ],
                 [
-                    "The left square is done once, the next twice, the next three times.",
+                    "Each square is gone over one more time than the one to its left, so the right one is gone over the most.",
                     "When it is finished, look at the squares and run a fingernail across each one. Tell Chris whether each one is darker or deeper than the one before.",
                 ],
                 Build,

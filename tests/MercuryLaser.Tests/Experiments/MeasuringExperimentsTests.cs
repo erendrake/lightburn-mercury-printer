@@ -114,11 +114,11 @@ public class MeasuringExperimentsTests
             Assert.Contains(points, p => Math.Abs(p.X - x) <= 1 && Math.Abs(p.Y - 375) <= 1);
         }
 
-        (double X, double Y)[] circle = points.Where(p => p.X is > 95 and < 205 && p.Y is > 95 and < 205).ToArray();
+        (double X, double Y)[] circle = points.Where(p => p.X is > 45 and < 155 && p.Y is > 260 and < 370).ToArray();
         Assert.InRange(circle.Max(p => p.X) - circle.Min(p => p.X), 99, 101);
         Assert.InRange(circle.Max(p => p.Y) - circle.Min(p => p.Y), 99, 101);
 
-        (double X, double Y)[] square = points.Where(p => p.X is > 295 and < 405 && p.Y is > 95 and < 205).ToArray();
+        (double X, double Y)[] square = points.Where(p => p.X is > 195 and < 305 && p.Y is > 260 and < 370).ToArray();
         Assert.InRange(square.Max(p => p.X) - square.Min(p => p.X), 99, 101);
         Assert.InRange(square.Max(p => p.Y) - square.Min(p => p.Y), 99, 101);
     }
@@ -135,6 +135,57 @@ public class MeasuringExperimentsTests
     }
 
     [Fact]
+    public void Experiment_5_shapes_sit_on_the_front_strip_behind_the_rule()
+    {
+        DecodedJob job = Decode(MeasuringSheetExperiment.Create(), 0);
+        (double X, double Y)[] points = job.CutPoints(1).Select(p => (Mm(p.X - XOffset), Mm(p.Y))).ToArray();
+        (double X, double Y)[] shapes = points.Where(p => p.Y is > 255 and < 370 && p.X is > 40 and < 310).ToArray();
+        Assert.InRange(shapes.Min(p => p.Y), 260, 270);
+        Assert.InRange(shapes.Max(p => p.Y), 360, 370);
+        Assert.All(points.Where(p => p.X is > 20 and < 540 && p.Y > 250), p => Assert.InRange(p.Y, 260, 410));
+        Assert.Contains("520 mm", string.Join(" ", MeasuringSheetExperiment.Create().Steps[0].SetUp));
+        Assert.Contains("150 mm", string.Join(" ", MeasuringSheetExperiment.Create().Steps[0].SetUp));
+    }
+
+    [Fact]
+    public void Experiment_5_says_the_expected_cross_distances()
+    {
+        Experiment e = MeasuringSheetExperiment.Create();
+        string watch = string.Join(" ", e.Steps[1].WatchFor);
+        Assert.Contains("10 mm from the left edge", watch);
+        Assert.Contains("587 mm", watch);
+        Assert.Contains("the ones at the back 400 mm", watch);
+        Assert.Contains("587", e.Steps[1].ForChris);
+        Assert.Contains("400", e.Steps[1].ForChris);
+    }
+
+    [Fact]
+    public void Experiment_6_text_stays_true_when_passes_change()
+    {
+        Experiment e = PassesExperiment.Create();
+        string text = e.Steps[0].Title + string.Join(" ", e.Steps[0].WatchFor);
+        Assert.DoesNotContain("twice", text);
+        Assert.DoesNotContain("three", text);
+    }
+
+    [Fact]
+    public void Experiment_7_steps_reuse_nothing_and_say_how_to_mark_pieces()
+    {
+        Experiment e = AirExperiment.Create();
+        Assert.Contains("the squares with the air off and the squares with the air on", e.Steps[4].SetUp[0]);
+        Assert.Equal("If you skipped the last step, skip this one too.", e.Steps[5].SetUp[0]);
+        for (int i = 1; i <= 5; i++)
+        {
+            Assert.Contains("pencil", string.Join(" ", e.Steps[i].SetUp));
+            Assert.Contains("clean part", string.Join(" ", e.Steps[i].SetUp));
+        }
+        Assert.Contains("new piece", e.Steps[2].Material);
+        Assert.Contains("new piece", e.Steps[5].Material);
+        Assert.Equal(40, e.Parameters.Single(p => p.Name == "linePower").Max);
+        Assert.DoesNotContain("starts up to refill.", string.Join(" ", e.Steps[1].WatchFor).Replace("hand on the compressor and feel whether it shakes as it starts up to refill.", ""));
+    }
+
+    [Fact]
     public void Experiment_5_refuses_when_the_settings_bed_is_smaller_than_the_table()
     {
         Experiment e = MeasuringSheetExperiment.Create();
@@ -142,7 +193,7 @@ public class MeasuringExperimentsTests
         LaserSettings small = new() { WorkspaceWidthMm = 500, WorkspaceHeightMm = 300 };
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(
             () => e.Steps[0].Build!(new ExperimentContext(small, values)));
-        Assert.Contains("bed", error.Message);
+        Assert.Equal("This sheet needs the whole table (597 x 410 mm). The bed size in Settings is smaller. Tell Chris.", error.Message);
     }
 
     [Fact]
