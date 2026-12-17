@@ -20,6 +20,12 @@ public static class ExperimentCatalog
         CutWidthExperiment.Create(),
         SameSpotTwiceExperiment.Create(),
         CornersExperiment.Create(),
+        RelativeStartExperiment.Create(),
+        PenChangeExperiment.Create(),
+        SeventeenthPenExperiment.Create(),
+        MemoryExperiment.Create(),
+        ShapesExperiment.Create(),
+        LargeJobExperiment.Create(),
     };
 
     /// <summary>The experiment with this number.</summary>

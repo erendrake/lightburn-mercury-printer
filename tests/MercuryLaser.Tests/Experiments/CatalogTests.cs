@@ -21,7 +21,14 @@ public class CatalogTests
     }
 
     private static LaserJob Build(Experiment experiment, ExperimentStep step) =>
-        step.BuildJob(new ExperimentContext(new LaserSettings(), ExperimentValues.Defaults(experiment)));
+        step.BuildJob(new ExperimentContext(new LaserSettings(), Values(experiment)));
+
+    private static ExperimentValues Values(Experiment experiment) =>
+        // Experiment 24 is about 20 MB at its defaults; 10 mm tall keeps the suite fast. Its full size is
+        // checked by estimate in ChrisAsksExperiments2Tests.
+        experiment.Number == 24
+            ? new ExperimentValues(experiment, new Dictionary<string, IReadOnlyList<double>> { ["heightMm"] = [10] })
+            : ExperimentValues.Defaults(experiment);
 
     [Fact]
     public void Numbers_run_1_to_n_without_gaps()
@@ -92,7 +99,8 @@ public class CatalogTests
             DecodedJob decoded = JobDecoder.Decode(Build(experiment, step).Bytes);
             string who = $"Experiment {experiment.Number} step {stepNumber}";
             Assert.True(decoded.Pens.Count == 16, $"{who} has {decoded.Pens.Count} header settings, not 16.");
-            Assert.True(decoded.Redefinitions.Count == 0, $"{who} redefines settings during the job.");
+            // Experiment 19 sends settings again partway through on purpose: that is what it tests.
+            if (experiment.Number != 19) Assert.True(decoded.Redefinitions.Count == 0, $"{who} redefines settings during the job.");
             Assert.True(decoded.PenSelections.Distinct().Count() <= 16, $"{who} selects more than 16 distinct pens.");
         }
     }
