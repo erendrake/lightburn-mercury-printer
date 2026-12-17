@@ -12,7 +12,8 @@ namespace MercuryLaser.Tests.Experiments;
 /// <summary>Experiments 18 to 22 and 24: the only-when-Chris-asks forms, read back with JobDecoder.</summary>
 public class ChrisAsksExperiments2Tests
 {
-    private const string Untried = "This has not been tried on the laser before, so stay close. If anything looks wrong, press Stop on the laser and tell Chris.";
+    private const string Untried = FillSettingsText.UntriedText;
+    private const string OffTable = "This step does not fit on the table with these numbers. Tell Chris.";
     private const int Dpi = 500;
 
     private static Experiment[] All() =>
@@ -84,7 +85,7 @@ public class ChrisAsksExperiments2Tests
                 foreach (string line in step.SetUp)
                 {
                     Assert.DoesNotContain("Send the job", line);
-                    if (line.Contains("press Start")) Assert.Equal("This time, do not press Start after sending.", line);
+                    Assert.DoesNotContain("press Start", line);
                 }
             }
         }
@@ -215,8 +216,8 @@ public class ChrisAsksExperiments2Tests
         Assert.Equal(4, experiment.Steps.Count);
         Assert.Null(experiment.Steps[2].Build);
         Assert.Null(experiment.Steps[3].Build);
-        Assert.Contains("This time, do not press Start after sending.", experiment.Steps[0].SetUp);
-        Assert.Contains("This time, do not press Start after sending.", experiment.Steps[1].SetUp);
+        Assert.False(experiment.Steps[0].StartAfterSending);
+        Assert.False(experiment.Steps[1].StartAfterSending);
 
         DecodedJob square = Decode(experiment, 0), cross = Decode(experiment, 1);
         Assert.Equal(4, square.Cuts.Count);
@@ -224,6 +225,30 @@ public class ChrisAsksExperiments2Tests
         Assert.Equal(new PenSetting(200, 10), square.Pens[0]);
         // The cross sits to the right of the square, so the two are told apart on the cardboard.
         Assert.True(cross.Cuts.Min(c => Math.Min(c.From.X, c.To.X)) > square.Cuts.Max(c => Math.Max(c.From.X, c.To.X)));
+    }
+
+    [Fact]
+    public void Experiment_21_send_only_steps_get_the_do_not_start_line_instead_of_the_usual_one()
+    {
+        Experiment experiment = MemoryExperiment.Create();
+        foreach (ExperimentStep step in experiment.Steps.Take(2))
+        {
+            List<string> lines = StepSheet.Sections(step).SelectMany(section => section.Lines).ToList();
+            Assert.Contains("Then click Send. Do not press Start on the laser this time.", lines);
+            Assert.DoesNotContain(StepSheet.SendLine, lines);
+        }
+
+        // Every other sending step in the catalog keeps the usual line.
+        foreach (Experiment other in ExperimentCatalog.All)
+        {
+            foreach (ExperimentStep step in other.Steps)
+            {
+                if (step.Build is null || !step.StartAfterSending) continue;
+                Assert.Contains(StepSheet.SendLine, StepSheet.Sections(step).SelectMany(section => section.Lines));
+            }
+        }
+
+        Assert.Equal(2, ExperimentCatalog.All.SelectMany(e => e.Steps).Count(step => !step.StartAfterSending));
     }
 
     // ---- 22 ----
@@ -356,6 +381,46 @@ public class ChrisAsksExperiments2Tests
         Experiment experiment = LargeJobExperiment.Create();
         ExperimentParameter height = experiment.Parameters.Single(p => p.Name == "heightMm");
         Assert.Equal(new double[] { 400 }, height.Default);
-        Assert.True(height.Max <= 400);
+
+        // A narrow job at the tallest allowed height and a low resolution, so it builds quickly.
+        Dictionary<string, IReadOnlyList<double>> tall = new()
+        {
+            ["widthMm"] = new double[] { 10 }, ["heightMm"] = new double[] { height.Max }, ["dpi"] = new double[] { 200 },
+        };
+        DecodedJob job = JobDecoder.Decode(BuildStep(experiment, 0, tall).Bytes);
+        Assert.Contains("ESC*t200R", job.Commands);
+        double topMm = job.Rows.Min(r => r.Y) * 25.4 / 200, bottomMm = (job.Rows.Max(r => r.Y) + 1) * 25.4 / 200;
+        Assert.InRange(bottomMm - topMm, height.Max - 0.2, height.Max + 0.2);
+        Assert.InRange(topMm, 0, MercuryMachine.TableYmm);
+        Assert.InRange(bottomMm, 0, MercuryMachine.TableYmm);
+    }
+
+    // ---- across them ----
+
+    public static TheoryData<int, int> TableSteps() => new()
+    {
+        { 19, 0 }, { 19, 1 }, { 20, 0 }, { 21, 0 }, { 21, 1 }, { 22, 0 }, { 22, 7 }, { 24, 0 },
+    };
+
+    [Theory]
+    [MemberData(nameof(TableSteps))]
+    public void A_bed_too_small_gives_the_plain_table_message(int number, int step)
+    {
+        Experiment experiment = All().Single(e => e.Number == number);
+        LaserSettings small = new() { WorkspaceHeightMm = 30 };
+        ExperimentContext context = new(small, ExperimentValues.Defaults(experiment));      // 24 at full size: refused before anything is built
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => experiment.Steps[step].BuildJob(context));
+        Assert.Equal(OffTable, error.Message);
+    }
+
+    [Theory]
+    [InlineData(19, 0)]
+    [InlineData(19, 1)]
+    [InlineData(20, 0)]
+    public void A_lower_power_limit_catches_the_high_setting(int number, int step)
+    {
+        Experiment experiment = All().Single(e => e.Number == number);
+        IReadOnlyList<string> warnings = JobLimitCheck.Warnings(BuildStep(experiment, step), new ExperimentLimits(MaxPower: 50));
+        Assert.Contains(warnings, w => w.Contains("power 90"));
     }
 }

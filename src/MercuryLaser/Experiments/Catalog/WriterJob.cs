@@ -3,14 +3,13 @@ using System.Text;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Geometry;
-using MercuryLaser.Machine;
 
 namespace MercuryLaser.Experiments.Catalog;
 
 /// <summary>
 /// Helpers for experiments that write their job with <see cref="JobWriter"/> directly,
 /// because <see cref="JobBuilder"/> cannot produce their commands. They make the picture,
-/// the report and the table check that <see cref="JobBuilder"/> would otherwise give.
+/// and the report, and use <see cref="JobBuilder"/>'s own table check and park.
 /// </summary>
 internal static class WriterJob
 {
@@ -28,26 +27,12 @@ internal static class WriterJob
         new Point2(leftMm, topMm + sizeMm), new Point2(leftMm, topMm),
     ];
 
-    /// <summary>The bed in use: the settings' size, never more than the head can reach.</summary>
-    public static (double WidthMm, double DepthMm) Bed(LaserSettings settings) =>
-        (Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm), Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm));
+    /// <summary>Refuses work that reaches past the bed, with <see cref="JobBuilder"/>'s own check and message.</summary>
+    public static void CheckOnBed(LaserSettings settings, double leftMm, double topMm, double rightMm, double bottomMm) =>
+        JobBuilder.CheckOnBed(JobBuilder.Bed(settings), leftMm, topMm, rightMm, bottomMm, DistanceUnit.Millimetres);
 
-    /// <summary>
-    /// Refuses a job that would reach past the bed, with the same mark as <see cref="JobBuilder"/>'s
-    /// refusal, so <see cref="ExperimentStep.BuildJob"/> words it for an experiment.
-    /// </summary>
-    public static void CheckOnBed(LaserSettings settings, double leftMm, double topMm, double rightMm, double bottomMm)
-    {
-        (double width, double depth) = Bed(settings);
-        if (leftMm >= -0.01 && topMm >= -0.01 && rightMm <= width + 0.01 && bottomMm <= depth + 0.01) return;
-        InvalidOperationException offBed = new("This step does not fit on the table with these numbers. Tell Chris.");
-        offBed.Data[JobBuilder.OffBedKey] = true;
-        throw offBed;
-    }
-
-    /// <summary>Where the head parks at the end, as <see cref="JobBuilder"/> does it: 10 mm right of the work, or nowhere.</summary>
-    public static int? ParkX(LaserSettings settings, double rightMm, int dpi) =>
-        settings.ParkTopRight ? Px(Math.Min(rightMm + 10, MercuryMachine.TableXmm), dpi) : null;
+    /// <summary>Where the head parks at the end, as <see cref="JobBuilder"/> does it.</summary>
+    public static int? ParkX(LaserSettings settings, double rightMm, int dpi) => JobBuilder.ParkAtPageX(settings, rightMm, dpi);
 
     /// <summary>One pen's line work in the picture: outlines in millimetres from the home corner.</summary>
     public static PictureShape Lines(int pen, params IReadOnlyList<Point2>[] outlines) =>
@@ -57,7 +42,7 @@ internal static class WriterJob
     public static LaserJob Make(LaserSettings settings, byte[] bytes, IReadOnlyList<PenSummary> pens,
                                 IReadOnlyList<PictureShape> shapes, string placement, IReadOnlyList<string> notes)
     {
-        (double width, double depth) = Bed(settings);
+        BedInUse bed = JobBuilder.Bed(settings);
         StringBuilder report = new();
         report.AppendLine("Pen  Name          Kind     Power  Speed %  Work");
         foreach (PenSummary pen in pens)
@@ -74,7 +59,7 @@ internal static class WriterJob
             Pens = pens,
             Placement = placement,
             Notes = notes,
-            Picture = new JobPicture(width, depth, shapes),
+            Picture = new JobPicture(bed.WidthMm, bed.DepthMm, shapes),
         };
     }
 }

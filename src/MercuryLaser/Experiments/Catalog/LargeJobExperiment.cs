@@ -23,8 +23,11 @@ public static class LargeJobExperiment
         "A 1-bit fill at FS0 (no burn), speed 90, pen 1, every row alternating 0xAA / 0x55 bytes so each byte is its own run (2 bytes each in the job). " +
         "At the defaults, 130 x 400 mm at 1000 DPI, the job is about 20.6 MB (19.7 MiB), over the 16 MB of memory the manual gives. " +
         "Does it stream through, or stop? About 15,700 rows of about 170 mm with run-up: roughly an hour if speed 90 is about 960 mm/s (not measured). " +
-        "If the laser holds a job until Start and stops taking data when its memory is full, the send stalls; the setup tells dad to press Start then. " +
-        "Built only when the step is shown or sent; the catalog tests build it 10 mm tall.",
+        "Every connection has a 20-second send timeout and the job goes out in one blocking write, so if the laser or print server stops taking data " +
+        "(memory full, waiting for Start) the send will most likely end with Not sent. A Not sent result is an answer in itself: the laser or print server " +
+        "stopped taking data. Dad is told not to send again but to note the panel. If the send instead trickles on for minutes with the head still, he presses Start. " +
+        "The send log keeps a copy of the .prn for each send, about 20 MB each. The window builds the job when the step is shown, not when Send is clicked; " +
+        "the catalog tests build it 10 mm tall.",
         true,
         [
             new ExperimentParameter("widthMm", "Width of the area", ParameterUnit.Millimetres, [130], 10, 200),
@@ -37,12 +40,13 @@ public static class LargeJobExperiment
                 "A piece of cardboard as big as the area in the picture, flat and held down",
                 [
                     ChrisAsksText.OnlyWhenAsked,
-                    ChrisAsksText.Untried,
+                    FillSettingsText.UntriedText,
                     "Put the cardboard on the table at the left, covering the area shown in the picture.",
                     "This job is very large, so sending it takes longer than usual.",
                 ],
                 [
-                    "If the window is still sending after 5 minutes, the laser may be waiting for you: press Start on the laser, and tell Chris that you had to.",
+                    "If the window says Not sent, do not send it again. Write down what the laser's panel shows, and tell Chris. That is a useful answer too.",
+                    "If the window is still sending after 5 minutes and the head has not moved, press Start on the laser, and tell Chris that you had to.",
                     "The head sweeps left and right over the cardboard, moving slowly toward you. Nothing should be burned.",
                     "It takes a long time. Tell Chris whether the head got all the way to the front of the area in the picture, or stopped partway, and write down any message on the panel.",
                 ],
@@ -84,7 +88,7 @@ public static class LargeJobExperiment
         LaserSettings settings = context.Settings;
         int dpi = (int)context.Values.One("dpi");
         double widthMm = context.Values.One("widthMm"), heightMm = context.Values.One("heightMm");
-        (_, double bedDepth) = WriterJob.Bed(settings);
+        double bedDepth = JobBuilder.Bed(settings).DepthMm;
         double top = Math.Max(BackMarginMm, bedDepth - FrontMarginMm - heightMm);
         WriterJob.CheckOnBed(settings, LeftMm, top, LeftMm + widthMm, top + heightMm);
 
@@ -104,7 +108,7 @@ public static class LargeJobExperiment
         return WriterJob.Make(settings, bytes,
             [new PenSummary(1, "No burn", "Fill", 0, 90, 1, $"fill {widthMm:0.#} x {heightMm:0.#} mm at power 0", null)],
             [new PictureShape(1, null, Filled: true, EvenOdd: false, [area])],
-            $"A {widthMm:0.#} x {heightMm:0.#} mm area at power 0, its top-left corner at {LeftMm:0.#}, {top:0.#} mm from the laser's home corner. {dpi} DPI.",
+            $"A {widthMm:0.#} x {heightMm:0.#} mm area that burns nothing, its top-left corner at {LeftMm:0.#}, {top:0.#} mm from the laser's home corner.",
             [$"The job is {bytes.Length:N0} bytes, on purpose."]);
     }
 }

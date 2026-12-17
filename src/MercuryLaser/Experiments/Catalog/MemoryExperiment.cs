@@ -23,7 +23,7 @@ public static class MemoryExperiment
         $"Two small line jobs sent without pressing Start: a square named {SquareName} (31 characters) and a cross named \"{CrossName}\" " +
         "(spaces and lower case). Are both kept and listed? How much of each name shows, and does the case survive? " +
         "Steps 3 and 4 send nothing: dad reads the panel, then runs each job from it, the square twice (one line or two tells whether a rerun lands on itself). " +
-        "The window's fixed line says to press Start after sending; steps 1 and 2 say not to, this time. The manual says the machine has 16 MB of memory.",
+        "Steps 1 and 2 set StartAfterSending false, so the window says not to press Start, before and after sending. The manual says the machine has 16 MB of memory.",
         true,
         [
             new ExperimentParameter("power", "Power of the square and the cross", ParameterUnit.Power, [10], 1, 100),
@@ -35,29 +35,27 @@ public static class MemoryExperiment
                 ChrisAsksText.Cardboard,
                 [
                     ChrisAsksText.OnlyWhenAsked,
-                    ChrisAsksText.Untried,
+                    FillSettingsText.UntriedText,
                     "Put a piece of cardboard on the table at the front left.",
-                    ChrisAsksText.DoNotStart,
                 ],
                 [
                     "The head should not move. If it starts drawing anyway, let it finish and tell Chris.",
                     "Look at the laser's panel and write down exactly what it shows, letter by letter.",
                 ],
                 context => Build(context, cross: false),
-                [ChrisAsksText.PanelError]),
+                [ChrisAsksText.PanelError]) { StartAfterSending = false },
             new ExperimentStep(
                 "Send a cross, do not start it",
                 "The same cardboard, still in place",
                 [
                     "Leave the cardboard where it is.",
-                    ChrisAsksText.DoNotStart,
                 ],
                 [
                     "The head should not move. If it starts drawing anyway, let it finish and tell Chris.",
                     "Look at the laser's panel and write down exactly what it shows, letter by letter.",
                 ],
                 context => Build(context, cross: true),
-                [ChrisAsksText.PanelError]),
+                [ChrisAsksText.PanelError]) { StartAfterSending = false },
             new ExperimentStep(
                 "Read the jobs on the panel",
                 "Paper and a pencil",
@@ -73,16 +71,16 @@ public static class MemoryExperiment
                 [ChrisAsksText.PanelError]),
             new ExperimentStep(
                 "Run the jobs from the panel",
-                "The same cardboard, still in place",
+                "The same cardboard, still in place, and paper and a pencil",
                 [
                     "Nothing is sent in this step. Leave the cardboard where it is.",
+                                    ],
+                [
                     "On the panel, choose the cross job and press Start. Wait until it is done.",
                     "Then choose the square job and press Start. Wait until it is done.",
                     "Then press Start again for the square job.",
-                    "If the panel does not let you choose a job, just press Start each time and write down what is drawn.",
-                ],
-                [
-                    "Write down what is drawn each time you press Start, in order: a cross, a square, or nothing.",
+                    "If the panel does not let you choose a job, just press Start each time.",
+                    "Write down what is drawn each time you pressed Start, in order: a cross, a square, or nothing.",
                     "The square drawn twice should land on itself. Tell Chris whether its lines look like one line or two lines side by side.",
                 ],
                 null,

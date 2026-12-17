@@ -9,6 +9,9 @@ public static class StepSheet
     /// <summary>The line between the setup and what to watch for, on a step that sends.</summary>
     public const string SendLine = "Then click Send, and press Start on the laser.";
 
+    /// <summary>The same line for a step whose job is sent but not started (<see cref="ExperimentStep.StartAfterSending"/> false).</summary>
+    public const string SendOnlyLine = "Then click Send. Do not press Start on the laser this time.";
+
     /// <summary>"EXPERIMENT 8  -  STEP 2 OF 5".</summary>
     /// <param name="experiment">The experiment.</param>
     /// <param name="stepIndex">The step, counted from 0.</param>
@@ -21,7 +24,7 @@ public static class StepSheet
         List<StepSection> sections = new();
         if (!string.IsNullOrWhiteSpace(step.Material)) sections.Add(new StepSection("You need:", [step.Material], Numbered: false));
         AddNumbered(sections, "Set up", step.SetUp);
-        if (step.Build is not null) sections.Add(new StepSection("", [SendLine], Numbered: false));
+        if (step.Build is not null) sections.Add(new StepSection("", [step.StartAfterSending ? SendLine : SendOnlyLine], Numbered: false));
         AddNumbered(sections, "What you should see", step.WatchFor);
         AddNumbered(sections, "If something goes wrong", step.IfSomethingGoesWrong ?? []);
         return sections;

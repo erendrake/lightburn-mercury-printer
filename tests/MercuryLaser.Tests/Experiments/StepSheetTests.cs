@@ -75,9 +75,14 @@ public class StepSheetTests
         {
             for (int i = 0; i < experiment.Steps.Count; i++)
             {
-                IReadOnlyList<StepSection> sections = StepSheet.Sections(experiment.Steps[i]);
+                ExperimentStep step = experiment.Steps[i];
+                IReadOnlyList<StepSection> sections = StepSheet.Sections(step);
                 Assert.NotEmpty(sections);
-                Assert.Equal(experiment.Steps[i].Build is not null, sections.Any(s => s.Lines.Contains(StepSheet.SendLine)));
+                // A step that sends shows exactly one send line: the usual one, or the send-only one when dad must not press Start.
+                bool usual = sections.Any(s => s.Lines.Contains(StepSheet.SendLine));
+                bool sendOnly = sections.Any(s => s.Lines.Contains(StepSheet.SendOnlyLine));
+                Assert.Equal(step.Build is not null && step.StartAfterSending, usual);
+                Assert.Equal(step.Build is not null && !step.StartAfterSending, sendOnly);
             }
         }
     }

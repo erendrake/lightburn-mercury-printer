@@ -49,7 +49,7 @@ public static class ShapesExperiment
     {
         List<string> setUp = [];
         if (number == 1) setUp.Add(ChrisAsksText.OnlyWhenAsked);
-        setUp.Add(ChrisAsksText.Untried);
+        setUp.Add(FillSettingsText.UntriedText);
         setUp.Add(number == 1
             ? "Put a piece of cardboard on the table at the front left."
             : "Put a new piece of cardboard on the table at the front left, or move the last one so a clean part is at the front left.");

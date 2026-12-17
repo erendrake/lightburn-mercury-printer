@@ -17,7 +17,8 @@ public static class RelativeStartExperiment
         "Relative start (JobOptions.RelativeStart): the cut-only start with PU;PR<x>,<y>; measured from wherever the head is, no machine X offset, " +
         "no park at the end. Line work only, pen 1: a 20 mm square whose corner is 30 mm right of and 30 mm in front of the head. " +
         "The picture shows the square 30 mm in from the home corner; the job really lands relative to the head. If the laser homes before the job, " +
-        "it lands 30 mm in from the home corner instead, still on the table. The whole job fits within 60 x 60 mm from the start, and the cross is " +
+        "it lands near the back left instead, about 30 to 50 mm from the home corner on each axis, still on the table but with no wood under it " +
+        "(the wood is near the middle), so it marks the bare table there. The whole job fits within 60 x 60 mm from the start, and the cross is " +
         "at least 60 mm in from every edge of the wood, so it lands on the wood. Answers whether a job can be placed by moving the head.",
         true,
         [
@@ -30,8 +31,8 @@ public static class RelativeStartExperiment
                 "A piece of scrap wood at least 150 mm (6 inches) across, flat and held down",
                 [
                     ChrisAsksText.OnlyWhenAsked,
-                    ChrisAsksText.Untried,
-                    "Put the wood on the table, flat and held down.",
+                    FillSettingsText.UntriedText,
+                    "Put the wood near the middle of the table, flat and held down.",
                     "With a pencil, draw a small cross on the wood, at least 60 mm (about 2 and a half inches) in from every edge of the wood.",
                     "Use the arrow buttons on the laser's panel to move the head until the red dot is right on the cross.",
                 ],

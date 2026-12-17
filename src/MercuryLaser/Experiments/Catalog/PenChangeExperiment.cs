@@ -38,7 +38,7 @@ public static class PenChangeExperiment
                 ChrisAsksText.Cardboard,
                 [
                     ChrisAsksText.OnlyWhenAsked,
-                    ChrisAsksText.Untried,
+                    FillSettingsText.UntriedText,
                     "Put a piece of cardboard on the table at the front left.",
                     ChrisAsksText.Number(1, "cardboard"),
                 ],
@@ -50,7 +50,7 @@ public static class PenChangeExperiment
                 "Every setting sent again partway",
                 ChrisAsksText.Cardboard,
                 [
-                    ChrisAsksText.Untried,
+                    FillSettingsText.UntriedText,
                     "Put a new piece of cardboard on the table at the front left. Do not reuse the first piece.",
                     ChrisAsksText.Number(2, "cardboard"),
                 ],

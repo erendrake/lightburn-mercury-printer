@@ -30,7 +30,7 @@ public static class SeventeenthPenExperiment
                 ChrisAsksText.Cardboard,
                 [
                     ChrisAsksText.OnlyWhenAsked,
-                    ChrisAsksText.Untried,
+                    FillSettingsText.UntriedText,
                     "Put a piece of cardboard on the table at the front left.",
                 ],
                 [
