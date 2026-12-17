@@ -516,7 +516,7 @@ Content:
 ### Task 17: Docs and the full gate
 
 **Files:**
-- Modify: `docs/decisions.md` (next free decision number after checking the file and the `bitmap-engraving-handoff` branch's use of D59: the Experiments window, approach A with overrides, the 90% speed limit, dad's text rules)
+- Modify: `docs/decisions.md` (D60; D59 is the picture-engraving work on `worktree-bitmap-engraving-handoff`. Check the number is still free when this lands: the Experiments window, approach A with overrides, the 90% speed limit, dad's text rules)
 - Modify: `docs/testing.md` (section "Experiments": a table of experiment number, what it answers, which status row it will update; the window row: compiled, not seen running; Task 16's manual list)
 - Modify: `docs/architecture.md` (new types: `Experiments/`, `JobOptions`, `ShapeProbe`, `GrayBitmap`, `Hatch`, `SendReadiness`, `JobSendRunner`, `ExperimentsForm`, `StampFields`, `StampDrawing`)
 - Modify: `docs/setup.md` (dad: "When Chris asks you to run an experiment"; Chris: where `experiments.json` goes, with the example from the spec)
