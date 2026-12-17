@@ -43,6 +43,10 @@ the head moving, a beep). Every "did it happen?" has a way to see or feel it.
   guessing could send something odd to the laser. Left out until the old driver
   is decoded further.
 - Hooking LightBurn's Start button, 2.5D engraving.
+- The candidate experiments in the driver findings note (redefining a pen
+  partway through a job, a 17th pen, arcs, a zero-power framing run, rows in one
+  direction only, a shorter run-up, a 3D gray ramp, rotary). Each needs new
+  `JobWriter` commands. A second batch, once this window exists.
 
 ## Anti-goals (it fails even if it works, if...)
 
@@ -86,10 +90,17 @@ the head moving, a beep). Every "did it happen?" has a way to see or feel it.
 
 ### Air: the `RS` mask
 
-`JobWriter` gets an optional air mask (default 65535, today's output, so the
-captured-job test still holds byte for byte). `JobBuilder.Build` gets an optional
-`airMask` passed through. `docs/job-format.md` changes in the same commit; the
-meaning of `RS` stays marked inferred until the air experiment answers it.
+From the old driver's code (see `docs/superpowers/notes/2026-12-17-driver-findings-for-experiments.md`):
+`RS` is the sum of `2^(pen-1)` over the pens whose "air while engraving"
+(`PENnBLOWR`) is on; all 16 on is `RS65535`. Air while cutting (`BLOWV`) is never
+sent: there is no command for it.
+
+So air is a per-pen flag, not a raw number: `PenWork` gets `AirWhileEngraving`
+(default on), `JobBuilder` turns the pens' flags into the mask, and `JobWriter`
+takes the mask (default 65535). Pens a job does not use keep their bit on, so
+every existing job, and the captured-job test, stays byte for byte the same.
+`docs/job-format.md` changes in the same commit: the meaning moves from
+inferred to code; whether the laser obeys it stays open until experiment 2.
 
 ### The window: `src/LaserSend/ExperimentsForm.cs`
 
@@ -159,7 +170,9 @@ plywood). The builder settles exact numbers; these are the intent.
    watch: the compressor's pressure gauge (the needle dips when air flows), or
    the compressor starting up to refill, which he can see and feel with a hand
    on its body. Step 2: engraved squares only, with `RS0`. Step 3: the same with
-   `RS65535`. Engraving only (builder's call): job-format notes say `RS` is most
+   `RS65535`. Step 4: one job, two engraved squares on pens 1 and 2 with `RS1`:
+   air should run during the first square only, which shows the mask works per
+   pen (from the driver findings). Engraving only (builder's call): job-format notes say `RS` is most
    likely "air assist (raster)", so engraving is where it would show, and it
    avoids cutting wood with the air off while dad cannot hear trouble. Watch
    for, without hearing: the gauge needle dipping (or the compressor kicking on)
@@ -204,8 +217,8 @@ which Chris does himself.
 - Every step of every experiment builds, fits the bed at the default settings,
   uses at most 16 pens, and decodes with `JobDecoder` with no faults.
 - Experiment 1 step 1 has no raster section; step 2 engraves before cutting.
-- Air steps decode with the mask they asked for; with no mask the writer's output
-  is unchanged (captured-job test).
+- Air steps decode with the mask they asked for (`RS0`, `RS65535`, `RS1`); with
+  every pen's air on the writer's output is unchanged (captured-job test).
 - DPI steps decode at their DPI.
 - Text checks: dad's lines contain none of the banned words (pen, DPI, raster,
   vector, mask, RS); every step has material, setup and watch-for text.
@@ -214,7 +227,9 @@ which Chris does himself.
 
 ### Docs
 
-- `docs/decisions.md`: D59, the experiments window and approach A.
+- `docs/decisions.md`: the next free decision number (D59 is taken by the
+  dithered-images work in the `bitmap-engraving-handoff` worktree, whichever
+  lands first), for the experiments window and approach A.
 - `docs/testing.md`: a short section mapping each experiment to the row it will
   update; the window row says not seen running.
 - `docs/job-format.md`: the air mask.
