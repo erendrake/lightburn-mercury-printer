@@ -166,4 +166,71 @@ public sealed class JobLimitCheckTests
         Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json."],
             JobLimitCheck.Warnings(job, new ExperimentLimits()));
     }
+    // ---- the check fails closed (fix round 2) ----
+
+    private const string Unreadable = "This step has a speed or power the check cannot read. Tell Chris.";
+    private const string NoSetting = "This step uses a setting the check cannot find. Tell Chris.";
+    private const string BadLimits = "The limits in experiments.json cannot be used to check this step. Tell Chris.";
+    private const string Speed95 = "This step runs at speed 95, above the limit of 90 in experiments.json.";
+
+    private static LaserJob CutWith(IReadOnlyList<PenSetting> pens, int pen, JobOptions? options = null, IReadOnlyList<PenSetting>? sentAgain = null)
+    {
+        JobWriter writer = new(500, "T", pens, options);
+        writer.CutPath(pen, Square);
+        if (sentAgain is not null)
+        {
+            writer.RedefinePens(sentAgain);
+            writer.CutPath(pen, Square);
+        }
+
+        return new LaserJob(writer.Finish(null), "");
+    }
+
+    [Fact]
+    public void A_negative_air_mask_still_ends_the_header()
+    {
+        LaserJob job = CutWith([Gentle], 1, new JobOptions { AirMask = -1 }, [new PenSetting(950, 90)]);
+
+        Assert.Contains(Speed95, JobLimitCheck.Warnings(job, new ExperimentLimits()));
+    }
+
+    [Fact]
+    public void A_negative_speed_keeps_the_pens_in_place_and_is_named()
+    {
+        LaserJob job = CutWith([new PenSetting(-5, 0), new PenSetting(950, 90), Gentle], 2);
+        IReadOnlyList<string> warnings = JobLimitCheck.Warnings(job, new ExperimentLimits());
+
+        Assert.Contains(Speed95, warnings);
+        Assert.Contains(Unreadable, warnings);
+    }
+
+    [Fact]
+    public void A_negative_power_is_named()
+    {
+        Assert.Equal([Unreadable], JobLimitCheck.Warnings(CutWith([new PenSetting(100, -5)], 1), new ExperimentLimits()));
+    }
+
+    [Fact]
+    public void A_negative_pair_sent_again_is_named()
+    {
+        LaserJob job = CutWith([Gentle], 1, sentAgain: [new PenSetting(-5, 10)]);
+
+        Assert.Equal([Unreadable], JobLimitCheck.Warnings(job, new ExperimentLimits()));
+    }
+
+    [Fact]
+    public void Pen_zero_is_named()
+    {
+        Assert.Equal([NoSetting], JobLimitCheck.Warnings(CutWith([Gentle], 0), new ExperimentLimits()));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, 90)]
+    [InlineData(100, double.NaN)]
+    [InlineData(-1, 90)]
+    [InlineData(100, -1)]
+    public void Limits_that_cannot_be_used_make_every_job_warn(double maxPower, double maxSpeed)
+    {
+        Assert.Contains(BadLimits, JobLimitCheck.Warnings(CutWith([Gentle], 1), new ExperimentLimits(maxPower, maxSpeed)));
+    }
 }

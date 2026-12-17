@@ -145,7 +145,8 @@ public sealed class JobWriter
     /// shape, sized <paramref name="sizePx"/>: the radius of a circle, arc or wedge, the side
     /// of a square, the radius of the quarter circle a curve stands for. Each shape stays
     /// within <paramref name="sizePx"/> of <paramref name="at"/> on each axis if drawn as
-    /// HP-GL defines; an arc drawn wrong can reach twice that to the right. Then <c>PU;</c>.
+    /// HP-GL defines (square corners and arc ends are about 1.41 times it away in a straight
+    /// line); an arc drawn wrong can reach twice that to the right. Then <c>PU;</c>.
     /// The laser may draw the shape, skip it or refuse it, and where it leaves the head is
     /// not known, so the writer moves back to <paramref name="at"/> with an absolute
     /// <c>PA</c> and returns to relative moves with <c>PR;</c>. That return is unseen too: if
