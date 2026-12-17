@@ -21,6 +21,12 @@ more than 16 pairs in the header, and a first move that is a PR from wherever th
 head is. After a shape command the head's position is not known, so the next move
 must be an absolute PA; a relative move or row before it is counted as bad.
 
+Rows after ESC %D; (3D mode) are gray: one byte per pixel, a level, 0 for no burn.
+Their length and the move after them count pixels, they need not be a multiple of
+8, and a right-to-left row is the bytes in reverse order. That form is a guess
+from the driver's code, so gray rows are counted under "experimental" and drawn
+in shades of gray, darker for a higher level. ESC %A; goes back to 1-bit rows.
+
 Format notes: docs/job-format.md
 """
 import re
@@ -72,7 +78,7 @@ def reverse_bits(b):
 def decode(tokens):
     """Follow the head. Returns (rows, cuts, pen_order, bad, end_position, experimental).
 
-    rows: (x of leftmost pixel, y, row bytes left to right, pen)
+    rows: (x of leftmost pixel, y, row bytes left to right, pen, gray)
     cuts: (x1, y1, x2, y2, pen)
     experimental: {"probes": [(command, x, y, pen)], "notes": [text]}
     Coordinates are machine pixels (page x + the run-up offset, see docs/job-format.md).
@@ -82,8 +88,11 @@ def decode(tokens):
     rows, cuts, pen_order, bad = [], [], [], 0
     probes, notes, redefinitions = [], [], []              # redefinitions: [note index, pairs, x, y]
     header_pairs, header_done, moved, head_known, previous = 0, False, False, True, None
+    gray, gray_rows = False, 0
     for i, t in enumerate(tokens):
-        if t[0] == "CMD":
+        if t[0] == "ESC" and t[1] in ("%D;", "%A;"):
+            gray = t[1] == "%D;"                            # 3D mode: one byte per pixel
+        elif t[0] == "CMD":
             op, args = t[1], t[2]
             if op == "FS" and not header_done:
                 header_pairs += 1
@@ -130,38 +139,52 @@ def decode(tokens):
                     terminated = True
                     break
                 out += bytes([value]) * count
-            if len(out) != length or not terminated or j != len(body) or length % 8:
+            if len(out) != length or not terminated or j != len(body) or (length % 8 and not gray):
                 bad += 1
             move = tokens[i + 1] if i + 1 < len(tokens) else None
             if not move or move[0] != "CMD" or move[1] != "PR" or not move[2]:
                 bad += 1
                 continue
+            width = length if gray else length * 8
             dx = int(move[2].split(",")[0])
-            if abs(dx) != length * 8:
+            if abs(dx) != width:
                 bad += 1
-            if dx < 0:                                      # right-to-left row: un-mirror it
+            if dx < 0 and gray:                             # right-to-left gray row: bytes reversed
+                out = bytes(reversed(out))
+            elif dx < 0:                                    # right-to-left row: un-mirror it
                 out = bytes(reverse_bits(b) for b in reversed(out))
-                x0 = x - length * 8
-            else:
-                x0 = x
-            rows.append((x0, y, bytes(out), pen))
+            x0 = x - width if dx < 0 else x
+            rows.append((x0, y, bytes(out), pen, gray))
+            gray_rows += gray
         elif t[0] == "BAD":
             bad += 1
     for n, pairs, rx, ry in redefinitions:
         notes[n] = f"pen settings sent again after the header: {pairs} pair{'s' if pairs != 1 else ''} at ({rx}, {ry})"
+    if gray_rows:
+        levels = sorted({b for r in rows if r[4] for b in r[2]} - {0})
+        shown = ", ".join(map(str, levels[:12])) + (", ..." if len(levels) > 12 else "")
+        notes.append(f"{gray_rows} gray rows (3D mode, ESC %D, one byte per pixel), levels {shown}")
     return rows, cuts, pen_order, bad, (x, y), {"probes": probes, "notes": notes}
 
 
-def on_pixels(x0, data):
+def on_pixels(x0, data, gray=False):
+    if gray:
+        return [x0 + k for k, b in enumerate(data) if b]
     return [x0 + bi * 8 + k for bi, b in enumerate(data) if b for k in range(8) if b & (0x80 >> k)]
+
+
+def shade(level):
+    """A gray row's level as a picture value: 0 (no burn) is white, 199 (the most the
+    driver sends, power 100) is as dark as a 1-bit row."""
+    return 255 - min(level, 199) * 195 // 199
 
 
 def summarize(tokens, rows, cuts, pen_order, bad, end, experimental):
     print(f"rows {len(rows)}  bad {bad}  cut segments {len(cuts)}  end position {end}")
     print("pen order:", pen_order)
     extent = defaultdict(lambda: [10**9, 10**9, -1, -1])
-    for x0, y, data, pen in rows:
-        on = on_pixels(x0, data)
+    for x0, y, data, pen, gray in rows:
+        on = on_pixels(x0, data, gray)
         if not on:
             continue
         e = extent[pen]
@@ -198,14 +221,14 @@ def list_commands(tokens):
 
 
 def render(rows, cuts, probes, path, shrink=4):
-    """Rows in gray, cuts in black. A probe is a ringed cross where it was sent: what
-    the laser draws for it, if anything, is not known."""
+    """Rows in gray, cuts in black. Gray (3D mode) rows in a shade for each level. A probe
+    is a ringed cross where it was sent: what the laser draws for it, if anything, is not known."""
     from PIL import Image, ImageDraw
 
-    lit = [(x0, y, data, on_pixels(x0, data)) for x0, y, data, _ in rows]
+    lit = [(x0, y, data, on_pixels(x0, data, gray), gray) for x0, y, data, _, gray in rows]
     mark = 60
-    xs = [v for c in cuts for v in (c[0], c[2])] + [p for _, _, _, on in lit for p in (on[:1] + on[-1:])]
-    ys = [v for c in cuts for v in (c[1], c[3])] + [y for _, y, _, on in lit if on]
+    xs = [v for c in cuts for v in (c[0], c[2])] + [p for _, _, _, on, _ in lit for p in (on[:1] + on[-1:])]
+    ys = [v for c in cuts for v in (c[1], c[3])] + [y for _, y, _, on, _ in lit if on]
     xs += [v for p in probes for v in (p[1] - mark, p[1] + mark)]
     ys += [v for p in probes for v in (p[2] - mark, p[2] + mark)]
     if not xs:
@@ -215,9 +238,9 @@ def render(rows, cuts, probes, path, shrink=4):
     width, height = max(xs) - left + 100, max(ys) - top + 100
     image = Image.new("L", (width, height), 255)
     pixels = image.load()
-    for _, y, _, on in lit:
+    for x0, y, data, on, gray in lit:
         for x in on:
-            pixels[x - left, y - top] = 60
+            pixels[x - left, y - top] = shade(data[x - x0]) if gray else 60
     draw = ImageDraw.Draw(image)
     for x1, y1, x2, y2, _ in cuts:
         draw.line((x1 - left, y1 - top, x2 - left, y2 - top), fill=0, width=5)
