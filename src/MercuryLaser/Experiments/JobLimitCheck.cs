@@ -9,6 +9,12 @@ namespace MercuryLaser.Experiments;
 /// Reads the pens a finished job actually selects and reports any that run faster or
 /// stronger than the limits in experiments.json. It reads the job itself, so an override
 /// that slips past the parameter checks still gets caught.
+///
+/// The header's pairs run up to <c>RS</c>: usually 16, 17 when the job tries a 17th pen,
+/// and <c>SP17</c> uses the 17th. Pairs sent again after the header (settings changed
+/// partway through) are all checked whether or not a pen is selected afterwards, since
+/// which pen a single such pair sets is not known. Shape probes burn with the pen
+/// selected before them, so they need nothing extra here.
 /// </summary>
 public static class JobLimitCheck
 {
@@ -18,14 +24,22 @@ public static class JobLimitCheck
     public static IReadOnlyList<string> Warnings(LaserJob job, ExperimentLimits limits)
     {
         List<PenSetting> pens = new();
+        List<PenSetting> sentAgain = new();
         SortedSet<int> used = new();
-        Scan(job.Bytes, pens, used);
+        Scan(job.Bytes, pens, sentAgain, used);
 
-        List<string> warnings = new();
+        List<PenSetting> checkedSettings = new();
         foreach (int pen in used)
         {
             if (pen < 1 || pen > pens.Count) continue;
-            PenSetting setting = pens[pen - 1];
+            checkedSettings.Add(pens[pen - 1]);
+        }
+
+        checkedSettings.AddRange(sentAgain);
+
+        List<string> warnings = new();
+        foreach (PenSetting setting in checkedSettings)
+        {
             double speed = setting.SpeedTenths / 10.0;
             if (speed > limits.MaxSpeed)
             {
@@ -43,10 +57,11 @@ public static class JobLimitCheck
 
     private static string Show(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static void Scan(byte[] job, List<PenSetting> pens, SortedSet<int> used)
+    private static void Scan(byte[] job, List<PenSetting> pens, List<PenSetting> sentAgain, SortedSet<int> used)
     {
         int i = 0;
         int? pendingSpeed = null;
+        bool headerDone = false;
         while (i < job.Length)
         {
             if (job[i] == Esc)
@@ -79,8 +94,11 @@ public static class JobLimitCheck
                     pendingSpeed = value;
                     break;
                 case "FS" when pendingSpeed is int speed:
-                    pens.Add(new PenSetting(speed, value));
+                    (headerDone ? sentAgain : pens).Add(new PenSetting(speed, value));
                     pendingSpeed = null;
+                    break;
+                case "RS":
+                    headerDone = true;
                     break;
                 case "SP":
                     used.Add(value);

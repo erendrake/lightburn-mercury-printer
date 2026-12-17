@@ -78,4 +78,92 @@ public sealed class JobLimitCheckTests
         Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json."],
             JobLimitCheck.Warnings(TwoPens(950, 10, selectPen1: true, fill: true), new ExperimentLimits()));
     }
+    // ---- probe forms (Task 13) ----
+
+    private static readonly PixelPoint[] Square = [(100, 100), (300, 100), (300, 300), (100, 300), (100, 100)];
+
+    private static readonly PenSetting Gentle = new(100, 10);
+
+    private static LaserJob SeventeenthPen(bool select)
+    {
+        JobWriter writer = new(500, "T", [Gentle], new JobOptions { ExtraHeaderPens = [new PenSetting(950, 90)] });
+        if (select) writer.CutPath(17, Square);
+        writer.CutPath(1, Square);
+        return new LaserJob(writer.Finish(null), "");
+    }
+
+    [Fact]
+    public void A_selected_17th_pen_over_the_limit_is_named()
+    {
+        Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json.",
+                      "This step runs at power 90, above the limit of 50 in experiments.json."],
+            JobLimitCheck.Warnings(SeventeenthPen(select: true), new ExperimentLimits(MaxPower: 50)));
+    }
+
+    [Fact]
+    public void An_unselected_17th_pen_over_the_limit_is_ignored()
+    {
+        Assert.Empty(JobLimitCheck.Warnings(SeventeenthPen(select: false), new ExperimentLimits(MaxPower: 50)));
+    }
+
+    private static LaserJob Redefined(IReadOnlyList<PenSetting> pairs)
+    {
+        JobWriter writer = new(500, "T", [Gentle]);
+        writer.CutPath(1, Square);
+        writer.RedefinePens(pairs);
+        writer.CutPath(1, Square.Select(p => new PixelPoint(p.X + 400, p.Y)).ToArray());
+        return new LaserJob(writer.Finish(null), "");
+    }
+
+    [Fact]
+    public void One_pair_sent_again_over_the_limit_is_named()
+    {
+        Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json.",
+                      "This step runs at power 90, above the limit of 50 in experiments.json."],
+            JobLimitCheck.Warnings(Redefined([new PenSetting(950, 90)]), new ExperimentLimits(MaxPower: 50)));
+    }
+
+    [Fact]
+    public void The_same_value_over_the_limit_is_named_once()
+    {
+        JobWriter writer = new(500, "T", [new PenSetting(950, 10)]);
+        writer.CutPath(1, Square);
+        writer.RedefinePens(Enumerable.Repeat(new PenSetting(950, 10), 16).ToArray());
+        writer.CutPath(1, Square);
+        LaserJob job = new(writer.Finish(null), "");
+
+        Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json."],
+            JobLimitCheck.Warnings(job, new ExperimentLimits()));
+    }
+
+    [Fact]
+    public void Sixteen_pairs_sent_again_within_the_limits_give_no_warning()
+    {
+        Assert.Empty(JobLimitCheck.Warnings(Redefined(Enumerable.Repeat(new PenSetting(400, 40), 16).ToArray()), new ExperimentLimits(MaxPower: 50)));
+    }
+
+    [Fact]
+    public void A_probe_job_within_the_limits_gives_no_warning()
+    {
+        JobWriter writer = new(500, "T", [Gentle, Gentle]);
+        writer.CutPath(1, Square);
+        foreach (ShapeProbe probe in Enum.GetValues<ShapeProbe>())
+            writer.Probe(probe, 2, new PixelPoint(600, 600), 100);
+        LaserJob job = new(writer.Finish(700), "");
+
+        Assert.Empty(JobLimitCheck.Warnings(job, new ExperimentLimits()));
+        Assert.Equal(["This step runs at power 10, above the limit of 5 in experiments.json."],
+            JobLimitCheck.Warnings(job, new ExperimentLimits(MaxPower: 5)));
+    }
+
+    [Fact]
+    public void A_relative_start_job_is_read_like_any_other()
+    {
+        JobWriter writer = new(500, "T", [new PenSetting(950, 10)], new JobOptions { RelativeStart = true });
+        writer.CutPath(1, Square);
+        LaserJob job = new(writer.Finish(null), "");
+
+        Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json."],
+            JobLimitCheck.Warnings(job, new ExperimentLimits()));
+    }
 }

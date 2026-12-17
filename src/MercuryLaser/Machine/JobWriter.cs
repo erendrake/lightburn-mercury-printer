@@ -143,11 +143,13 @@ public sealed class JobWriter
     /// Try one HP-GL shape command at <paramref name="at"/> (page pixels), in the line part
     /// of the job. The head travels there with the laser off, selects the pen, and sends the
     /// shape, sized <paramref name="sizePx"/>: the radius of a circle, arc or wedge, the side
-    /// of a square, the radius of the quarter circle a curve stands for. Every shape stays
-    /// within <paramref name="sizePx"/> of <paramref name="at"/>. Then <c>PU;</c>. The laser
-    /// may draw the shape, skip it or refuse it, and where it leaves the head is not known,
-    /// so the writer moves back to <paramref name="at"/> with an absolute <c>PA</c> and
-    /// returns to relative moves with <c>PR;</c>. Every form is a guess.
+    /// of a square, the radius of the quarter circle a curve stands for. Each shape stays
+    /// within <paramref name="sizePx"/> of <paramref name="at"/> on each axis if drawn as
+    /// HP-GL defines; an arc drawn wrong can reach twice that to the right. Then <c>PU;</c>.
+    /// The laser may draw the shape, skip it or refuse it, and where it leaves the head is
+    /// not known, so the writer moves back to <paramref name="at"/> with an absolute
+    /// <c>PA</c> and returns to relative moves with <c>PR;</c>. That return is unseen too: if
+    /// the laser ignores it, everything after the probe is offset. Every form is a guess.
     /// </summary>
     public void Probe(ShapeProbe probe, int pen, PixelPoint at, int sizePx)
     {
