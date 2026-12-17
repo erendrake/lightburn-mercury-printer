@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
+using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Sending;
 using Timer = System.Windows.Forms.Timer;
@@ -23,6 +24,9 @@ namespace LaserSend;
 /// with LightBurn's own picture under it. Anything skipped or changed in the drawing shows
 /// in an amber strip. Before sending, one question covers whatever needs a second thought
 /// (<see cref="SendConcerns"/>), and every send is written to a log (<see cref="SendLog"/>).
+///
+/// A LightBurn file with more than one page shows a Page list in the bar. It starts on the
+/// page LightBurn was showing when the file was saved, and only the chosen page is sent.
 ///
 /// While following, it also checks that the machine set up in LightBurn matches the
 /// laser. If it does not, a red strip says so and Send asks before going ahead. If more
@@ -65,6 +69,11 @@ internal sealed class MainForm : Form
     private readonly Label _fileLabel = new()
     {
         Text = "No file open", AutoSize = true, Margin = new Padding(20, 11, 0, 0), Font = Theme.BoldFont, UseMnemonic = false,
+    };
+    private readonly Label _pageLabel = new() { Text = "Page:", AutoSize = true, Margin = new Padding(20, 11, 0, 0), Visible = false };
+    private readonly ComboBox _page = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList, Width = 220, Margin = new Padding(6, 7, 0, 0), Visible = false,
     };
     private readonly Panel _barEdge = new() { Dock = DockStyle.Top, Height = 1 };
 
@@ -123,6 +132,9 @@ internal sealed class MainForm : Form
     private string? _notReadyReason;        // what is missing from the settings before anything can be sent
     private string? _setupProblem;          // what is wrong with LightBurn's machine, if anything is
     private bool _unsavedChanges;           // LightBurn has changes to the drawing that are not in the file
+    private bool _fillingPageList;          // we are filling the page list ourselves, not the person choosing
+    private int? _chosenPage;               // the page the person chose, counting from 0; null means LightBurn's page
+    private int _chosenWhileSavedOn;        // the page LightBurn was showing at the save, when the choice was made
     private readonly SendLog _sendLog = new(SendLog.DefaultFolder);
     private readonly ActivityLog _activity = new(ActivityLog.DefaultPath);
 
@@ -148,6 +160,8 @@ internal sealed class MainForm : Form
         bar.Controls.Add(_settings);
         bar.Controls.Add(_follow);
         bar.Controls.Add(_fileLabel);
+        bar.Controls.Add(_pageLabel);
+        bar.Controls.Add(_page);
 
         // The pictures sit on a white card with an edge, like a sheet of paper. From the top:
         // a heading, the job on the laser's table, then LightBurn's own picture and its caption.
@@ -197,6 +211,7 @@ internal sealed class MainForm : Form
         _settings.Click += (_, _) => OpenSettings();
         _send.Click += async (_, _) => await SendAsync();
         _follow.CheckedChanged += async (_, _) => await FollowBoxChangedAsync();
+        _page.SelectedIndexChanged += (_, _) => PageChosen();
         _followTimer.Tick += async (_, _) => await AskLightBurnAsync();
         DragEnter += (_, e) =>
         {
@@ -261,6 +276,7 @@ internal sealed class MainForm : Form
 
     private void Open(string path)
     {
+        if (!string.Equals(path, _path, StringComparison.OrdinalIgnoreCase)) _chosenPage = null;
         _path = path;
         _fileLabel.Text = Path.GetFileName(path);
         _state.LastFolder = Path.GetDirectoryName(Path.GetFullPath(path));
@@ -280,7 +296,7 @@ internal sealed class MainForm : Form
             _loadedFileTime = File.GetLastWriteTimeUtc(_path);
             LaserSettings settings = LaserSettings.Load(null);
             _state.ApplyTo(settings);           // where the laser is and the bed size, if set on the Settings page
-            LaserJob job = DrawingConverter.ConvertFile(settings, _path, SavedUnits());
+            LaserJob job = ConvertChosenPage(settings, _path);
             _notReadyReason = JobSender.WhyNotReady(settings);
             ShowJob(job);
             return (settings, job);
@@ -290,6 +306,56 @@ internal sealed class MainForm : Form
             ShowProblem(e.Message);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Converts the page the person chose, or the page LightBurn was showing at the save if they
+    /// chose none. A choice is dropped when it no longer fits the file: that page is gone, or the
+    /// file was saved again from another page in LightBurn, which then is the page meant.
+    /// </summary>
+    private LaserJob ConvertChosenPage(LaserSettings settings, string path)
+    {
+        if (_chosenPage is int page)
+        {
+            try
+            {
+                LaserJob chosen = DrawingConverter.ConvertFile(settings, path, SavedUnits(), page);
+                if (chosen.Pages?.Saved == _chosenWhileSavedOn) return chosen;
+            }
+            catch (PageNotFoundException)
+            {
+                // that page was deleted in LightBurn: go back to LightBurn's page, below
+            }
+            _chosenPage = null;
+        }
+        return DrawingConverter.ConvertFile(settings, path, SavedUnits());
+    }
+
+    /// <summary>The person picked a page from the list: show that page's job.</summary>
+    private void PageChosen()
+    {
+        if (_fillingPageList || _page.SelectedIndex < 0) return;
+        if (_page.Tag is not DrawingPages pages || _page.SelectedIndex == pages.Sent) return;
+        _chosenPage = _page.SelectedIndex;
+        _chosenWhileSavedOn = pages.Saved;
+        Prepare();
+    }
+
+    /// <summary>Fills the page list for a file with several pages, or hides it.</summary>
+    private void ShowPages(DrawingPages? pages)
+    {
+        _fillingPageList = true;
+        _page.Tag = pages;
+        _page.BeginUpdate();
+        _page.Items.Clear();
+        if (pages is not null)
+        {
+            foreach (string name in pages.Names) _page.Items.Add(name);
+            _page.SelectedIndex = pages.Sent;
+        }
+        _page.EndUpdate();
+        _pageLabel.Visible = _page.Visible = pages is not null;
+        _fillingPageList = false;
     }
 
     /// <summary>The units LightBurn last said it uses, or null if it never said.</summary>
@@ -319,6 +385,7 @@ internal sealed class MainForm : Form
 
         _jobPicture.ShowPicture(job.Picture);
         ShowThumbnail(job.Thumbnail);
+        ShowPages(job.Pages);
         _preview.Visible = true;
         _jobReady = true;
         UpdateSendButton();
@@ -336,6 +403,7 @@ internal sealed class MainForm : Form
         _warningNote.ShowMessage("", MessageKind.Warning);
         _jobPicture.ShowPicture(null);
         ShowThumbnail(null);
+        if (_chosenPage is null) ShowPages(null);       // after a chosen page fails, the list stays, to choose another
         _preview.Visible = false;
         _jobReady = false;
         UpdateSendButton();
@@ -394,8 +462,10 @@ internal sealed class MainForm : Form
         UpdateSendButton();
         _open.Enabled = false;
         _settings.Enabled = false;
+        _page.Enabled = false;
         ShowStatus("Sending...", MessageKind.Neutral);
-        _activity.Write($"Sending {Path.GetFileName(path)}, {job.Bytes.Length:N0} bytes, to {target}.");
+        string page = job.Pages is DrawingPages pages ? $" ({pages.Describe()})" : "";
+        _activity.Write($"Sending {Path.GetFileName(path)}{page}, {job.Bytes.Length:N0} bytes, to {target}.");
         DateTime started = DateTime.Now;
 
         // A try that failed and is about to be repeated: say so, and write down why.
@@ -429,6 +499,7 @@ internal sealed class MainForm : Form
             UpdateSendButton();
             _open.Enabled = true;
             _settings.Enabled = true;
+            _page.Enabled = true;
         }
     }
 

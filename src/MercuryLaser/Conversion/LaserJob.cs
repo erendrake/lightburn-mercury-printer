@@ -37,7 +37,14 @@ public sealed record LaserJob(byte[] Bytes, string Report)
     /// <summary>
     /// The small picture LightBurn saves inside its project files, as PNG bytes. It shows
     /// the drawing as LightBurn drew it when the file was saved, including layers that are
-    /// not sent. Null when the file has none.
+    /// not sent. Null when the file has none, and when the job is not of the page LightBurn
+    /// was showing when the file was saved (the picture shows only that page).
     /// </summary>
     public byte[]? Thumbnail { get; init; }
+
+    /// <summary>
+    /// The pages of a LightBurn file with more than one, and which page this job is. Null for
+    /// a file with one page and for jobs not made from a LightBurn file.
+    /// </summary>
+    public DrawingPages? Pages { get; init; }
 }
