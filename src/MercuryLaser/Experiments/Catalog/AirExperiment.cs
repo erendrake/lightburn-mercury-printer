@@ -46,11 +46,11 @@ public static class AirExperiment
                 "No job. The gauge needle or the compressor kicking on is how steps 2 to 4 are read without relying on hearing."),
             AirStep("Squares with the air off", "AirOff", 0, "2", "A piece of plain wood, flat and held down",
                 "Three squares, all pens air off (RS0)."),
-            AirStep("Squares with the air on", "AirOn", 65535, "3", "A piece of plain wood, flat and held down. Use a new piece, or one with a clean part you can slide to the front left",
+            AirStep("Squares with the air on", "AirOn", 65535, "3", "A piece of plain wood, flat and held down. Use a new piece, or one with a clean part you can slide to the front left.",
                 "The same three squares, RS65535 as the old driver writes it."),
             new ExperimentStep(
                 "Two squares, the air on for only the first",
-                "A piece of plain wood, flat and held down. Use a new piece, or one with a clean part you can slide to the front left",
+                "A piece of plain wood, flat and held down. Use a new piece, or one with a clean part you can slide to the front left.",
                 [
                     "Put the wood on the table at the front left, on a clean part, so the squares do not land on earlier burns.",
                     "Write the number 4 on the wood in pencil.",
@@ -65,7 +65,7 @@ public static class AirExperiment
                 "Pen 1 air on, pen 2 air off (RS65533). Tells whether air is per pen."),
             LineStep("Outline with the air off", "LineOff", 5, 0, "If the squares with the air off and the squares with the air on looked the same, skip this step and the next one.", "A piece of cardboard, flat and held down",
                 "Outline only, RS0."),
-            LineStep("Outline with the air on", "LineOn", 6, 65535, "If you skipped the last step, skip this one too.", "A new piece of cardboard, or one with a clean part you can slide to the front left",
+            LineStep("Outline with the air on", "LineOn", 6, 65535, "If you skipped the last step, skip this one too.", "A new piece of cardboard, or one with a clean part you can slide to the front left.",
                 "The same outline as a separate job, RS65535. Expected identical to the last step: there is no command for air during line work."),
         ]);
 

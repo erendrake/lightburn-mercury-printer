@@ -143,8 +143,21 @@ public class MeasuringExperimentsTests
         Assert.InRange(shapes.Min(p => p.Y), 260, 270);
         Assert.InRange(shapes.Max(p => p.Y), 360, 370);
         Assert.All(points.Where(p => p.X is > 20 and < 540 && p.Y > 250), p => Assert.InRange(p.Y, 260, 410));
-        Assert.Contains("520 mm", string.Join(" ", MeasuringSheetExperiment.Create().Steps[0].SetUp));
-        Assert.Contains("150 mm", string.Join(" ", MeasuringSheetExperiment.Create().Steps[0].SetUp));
+        string setUp = string.Join(" ", MeasuringSheetExperiment.Create().Steps[0].SetUp);
+        Assert.Contains("560 mm (22 inches)", setUp);
+        Assert.Contains("180 mm (7 inches)", setUp);
+        Assert.Contains("you do not need a separate piece there", setUp);
+
+        // The strip at its inch size: 22 x 7 inches from the front left corner of the table.
+        double stripRight = 22 * 25.4, stripTop = 410 - 7 * 25.4;
+        List<(double X, double Y)[]> marks = job.Cuts.Select(c => c.Pen).Distinct().Select(pen => job.CutPoints(pen).Select(p => (Mm(p.X - XOffset), Mm(p.Y))).ToArray()).ToList();
+        (double X, double Y)[] all = marks.SelectMany(m => m).ToArray();
+        (double X, double Y)[] frontLeft = all.Where(p => p.X < 560 && p.Y > 230).ToArray();
+        Assert.All(frontLeft, p => { Assert.InRange(p.X, 0, stripRight); Assert.InRange(p.Y, stripTop, 410); });
+        // The front left cross is among them; the other three crosses are not.
+        Assert.Contains(frontLeft, p => Math.Abs(p.X - 10) <= 6 && Math.Abs(p.Y - 400) <= 6);
+        Assert.DoesNotContain(frontLeft, p => p.X > 570);
+        Assert.All(all.Where(p => p.X > stripRight || p.Y < stripTop), p => Assert.True(p.Y < 230 || p.X > 560));
     }
 
     [Fact]
@@ -163,9 +176,21 @@ public class MeasuringExperimentsTests
     public void Experiment_6_text_stays_true_when_passes_change()
     {
         Experiment e = PassesExperiment.Create();
-        string text = e.Steps[0].Title + string.Join(" ", e.Steps[0].WatchFor);
-        Assert.DoesNotContain("twice", text);
-        Assert.DoesNotContain("three", text);
+        string text = (e.Title + e.Steps[0].Title + string.Join(" ", e.Steps[0].SetUp) + string.Join(" ", e.Steps[0].WatchFor)).ToLowerInvariant();
+        foreach (string word in new[] { "once", "twice", "three", "two", "one more", "more and more", "1", "2", "3" })
+        {
+            Assert.DoesNotContain(word, text);
+        }
+        Assert.Contains("1, 2, 3", e.Steps[0].ForChris);
+    }
+
+    [Fact]
+    public void Experiment_5_accepts_a_full_bed_after_a_settings_save_rounding()
+    {
+        Experiment e = MeasuringSheetExperiment.Create();
+        LaserSettings rounded = new() { WorkspaceWidthMm = 596.9, WorkspaceHeightMm = 409.956 };
+        DecodedJob job = JobDecoder.Decode(e.Steps[0].Build!(new ExperimentContext(rounded, ExperimentValues.Defaults(e))).Bytes);
+        Assert.NotEmpty(job.Cuts);
     }
 
     [Fact]
@@ -182,7 +207,10 @@ public class MeasuringExperimentsTests
         Assert.Contains("new piece", e.Steps[2].Material);
         Assert.Contains("new piece", e.Steps[5].Material);
         Assert.Equal(40, e.Parameters.Single(p => p.Name == "linePower").Max);
-        Assert.DoesNotContain("starts up to refill.", string.Join(" ", e.Steps[1].WatchFor).Replace("hand on the compressor and feel whether it shakes as it starts up to refill.", ""));
+        string watch = string.Join(" ", e.Steps[1].WatchFor);
+        Assert.Contains("Does the needle dip?", watch);
+        Assert.Contains("keep a hand on the compressor", watch);
+        Assert.All(new[] { 2, 3, 5 }, i => Assert.EndsWith(".", e.Steps[i].Material));
     }
 
     [Fact]

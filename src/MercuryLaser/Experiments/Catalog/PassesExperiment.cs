@@ -12,7 +12,7 @@ public static class PassesExperiment
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
-        6, ExperimentGroup.MeasuringTheMachine, "Does going over it twice burn deeper?",
+        6, ExperimentGroup.MeasuringTheMachine, "Does going over it again burn deeper?",
         "20 mm fill squares, one pen each, with 1, 2 and 3 passes by default. Each pen repeats its own work for its passes.",
         false,
         [
@@ -22,19 +22,19 @@ public static class PassesExperiment
         ],
         [
             new ExperimentStep(
-                "Squares gone over more and more times",
+                "Squares gone over different numbers of times",
                 "A piece of plain wood, flat and held down",
                 [
                     "Put the wood on the table at the front left.",
                     "Send the job and press Start on the laser.",
                 ],
                 [
-                    "Each square is gone over one more time than the one to its left, so the right one is gone over the most.",
+                    "The squares are gone over different numbers of times. Chris has the list, left to right.",
                     "When it is finished, look at the squares and run a fingernail across each one. Tell Chris whether each one is darker or deeper than the one before.",
                 ],
                 Build,
                 ["If it smokes a lot or catches fire, press Stop on the laser and tell Chris."],
-                "Square n is pen n with Passes from the list. Compare depth and darkness across the passes."),
+                "Square n is pen n with Passes from the list, left to right (1, 2, 3 by default; the job summary shows the actual passes per pen). Compare depth and darkness across the passes."),
         ]);
 
     private static LaserJob Build(ExperimentContext context)

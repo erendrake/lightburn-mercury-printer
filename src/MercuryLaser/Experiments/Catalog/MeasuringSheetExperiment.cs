@@ -27,7 +27,7 @@ public static class MeasuringSheetExperiment
         5, ExperimentGroup.MeasuringTheMachine, "Measuring sheet: edges, distance, round and square",
         "One job on a single pen: a cross (two 10 mm lines) centred 10 mm in from each corner of the 597 x 410 mm table (machine constants, not the Settings size), " +
         "a 500 mm line along the front with a 5 mm tick every 100 mm (30 mm from the left, 30 mm back from the front edge), " +
-        "a 100 mm circle (360 points, centre 100 mm from the left and 315 mm from the back) and a 100 mm square (left edge 200 mm, top edge 265 mm) just behind the rule, so one 520 x 150 mm strip carries all three. Needs the Settings bed to be the full table, otherwise the build refuses with the bed-size message. " +
+        "a 100 mm circle (360 points, centre 100 mm from the left and 315 mm from the back) and a 100 mm square (left edge 200 mm, top edge 265 mm) just behind the rule, so one 560 x 180 mm (22 x 7 inch) strip along the front, starting at the left side, carries the rule, circle, square and the front left cross. Needs the Settings bed to hold the drawing (right crosses reach 592 mm, front crosses 405 mm), otherwise the build refuses with the whole-table message. " +
         "Expected square diagonal 141.4 mm. Steps 2 to 5 send nothing.",
         false,
         [
@@ -37,9 +37,10 @@ public static class MeasuringSheetExperiment
         [
             new ExperimentStep(
                 "Draw the measuring sheet",
-                "Cardboard: a small piece in each corner of the table, and one strip 520 mm long and 150 mm deep along the front",
+                "Cardboard: one strip 560 mm (22 inches) long and 180 mm (7 inches) deep along the front, and a small piece in each of the other three corners",
                 [
-                    "Lay a small piece of cardboard over each corner of the table. Lay one strip of cardboard, about 520 mm (20 inches) long and 150 mm (6 inches) deep, along the front edge, starting at the left side. Hold them all down.",
+                    "Lay one strip of cardboard, 560 mm (22 inches) long and 180 mm (7 inches) deep, along the front edge, starting at the left side. This strip also covers the front left corner, so you do not need a separate piece there.",
+                    "Lay a small piece of cardboard over each of the other three corners of the table. Hold everything down.",
                     "Send the job and press Start on the laser.",
                 ],
                 [
@@ -48,10 +49,10 @@ public static class MeasuringSheetExperiment
                 ],
                 Build,
                 [
-                    "If a message says the drawing is off the bed, tell Chris. The bed size in Settings may be smaller than the table.",
+                    "If a message says the sheet needs the whole table, tell Chris. The bed size in Settings may be smaller than the table.",
                     "If it smokes a lot or catches fire, press Stop on the laser and tell Chris.",
                 ],
-                "Crosses centred 10 mm in from each table corner, whatever the Settings bed. A smaller Settings bed makes JobBuilder refuse."),
+                "Crosses centred 10 mm in from each table corner, whatever the Settings bed. A Settings bed too small for the drawing (right crosses reach 592 mm, front crosses 405 mm) makes Build refuse with the whole-table message."),
             Measure("Measure the crosses from the edges", "A ruler or tape measure, and the cardboard from the last step",
                 [
                     "For each of the four crosses, measure from the middle of the cross to the left edge of the table, and to the front edge.",
@@ -82,7 +83,11 @@ public static class MeasuringSheetExperiment
 
     private static LaserJob Build(ExperimentContext context)
     {
-        if (context.Settings.WorkspaceWidthMm < MercuryMachine.TableXmm - 0.01 || context.Settings.WorkspaceHeightMm < MercuryMachine.TableYmm - 0.01)
+        // The drawing reaches CrossInMm + CrossArmMm / 2 past the cross centres at the right and front, so that is the bed it needs.
+        // Settings stores inches to two decimals, so a full bed reads a little under the table; only the drawing's own extent counts.
+        double needWidthMm = MercuryMachine.TableXmm - CrossInMm + CrossArmMm / 2;
+        double needDepthMm = MercuryMachine.TableYmm - CrossInMm + CrossArmMm / 2;
+        if (context.Settings.WorkspaceWidthMm < needWidthMm || context.Settings.WorkspaceHeightMm < needDepthMm)
         {
             throw new InvalidOperationException(
                 $"This sheet needs the whole table ({MercuryMachine.TableXmm:0} x {MercuryMachine.TableYmm:0} mm). The bed size in Settings is smaller. Tell Chris.");
