@@ -189,6 +189,10 @@ Windows in CI. Engraving can run front to back, with the laser's airflow (D59,
 `engraveOrder` or `--front-to-back`): rows step back toward home and fills go
 front edge first across layers. The default stays back to front until both have
 been cut on scrap; a backward step in raster mode has never run on the laser.
+Cuts inside a closed outline go before it, following the file's LightBurn
+Optimization Settings (D60: inner shapes first, inside each layer while Order
+by Layer is on), and an outline cut before another layer's lines inside it is
+flagged; not run on the laser.
 Not done yet: the window has not sent to the laser or been seen with
 the origin mark or the bed size, no file saved by dad's LightBurn has been cut,
 and a LightBurn text object has not been tried. See `docs/testing.md`.

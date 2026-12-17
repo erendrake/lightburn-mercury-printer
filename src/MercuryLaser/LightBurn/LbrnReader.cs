@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 using MercuryLaser.Geometry;
 
@@ -34,6 +35,9 @@ public static class LbrnReader
             MirrorX = IsTrue(root.Attribute("MirrorX")?.Value),
             MirrorY = IsTrue(root.Attribute("MirrorY")?.Value),
             Thumbnail = ReadThumbnail(root),
+            InnerShapesFirst = Optimization(root, "Optimize_InnerToOuter") is not double inner || inner != 0,
+            // Order-by settings hold their place in LightBurn's list of orderings, -1 when off.
+            OrderByLayer = Optimization(root, "Optimize_ByLayer") is not double byLayer || byLayer >= 0,
         };
 
         foreach (XElement cutSetting in root.Elements("CutSetting"))
@@ -47,6 +51,13 @@ public static class LbrnReader
         foreach (XElement shape in root.Elements("Shape")) walker.Walk(shape, Affine.Identity);
         walker.Finish();
         return project;
+    }
+
+    /// <summary>A number from the UIPrefs element, where LightBurn keeps its Optimization Settings. Null if absent.</summary>
+    private static double? Optimization(XElement root, string name)
+    {
+        string? text = root.Element("UIPrefs")?.Element(name)?.Attribute("Value")?.Value;
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ? value : null;
     }
 
     /// <summary>The picture is a PNG, base64-coded in the Source attribute of the Thumbnail element.</summary>

@@ -846,3 +846,42 @@ the back (Trotec calls it bottom-up engraving).
 Not verified: the laser has never been sent a backward Y step inside raster
 mode. It may take it, refuse the job, or show backlash as rows out of line.
 Cut `mercury make` both ways on scrap and compare before changing the default.
+
+### D60. Cuts inside an outline go before it, as LightBurn does (Chris)
+Chris pointed out that in many designs the cut-out has to run last, and that
+LightBurn sees to this in its cut planner. Our jobs cut layer by layer and each
+layer's paths as drawn, so an outline drawn before the holes in it was cut
+first: the piece can shift or drop before the holes are cut. Chris's two ideas
+were to sort the heaviest power and speed last, or to warn when it is not last.
+We went with where shapes sit instead of power, because that is what LightBurn
+does and power guesses wrong (a deep score line would be pushed after the
+cut-out it belongs inside).
+- **What LightBurn does:** its Optimization Settings sort first by the Order by
+  choices (default: layer, then priority), and then apply "Cut inner shapes
+  first" inside each of those sets. So layer order wins over inner-first. The
+  file saves the settings in `UIPrefs` (lightburn-file-format.md). Source:
+  LightBurn's Optimization Settings docs; how its forum users describe layer
+  order winning agrees.
+- **What we do:** `LbrnReader` reads `Optimize_InnerToOuter` and
+  `Optimize_ByLayer`, and the converter picks a `CutOrder`:
+  `InnerFirstInEachLayer` (LightBurn's default), `InnerFirst` (Order by Layer
+  off: across layers), or `AsListed` (inner shapes first off). XPS printouts
+  get `InnerFirstInEachLayer`. Paths equally deep keep their order: layer, then
+  as drawn. Each run of one pen's paths still gets that pen's passes.
+- **Inside or not (`CutNesting`):** only a closed path (ends where it started)
+  can surround anything. A path is inside one when its box fits inside the
+  outline's box and is smaller, and more than half its points are inside the
+  outline (even-odd). Counting a majority lets a tab touching the outline count
+  as inside. Shapes that cross, and identical shapes, are inside neither. Open
+  score lines inside an outline count as inside (inferred: not checked against
+  LightBurn's Preview).
+- **The warning (Chris's second idea, by shape):** after ordering, any outline
+  cut before something inside it gives one note per pair of layers, telling dad
+  to drag the inner layer above the outer one in Cuts / Layers, or to turn on
+  Cut inner shapes first. With LightBurn's default this is the case where layer
+  order keeps a cut-out ahead of another layer's lines inside it. LightBurn
+  would do the same there, so we warn rather than reorder.
+- **Not done:** LightBurn's travel reduction, direction, start points, group
+  and shape-priority ordering.
+Checked: the three sample LightBurn files have nothing nested and come out byte
+for byte as before. Not run on the laser.

@@ -41,6 +41,7 @@
   // Each pen is a drawing color. Outlines in that color are cut if "cut" is true;
   // filled shapes in that color are engraved if "engrave" is true.
   // Work is done in this order: all engraving (top to bottom of this list), then all cuts.
+  // Inside each pen, cuts inside an outline go before the outline. Put the outer cut last.
   "pens": [
     { "name": "engrave", "color": "#000000", "power": 40,  "speed": 100, "cut": false, "engrave": true  },
     { "name": "text",    "color": "#00E000", "power": 30,  "speed": 100, "cut": false, "engrave": true  },

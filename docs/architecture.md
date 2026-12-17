@@ -53,6 +53,8 @@ and a text report.
 | `RowRange` | A run of whole rows of a bitmap |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
+| `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
+| `BoundingBox` | The upright box around some points |
 
 ### `LightBurn`: reading `.lbrn2`
 
@@ -102,7 +104,9 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 |---|---|
 | `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes |
 | `FillRegion` | Outlines filled together, with their fill rule |
-| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths, writes the report, parks the head |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head |
+| `CutOrder` | How cuts are ordered: as listed, inner first in each layer (LightBurn's default), or inner first across layers |
+| `CutItem` | One placed cut path with its pen and nesting depth |
 | `EngraveArea` | One pen's picture placed on the page, or a band of it when engraving front to back |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
 | `SpeedUnit` | One of LightBurn's four speed units: converts and writes a speed from mm/s for showing. Never changes the job |
