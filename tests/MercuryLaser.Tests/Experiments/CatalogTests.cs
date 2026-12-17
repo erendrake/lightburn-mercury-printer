@@ -38,6 +38,7 @@ public class CatalogTests
     [Fact]
     public void Every_sending_step_builds_with_default_settings_and_values()
     {
+        Assert.NotEmpty(SendingSteps());
         foreach ((Experiment experiment, int stepNumber, ExperimentStep step) in SendingSteps())
         {
             LaserJob job = Build(experiment, step);
@@ -60,6 +61,7 @@ public class CatalogTests
     public void Every_job_stays_within_the_default_limits()
     {
         ExperimentLimits limits = new();
+        Assert.Contains(SendingSteps(), s => !s.Experiment.OnlyWhenChrisAsks);
         foreach ((Experiment experiment, int stepNumber, ExperimentStep step) in SendingSteps())
         {
             if (experiment.OnlyWhenChrisAsks) continue;
@@ -72,20 +74,26 @@ public class CatalogTests
                 Assert.True(pen.PowerPercent <= 100, $"{who}: power {pen.PowerPercent} is above 100.");
             }
 
-            Assert.True(JobLimitCheck.Warnings(job, limits).Count == 0,
-                $"{who}: {string.Join(" ", JobLimitCheck.Warnings(job, limits))}");
+            IReadOnlyList<string> warnings = JobLimitCheck.Warnings(job, limits);
+            Assert.True(warnings.Count == 0, $"{who}: {string.Join(" ", warnings)}");
         }
     }
 
     [Fact]
     public void Every_job_uses_at_most_16_settings()
     {
+        // The header always holds exactly 16 pairs (unused ones are padded), so a count at or below 16
+        // proves nothing. What this guards: no experiment but 20 adds extra header pairs or redefines
+        // pens mid-job, and no job selects more than 16 distinct pens.
         foreach ((Experiment experiment, int stepNumber, ExperimentStep step) in SendingSteps())
         {
-            // Experiment 20 sends pens again on purpose, so it may define more than 16.
+            // Experiment 20 sends pens again on purpose, so it may redefine them.
             if (experiment.Number == 20) continue;
             DecodedJob decoded = JobDecoder.Decode(Build(experiment, step).Bytes);
-            Assert.True(decoded.Pens.Count <= 16, $"Experiment {experiment.Number} step {stepNumber} has {decoded.Pens.Count} settings.");
+            string who = $"Experiment {experiment.Number} step {stepNumber}";
+            Assert.True(decoded.Pens.Count == 16, $"{who} has {decoded.Pens.Count} header settings, not 16.");
+            Assert.True(decoded.Redefinitions.Count == 0, $"{who} redefines settings during the job.");
+            Assert.True(decoded.PenSelections.Distinct().Count() <= 16, $"{who} selects more than 16 distinct pens.");
         }
     }
 
@@ -100,8 +108,7 @@ public class CatalogTests
             // are what trigger the repeat-send question.
             if (experiment.Number == 11 && stepNumber == 2) continue;
             string name = JobDecoder.Decode(Build(experiment, step).Bytes).Name;
-            Assert.StartsWith($"E{experiment.Number}S{stepNumber}", name);
-            Assert.Matches(@"^E\d+S\d+[A-Za-z0-9]+$", name);
+            Assert.Matches($"^E{experiment.Number}S{stepNumber}[A-Za-z][A-Za-z0-9]*$", name);
         }
     }
 
@@ -110,7 +117,7 @@ public class CatalogTests
     {
         foreach (Experiment experiment in ExperimentCatalog.All)
         {
-            Assert.Empty(DadText.Problems(experiment));
+            Assert.True(!DadText.Problems(experiment).Any(), $"Experiment {experiment.Number}: {string.Join(" ", DadText.Problems(experiment))}");
         }
     }
 
@@ -138,5 +145,27 @@ public class CatalogTests
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => experiment.Steps[0].BuildJob(context));
         Assert.Equal("This step does not fit on the table with these numbers. Tell Chris.", error.Message);
         Assert.DoesNotContain("LightBurn", error.Message);
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+        Assert.Contains("off the", error.InnerException!.Message);
+    }
+
+    [Fact]
+    public void BuildJob_lets_other_refusals_through_unchanged()
+    {
+        Experiment experiment = ExperimentCatalog.Get(5);
+        LaserSettings small = new() { WorkspaceWidthMm = 500, WorkspaceHeightMm = 300 };
+        ExperimentContext context = new(small, ExperimentValues.Defaults(experiment));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => experiment.Steps[0].BuildJob(context));
+        Assert.Equal("This sheet needs the whole table (597 x 410 mm). The bed size in Settings is smaller. Tell Chris.", error.Message);
+    }
+
+    [Fact]
+    public void BuildJob_on_a_step_that_sends_nothing_says_so()
+    {
+        Experiment experiment = ExperimentCatalog.Get(1);
+        ExperimentStep silent = new("Look", "Nothing.", ["Look."], ["Look."], null);
+        ExperimentContext context = new(new LaserSettings(), ExperimentValues.Defaults(experiment));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => silent.BuildJob(context));
+        Assert.Equal("This step sends nothing.", error.Message);
     }
 }

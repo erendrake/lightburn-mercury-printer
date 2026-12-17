@@ -32,7 +32,7 @@ public sealed record ExperimentStep(
         }
         catch (InvalidOperationException error) when (error.Data.Contains(JobBuilder.OffBedKey))
         {
-            throw new InvalidOperationException("This step does not fit on the table with these numbers. Tell Chris.");
+            throw new InvalidOperationException("This step does not fit on the table with these numbers. Tell Chris.", error);
         }
     }
 }
