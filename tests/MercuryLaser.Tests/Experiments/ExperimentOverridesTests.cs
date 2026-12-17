@@ -158,6 +158,27 @@ public class ExperimentOverridesTests
         Assert.Equal(new ExperimentLimits(), overrides.Limits);
     }
 
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("// note\npower = 60")]
+    [InlineData("'9': 1")]
+    [InlineData("/* open")]
+    public void Bad_text_after_nothing_or_comments_is_still_reported(string json)
+    {
+        string problem = Assert.Single(Parse(json).Problems);
+        Assert.StartsWith("experiments.json could not be read: ", problem);
+    }
+
+    [Theory]
+    [InlineData("""{ "limits": { "maxSpeed": 100, "maxSpeed": 95 } }""")]
+    [InlineData("""{ "limits": { "maxspeed": 100, "maxSpeed": 95 } }""")]
+    public void A_repeated_limit_is_reported_and_the_usual_limits_used(string json)
+    {
+        ExperimentOverrides overrides = Parse(json);
+        Assert.Contains(overrides.Problems, p => p.Contains("limits") && p.Contains("twice"));
+        Assert.Equal(new ExperimentLimits(), overrides.Limits);
+    }
+
     [Fact]
     public void An_empty_file_is_treated_as_no_overrides()
     {

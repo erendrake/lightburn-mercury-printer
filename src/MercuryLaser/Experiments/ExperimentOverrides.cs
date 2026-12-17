@@ -93,11 +93,12 @@ public sealed class ExperimentOverrides
         }
     }
 
-    // True for empty text, whitespace, or nothing but comments.
+    // True for empty text, whitespace, or nothing but comments. Bad text is not empty: it goes on to be reported.
     private static bool HasNoContent(string json)
     {
         if (string.IsNullOrWhiteSpace(json)) return true;
-        Utf8JsonReader reader = new(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Allow });
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(json);
+        Utf8JsonReader reader = new(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Allow });
         try
         {
             while (reader.Read())
@@ -109,25 +110,9 @@ public sealed class ExperimentOverrides
         }
         catch (JsonException)
         {
-            return reader.TokenType is JsonTokenType.None or JsonTokenType.Comment && !HasNonComment(json);
+            // The reader stopped after the last good comment: empty only when nothing but whitespace is left.
+            return string.IsNullOrWhiteSpace(System.Text.Encoding.UTF8.GetString(bytes, (int)reader.BytesConsumed, bytes.Length - (int)reader.BytesConsumed));
         }
-    }
-
-    private static bool HasNonComment(string json)
-    {
-        Utf8JsonReader reader = new(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Allow });
-        try
-        {
-            while (reader.Read())
-            {
-                if (reader.TokenType != JsonTokenType.Comment) return true;
-            }
-        }
-        catch (JsonException)
-        {
-        }
-
-        return false;
     }
 
     private static ExperimentOverrides Unreadable(string reason) =>
@@ -144,8 +129,14 @@ public sealed class ExperimentOverrides
         {
             if (!entry.Name.Equals("limits", StringComparison.OrdinalIgnoreCase)) continue;
             limitsBlocks++;
-            if (limitsBlocks == 1) limits = ReadLimits(entry.Value, problems);
-            else if (limitsBlocks == 2) problems.Add($"\"limits\" is in {FileName} twice, so the usual limits are used.");
+            if (limitsBlocks == 1)
+            {
+                limits = ReadLimits(entry.Value, problems);
+            }
+            else if (limitsBlocks == 2)
+            {
+                problems.Add($"\"limits\" is in {FileName} twice, so the usual limits are used.");
+            }
         }
 
         if (limitsBlocks > 1) limits = new ExperimentLimits();
@@ -192,8 +183,15 @@ public sealed class ExperimentOverrides
         }
 
         ExperimentLimits limits = new();
+        HashSet<string> named = new(StringComparer.OrdinalIgnoreCase);
         foreach (JsonProperty property in element.EnumerateObject())
         {
+            if (!named.Add(property.Name))
+            {
+                problems.Add($"\"limits\" has \"{property.Name}\" in {FileName} twice, so the usual limits are used.");
+                return new ExperimentLimits();
+            }
+
             bool isPower = property.Name.Equals("maxPower", StringComparison.OrdinalIgnoreCase);
             bool isSpeed = property.Name.Equals("maxSpeed", StringComparison.OrdinalIgnoreCase);
             if (!isPower && !isSpeed)
@@ -231,7 +229,7 @@ public sealed class ExperimentOverrides
         {
             if (!named.Add(property.Name))
             {
-                problems.Add($"{who} has \"{property.Name}\" in {FileName} twice.");
+                problems.Add($"{who} has \"{property.Name}\" in {FileName} twice, so it keeps its own numbers.");
                 continue;
             }
 
