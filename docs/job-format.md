@@ -293,3 +293,27 @@ Options combine. With `OneDirection` and `BottomUp` the return is `PR-<w>,-<step
 Both decoders (`tests/MercuryLaser.Tests/Support/JobDecoder.cs` and
 `tools/render_job.py`) read these forms without special cases: only the `PR`
 straight after a row belongs to the row, and every other relative move is travel.
+
+### Probe forms
+
+Forms for the "only when Chris asks" experiments (18 to 22): commands the old
+driver never sends, or a start the bed check cannot protect. Like the row forms,
+each is off unless asked for, so a default job is unchanged. Every coordinate is
+in pixels at the job DPI, machine X as usual unless the job starts relative.
+
+| Form | How it is asked for | What it writes | Marker |
+|---|---|---|---|
+| Relative start | `JobOptions.RelativeStart` | Line work only. The cut-only start of section 7 with `PU;PR<x>,<y>;` in place of `PU;PA<X>,<Y>;`, so `PU;PR<x>,<y>;SP<pen>;ESC %E;SP<pen>;PR;` after the usual `ESC *t...` setup. x, y are the page position measured from wherever the head is, with no machine X offset. No end-of-job park (`PU;PG;`), since where the top of the table is, relative to the head, is not known. Fill work, a park, and shape probes are refused. Whether the laser homes before the job, wiping out the start, is the main unknown. | [code: the driver's start switch at `0x41109f` and the cut-only pair `PU;PA%d,%d;` / `PU;PR%d,%d;` at `0x4114bd` / `0x411473`] [not run] |
+| A 17th pen | `JobOptions.ExtraHeaderPens` | Extra `VS<speed>;FS<power>;` pairs straight after the usual 16, before `RS`. With one extra pair `SP17;` is accepted; without it, pen 17 is refused. The driver's `PENMAX` is 16 everywhere. | [guess] [not run] |
+| Settings sent again partway | `JobWriter.RedefinePens` | In the line part only: `PU;` then one `VS;FS;` pair or a full block of 16. The next cut or probe sends `SP<pen>;` again, even for the pen already selected. The driver only writes pairs in the header. Not `ESC IN;`, which starts a job. | [guess] [not run] |
+| Shape probes | `JobWriter.Probe` | Travel there with the laser off (`PR;PU<dx>,<dy>;`), `SP<pen>;` if the pen changes, then one shape, size r: `PD;CI<r>;` (circle round the head), `PD;AA<X+r>,<Y>,90;` (quarter arc, absolute centre), `PD;AR<r>,0,90;` (the same arc, centre measured from the head), `EA<X+r>,<Y+r>;` and `ER<r>,<r>;` (square outlines, no `PD` first), `PD;EW<r>,0,90;` (quarter wedge), `PD;BZ<X>,<Y-k>,<X+r-k>,<Y-r>,<X+r>,<Y-r>;` and `PD;BR0,-k,r-k,-r,r,-r;` (a quarter circle as one cubic curve, k = round(0.5523 r)). Then `PU;PA<X>,<Y>;PR;`: where the laser leaves the head after a shape is not known (HP-GL's `CI` returns to the centre, the arcs do not), so the head goes back to the start with an absolute move and relative moves resume. Every shape stays within r of the start. The Mercury's command table in the driver has none of these. | [guess] [not run] |
+
+After a probe, both decoders need a `PA` before the next relative move or row
+and treat anything else as malformed (`JobDecoder` throws, `tools/render_job.py`
+counts it as bad). Otherwise these forms are not bad: `render_job.py` lists them
+under "experimental" in its summary (each probe, header pairs other than 16,
+pairs sent after the header, a first move that is a `PR`), and draws each probe
+as a ringed cross where it was sent, since what the laser draws for it is
+unknown. `JobDecoder` records them in `DecodedJob.Probes`,
+`DecodedJob.Redefinitions` and `DecodedJob.StartsRelative`, and counts every
+header pair in `DecodedJob.Pens`.

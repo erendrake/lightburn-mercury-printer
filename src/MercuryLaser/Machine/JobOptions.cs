@@ -43,4 +43,18 @@ public sealed record JobOptions
     /// by <see cref="JobWriter"/>.
     /// </summary>
     public double RunUpScale { get; init; } = 1.0;
+
+    /// <summary>
+    /// Start the job where the head is, not at the table's corner: the first move is a
+    /// <c>PR</c> measured from the head, with no machine X offset. Read from the driver's
+    /// start switch; not run on the laser. Line work only: <see cref="JobWriter"/> refuses
+    /// fill work, a park at the end, and shape probes in such a job.
+    /// </summary>
+    public bool RelativeStart { get; init; }
+
+    /// <summary>
+    /// <c>VS;FS;</c> pairs written after the usual 16, for the 17th-pen test. With one extra
+    /// pair <see cref="JobWriter"/> accepts pen 17. Empty (the default) writes the usual 16.
+    /// </summary>
+    public IReadOnlyList<PenSetting> ExtraHeaderPens { get; init; } = [];
 }

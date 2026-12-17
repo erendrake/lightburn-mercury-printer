@@ -8,8 +8,20 @@ internal sealed class DecodedJob
 {
     public string Name { get; set; } = "";
 
-    /// <summary>The 16 pens from the header, pen 1 first.</summary>
+    /// <summary>The pens from the header, pen 1 first. Usually 16; 17 for the 17th-pen test.</summary>
     public List<PenSetting> Pens { get; } = [];
+
+    /// <summary>
+    /// VS/FS pairs sent after the header, one list per block of pairs in a row
+    /// (pen settings sent again partway through the job).
+    /// </summary>
+    public List<List<PenSetting>> Redefinitions { get; } = [];
+
+    /// <summary>HP-GL shape commands, in order, as written without their semicolon: "CI250".</summary>
+    public List<string> Probes { get; } = [];
+
+    /// <summary>True when the first move is a PR from wherever the head is, not an absolute PA.</summary>
+    public bool StartsRelative { get; set; }
 
     /// <summary>
     /// Every command that is not an engraved row, in order, without its semicolon.
