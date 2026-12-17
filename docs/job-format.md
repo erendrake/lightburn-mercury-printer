@@ -252,7 +252,7 @@ drawing:
 |---|---|---|
 | Several engrave pens | `SP<n>;` between rows, one pen's area after another | driver code. Ran on the laser 2026-12-08: 6 and then 15 engrave pens in one job, and the squares differed |
 | Passes on engraving | the same area is sent again, row by row | our choice. Not run on the laser |
-| Rows from the front edge back (`frontToBack`) | `PR0,-1;` between rows; areas of all pens sorted front edge first, each one finished before the next | our choice (D59). Not run on the laser |
+| Rows from the front edge back (`frontToBack`) | `PR0,-1;` between rows; areas of all pens sorted front edge first, each one finished before the next | our choice (D60). Not run on the laser |
 | A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code. Not run on the laser |
 | Pen settings other than speed 50, power 50 | `VS` = speed x 10, `FS` = power | driver UI defaults only. Ran on the laser 2026-12-08 with speeds 1 to 100 and powers 10 to 100: harder settings burned harder. That the units are exactly 0.1% and 1% is not measured |
 

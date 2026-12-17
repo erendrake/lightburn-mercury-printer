@@ -657,16 +657,69 @@ public class LightBurnConverterTests
         Assert.Equal(name, LightBurnConverter.CornerName(origin));
     }
 
+    private const string TinyPng =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+    /// <summary>Two pages with LightBurn's picture: a 10 mm square on "Front", a 30 mm square on "Back".</summary>
+    private static string FrontAndBack() => LbrnXml.ProjectWithPages(
+        ["Front"], $"<Thumbnail Source=\"{TinyPng}\"/>", LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10),
+        LbrnXml.PageGroup("Back", LbrnXml.Square(0, 200, 100, 30)));
+
     [Fact]
-    public void A_file_with_more_than_one_page_is_refused_and_the_pages_are_named()
+    public void Only_the_chosen_page_of_a_file_with_several_is_sent()
+    {
+        LaserJob front = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(FrontAndBack(), page: 0));
+        LaserJob back = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(FrontAndBack(), page: 1));
+        LaserJob backAlone = LightBurnConverter.Convert(new LaserSettings(),
+            LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Square(0, 200, 100, 30))));
+
+        Assert.Equal(4, JobDecoder.Decode(front.Bytes).Cuts.Count);
+        Assert.Equal(backAlone.Bytes, back.Bytes);                      // the same job as a file holding only that page
+        Assert.Equal("Front | Back", string.Join(" | ", back.Pages!.Names));
+        Assert.Equal((1, 0), (back.Pages.Sent, back.Pages.Saved));
+        Assert.Contains("Read as: LightBurn 2.2.02 file, page 2 of 2, \"Back\" only, origin", back.Report);
+        Assert.Empty(back.Warnings);                                    // a chosen page is not something to check
+    }
+
+    [Fact]
+    public void LightBurns_picture_is_shown_only_with_the_page_it_shows()
+    {
+        // The file was saved with "Front" showing, so its picture is of "Front".
+        Assert.NotNull(LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(FrontAndBack(), page: 0)).Thumbnail);
+        Assert.Null(LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(FrontAndBack(), page: 1)).Thumbnail);
+    }
+
+    [Fact]
+    public void A_file_with_one_page_says_nothing_about_pages()
+    {
+        LaserJob job = LightBurnConverter.Convert(new LaserSettings(),
+            LbrnReader.Parse(LbrnXml.ProjectWithPages(["Page 1"], LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10))));
+
+        Assert.Null(job.Pages);
+        Assert.DoesNotContain("page", job.Report.Split('\n').Single(line => line.Contains("Read as:")));
+    }
+
+    [Fact]
+    public void An_empty_page_is_refused_by_name()
     {
         string xml = LbrnXml.ProjectWithPages(["Front", "Back"], LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10));
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(xml, page: 1)));
+
+        Assert.Equal("There is nothing to cut or engrave on page 2 of 2, \"Back\". Choose another page.", error.Message);
+    }
+
+    [Fact]
+    public void Pages_stored_in_a_way_not_seen_are_still_refused()
+    {
+        string xml = LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10))
+            .Replace(" FormatVersion=\"1\"", " FormatVersion=\"1\" Page0Name=\"A\" Page1Name=\"B\"");
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
             () => LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Parse(xml)));
 
-        Assert.StartsWith("This LightBurn file has 2 pages (Front, Back).", error.Message);
-        Assert.Contains("Put the work you want to send in a file that has a single page.", error.Message);
+        Assert.StartsWith("This LightBurn file has pages (A, B) stored in a way Laser Send has not seen before", error.Message);
     }
 
     [Fact]

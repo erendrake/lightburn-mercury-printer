@@ -816,7 +816,47 @@ front left), exported it from the Devices window, and it is in the repo as
   on a PC set up from this bundle, look there first.
 Not verified: nobody has imported this file into another LightBurn yet.
 
-### D59. Engraving can go from the front of the table to the back (Chris and dad)
+### D59. Choose the page to send (Chris)
+Chris is starting layered work: one LightBurn file with a page per piece. D40
+and D47 refused any file with more than one page. Now one page is sent, and
+the person can choose which.
+- **Which page by default:** the page LightBurn was showing when the file was
+  saved (`CurrentPage`). It is the page LightBurn's own picture shows, and
+  usually the one just worked on. D47 named this as the likely next step.
+- **Window:** a Page list in the bar, shown only for a file with more than one
+  page. Picking a page reads the file again for that page alone. The choice
+  holds while the file is saved again from the same page in LightBurn. If it
+  is saved from another page, or the chosen page is deleted, the list goes
+  back to LightBurn's page: a save from another tab says that tab is the one
+  being worked on. A page with nothing to send is refused by name and the
+  list stays, so another page can be picked.
+- **Command line:** `convert FILE --page N`, counting from 1 as LightBurn's
+  tabs do. Without it, the saved page. A page the file lacks is an error that
+  lists the pages.
+- **What the person sees:** the report's "Read as" line says "page 2 of 3,
+  "Back" only". It is not a warning, so it does not light the amber strip.
+  The send log keeps the report, and the activity log names the page.
+  LightBurn's picture is hidden when another page is chosen, because it only
+  shows the saved page.
+- **Reading one page:** every page is still walked, because a copy on one page
+  names point lists spelled out on another (every path on page 2 of Chris's
+  two-page file does). Only the chosen page's shapes are kept, and only its
+  skipped items are noted.
+- **Still refused:** pages stored in a way no real file has shown
+  (`Page1Name`, a `CurrentPage` past the pages found, a page group with no
+  `Page0Name` or not at the top level). Which shapes are on which page is not
+  known there, so choosing a page would be a guess.
+- **Not built:** sending several pages as one job, or one after another.
+  LightBurn's API (2.2.02) does not say which tab is showing now, only the file
+  does at its last save.
+Chris confirmed both defaults on 2026-12-17: LightBurn's page unless one is
+picked, and a save from another page in LightBurn wins over a pick. In his
+words, the aim is to infer what we can from LightBurn, so Laser Send stays
+mostly a Send button with settings.
+Not verified: the window's Page list has not been seen running, and no page
+other than the first has been sent to the laser.
+
+### D60. Engraving can go from the front of the table to the back (Chris and dad)
 The laser's air blows from the front to the back. Our jobs, like the old
 driver's, engrave from the back edge forward, so the smoke from each row blows
 back over rows already done and stains them. Dad's instinct was to run fills
@@ -847,7 +887,7 @@ Not verified: the laser has never been sent a backward Y step inside raster
 mode. It may take it, refuse the job, or show backlash as rows out of line.
 Cut `mercury make` both ways on scrap and compare before changing the default.
 
-### D60. Cuts inside an outline go before it, as LightBurn does (Chris)
+### D61. Cuts inside an outline go before it, as LightBurn does (Chris)
 Chris pointed out that in many designs the cut-out has to run last, and that
 LightBurn sees to this in its cut planner. Our jobs cut layer by layer and each
 layer's paths as drawn, so an outline drawn before the holes in it was cut

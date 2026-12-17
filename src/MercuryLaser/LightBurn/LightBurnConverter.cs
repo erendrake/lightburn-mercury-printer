@@ -55,13 +55,16 @@ public static class LightBurnConverter
     {
         DisplayUnits shown = units ?? DisplayUnits.Default;
         SpeedUnit unit = shown.Speed;
-        if (project.PageNames.Count > 1)
+        if (!project.PageShapesKnown)
         {
             throw new InvalidOperationException(
-                $"This LightBurn file has {project.PageNames.Count} pages ({string.Join(", ", project.PageNames)}). " +
-                "Laser Send only sends files with one page, so there is never a doubt about which page " +
-                "goes to the laser. Put the work you want to send in a file that has a single page.");
+                $"This LightBurn file has pages ({string.Join(", ", project.PageNames)}) stored in a way Laser Send " +
+                "has not seen before, so it cannot tell which shapes are on which page. Put the work you want to " +
+                "send in a file that has a single page.");
         }
+        DrawingPages? pages = project.PageNames.Count > 1
+            ? new DrawingPages(project.PageNames, project.Page, project.SavedPage)
+            : null;
 
         LightBurnOrigin origin = OriginOf(project);
         List<string> notes = [.. project.Notes];
@@ -96,6 +99,12 @@ public static class LightBurnConverter
             if (pen.HasWork) pens.Add(pen);
         }
 
+        if (pages is not null && pens.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"There is nothing to cut or engrave on {pages.Describe()}. Choose another page.");
+        }
+
         if (project.DeviceName.Equals(NoDeviceName, StringComparison.OrdinalIgnoreCase))
         {
             notes.Add("This file was saved with no machine chosen in LightBurn. Its place on the table may be wrong. " +
@@ -107,7 +116,8 @@ public static class LightBurnConverter
             notes.Add($"This file was saved by LightBurn {project.AppVersion}. This program has only been checked with " +
                       $"LightBurn up to {NewestCheckedVersion}. Look closely at the picture of the job before sending.");
         }
-        string readAs = $"Read as: LightBurn {project.AppVersion} file, origin {CornerName(origin)} (as saved in the file), " +
+        string onlyPage = pages is null ? "" : $", {pages.Describe()} only";
+        string readAs = $"Read as: LightBurn {project.AppVersion} file{onlyPage}, origin {CornerName(origin)} (as saved in the file), " +
                         $"workspace {shown.Distance.Size(settings.WorkspaceWidthMm, settings.WorkspaceHeightMm)}, " +
                         $"speeds in {unit.Label} where {unit.Write(MercuryMachine.TopSpeedMmPerSecond)} is the laser's 100%. " +
                         $"Resolution {resolution.Description}";
@@ -118,7 +128,9 @@ public static class LightBurnConverter
         LaserJob job = JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown, cutOrder);
         return job with
         {
-            Thumbnail = project.Thumbnail,
+            Pages = pages,
+            // LightBurn's picture shows the page that was showing at the save, so it is only shown with that page.
+            Thumbnail = project.Page == project.SavedPage ? project.Thumbnail : null,
             Origin = $"LightBurn's 0, 0 is the {CornerName(origin)} corner of the table. That is how this file was saved.",
             Picture = job.Picture is JobPicture picture ? picture with { Origin = MarkFor(atDpi, origin) } : null,
         };

@@ -50,11 +50,17 @@ XML. One root element, then settings, layers, and shapes as siblings.
   - The `Thumbnail` shows only the current page.
   - Copies on another page share point lists by `VertID` / `PrimID` like any
     other copy.
-  Our reader reads every page's shapes into the layers together, so a file
-  with more than one page is refused (decisions D40, D47). The page count is
+  - In the two-page file, every path on page 2 is a copy that spells out no
+    points of its own: its `VertID` / `PrimID` name lists spelled out on page 1.
+  Our reader reads one page (decisions D59): the one asked for, or else
+  `CurrentPage`. It walks every page, so shared lists are known wherever they
+  are spelled out, and keeps only that page's shapes. The page count is
   `Page0Name` plus the page groups. Two nets sit under that: `Page1Name`,
   `Page2Name`, ... count if they ever appear, and a `CurrentPage` past the
-  pages found counts as more pages.
+  pages found counts as more pages. Either, or a page group with no
+  `Page0Name` or not at the top level, means a layout not seen in a real
+  file: which shapes are on which page is not known, and such a file is
+  refused (D40, D47).
 - `DeviceName` is the LightBurn device the file was saved with. "No Machine"
   means LightBurn had no device set up (seen in Chris's first file). The
   converter adds a note for that, because the drawing's place on the table
@@ -68,7 +74,7 @@ XML. One root element, then settings, layers, and shapes as siblings.
   not that layer is sent to the laser.
 - `VariableText` is ignored.
 - `UIPrefs` holds LightBurn's Optimization Settings as `<Optimize_Name Value="..."/>`.
-  We read two (D60). `Optimize_InnerToOuter` is 1 for "Cut inner shapes first".
+  We read two (D61). `Optimize_InnerToOuter` is 1 for "Cut inner shapes first".
   `Optimize_ByLayer` is the place of "Order by Layer" in the list of orderings,
   -1 when it is off. That reading is inferred: every sample has `ByLayer 0`,
   `ByPriority 1`, `ByGroup -1`, which matches LightBurn's documented default of
