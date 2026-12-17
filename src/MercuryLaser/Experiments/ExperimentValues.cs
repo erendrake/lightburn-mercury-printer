@@ -9,7 +9,7 @@ public sealed class ExperimentValues
     private readonly IReadOnlyDictionary<string, IReadOnlyList<double>> _overrides;
     private readonly IReadOnlyList<ExperimentParameter> _order;
 
-    /// <summary>Builds the values for an experiment with the given overrides (names not in the experiment are ignored).</summary>
+    /// <summary>Builds the values for an experiment with the given overrides (throws when a name is not one of the experiment's).</summary>
     public ExperimentValues(Experiment experiment, IReadOnlyDictionary<string, IReadOnlyList<double>> overrides)
     {
         _order = experiment.Parameters;
@@ -17,7 +17,12 @@ public sealed class ExperimentValues
         Dictionary<string, IReadOnlyList<double>> kept = new(StringComparer.OrdinalIgnoreCase);
         foreach (KeyValuePair<string, IReadOnlyList<double>> pair in overrides)
         {
-            if (_parameters.ContainsKey(pair.Key)) kept[pair.Key] = pair.Value;
+            if (!_parameters.ContainsKey(pair.Key))
+            {
+                throw new InvalidOperationException($"Experiment {experiment.Number} has no setting called \"{pair.Key}\".");
+            }
+
+            kept[pair.Key] = pair.Value.ToArray();
         }
 
         _overrides = kept;
@@ -46,7 +51,7 @@ public sealed class ExperimentValues
     /// <summary>True when Chris changed this parameter.</summary>
     public bool IsOverridden(string name) => _overrides.ContainsKey(name);
 
-    /// <summary>A short line of the values, such as "power 40, speeds 50 / 20 (changed by Chris)".</summary>
+    /// <summary>A short line of the values, such as "power 60 (changed by Chris), speeds 50 / 20".</summary>
     public string Describe()
     {
         List<string> parts = new();
@@ -54,11 +59,10 @@ public sealed class ExperimentValues
         {
             IReadOnlyList<double> values = List(parameter.Name);
             string text = string.Join(" / ", values.Select(v => v.ToString("0.###", CultureInfo.InvariantCulture)));
-            string label = values.Count > 1 && !parameter.Name.EndsWith('s') ? parameter.Name + "s" : parameter.Name;
-            parts.Add($"{label} {text}");
+            string mark = IsOverridden(parameter.Name) ? " (changed by Chris)" : "";
+            parts.Add($"{parameter.Name} {text}{mark}");
         }
 
-        string line = string.Join(", ", parts);
-        return _overrides.Count > 0 ? line + " (changed by Chris)" : line;
+        return string.Join(", ", parts);
     }
 }

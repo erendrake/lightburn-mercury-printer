@@ -12,6 +12,11 @@ public static class DadText
     /// <summary>Every problem found in an experiment's text for dad, as a plain sentence.</summary>
     public static IEnumerable<string> Problems(Experiment experiment)
     {
+        foreach (string word in BannedWords)
+        {
+            if (Contains(experiment.Title, word)) yield return $"Experiment {experiment.Number}: \"{word}\" in the title.";
+        }
+
         for (int i = 0; i < experiment.Steps.Count; i++)
         {
             ExperimentStep step = experiment.Steps[i];
@@ -27,10 +32,12 @@ public static class DadText
 
             if (step.Build == null) continue;
             if (string.IsNullOrWhiteSpace(step.Material)) yield return $"{where}: the material is empty on a step that sends.";
-            if (step.SetUp.Count == 0) yield return $"{where}: the setup is empty on a step that sends.";
-            if (step.WatchFor.Count == 0) yield return $"{where}: there is nothing to watch for on a step that sends.";
+            if (IsBlank(step.SetUp)) yield return $"{where}: the setup is empty on a step that sends.";
+            if (IsBlank(step.WatchFor)) yield return $"{where}: there is nothing to watch for on a step that sends.";
         }
     }
+
+    private static bool IsBlank(IReadOnlyList<string> lines) => lines.All(string.IsNullOrWhiteSpace);
 
     private static IEnumerable<(string Field, IEnumerable<string> Lines)> Fields(ExperimentStep step)
     {
