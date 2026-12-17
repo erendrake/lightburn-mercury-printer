@@ -41,6 +41,7 @@ public static class DadText
         yield return ("if something goes wrong", step.IfSomethingGoesWrong ?? Array.Empty<string>());
     }
 
+    // Letters only count as word characters, so "pen3" and "500dpi" are caught; a trailing s catches plurals.
     private static bool Contains(string text, string word) =>
-        Regex.IsMatch(text, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(word)}(?![\p{{L}}\p{{N}}])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        Regex.IsMatch(text, $@"(?<!\p{{L}}){Regex.Escape(word)}s?(?!\p{{L}})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 }

@@ -60,6 +60,25 @@ public class ExperimentTypesTests
         Assert.Empty(DadText.Problems(Make(Step(setUp: "Use the pencil, a Rasterized sheet."))));
     }
 
+    [Theory]
+    [InlineData("Use pens 1 to 3.", "pen")]
+    [InlineData("Set it to 500dpi.", "DPI")]
+    [InlineData("Set it to 500 dpi.", "DPI")]
+    [InlineData("Use pen3.", "pen")]
+    [InlineData("Two masks.", "mask")]
+    [InlineData("Turn off the run-up.", "run-up")]
+    public void Dad_text_flags_plurals_and_joined_forms(string setUp, string word)
+    {
+        string problem = Assert.Single(DadText.Problems(Make(Step(setUp: setUp))));
+        Assert.Contains($"\"{word}\"", problem);
+    }
+
+    [Theory]
+    [InlineData("Use a pencil.")]
+    [InlineData("Put masking tape on it.")]
+    public void Dad_text_lets_longer_words_through(string setUp) =>
+        Assert.Empty(DadText.Problems(Make(Step(setUp: setUp))));
+
     [Fact]
     public void Dad_text_flags_a_sending_step_with_no_watch_for()
     {
