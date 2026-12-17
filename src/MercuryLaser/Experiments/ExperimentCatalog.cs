@@ -1,0 +1,22 @@
+namespace MercuryLaser.Experiments;
+
+/// <summary>Every experiment, in number order.</summary>
+public static class ExperimentCatalog
+{
+    /// <summary>All experiments. Later tasks add them.</summary>
+    public static IReadOnlyList<Experiment> All { get; } = new List<Experiment>();
+
+    /// <summary>The experiment with this number.</summary>
+    public static Experiment Get(int number)
+    {
+        foreach (Experiment experiment in All)
+        {
+            if (experiment.Number == number) return experiment;
+        }
+
+        int max = All.Count == 0 ? 0 : All.Max(e => e.Number);
+        throw new InvalidOperationException(max == 0
+            ? $"There is no experiment {number}."
+            : $"There is no experiment {number}. They are numbered 1 to {max}.");
+    }
+}

@@ -1,0 +1,20 @@
+using MercuryLaser.Conversion;
+
+namespace MercuryLaser.Experiments;
+
+/// <summary>One thing dad does on the laser: set up, send a job, watch.</summary>
+/// <param name="Title">Short name of the step.</param>
+/// <param name="Material">What to put on the table.</param>
+/// <param name="SetUp">What to do before sending.</param>
+/// <param name="WatchFor">What to look at while it runs.</param>
+/// <param name="Build">Builds the job, or null when nothing is sent.</param>
+/// <param name="IfSomethingGoesWrong">What to do when it looks wrong.</param>
+/// <param name="ForChris">Notes for Chris, where technical words are allowed.</param>
+public sealed record ExperimentStep(
+    string Title,
+    string Material,
+    IReadOnlyList<string> SetUp,
+    IReadOnlyList<string> WatchFor,
+    Func<ExperimentContext, LaserJob>? Build,
+    IReadOnlyList<string>? IfSomethingGoesWrong = null,
+    string ForChris = "");

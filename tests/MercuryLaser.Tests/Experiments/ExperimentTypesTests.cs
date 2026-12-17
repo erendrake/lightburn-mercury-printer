@@ -1,0 +1,76 @@
+using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
+using MercuryLaser.Experiments;
+using MercuryLaser.Geometry;
+
+namespace MercuryLaser.Tests.Experiments;
+
+public class ExperimentTypesTests
+{
+    private static ExperimentStep Step(string setUp = "Put in the board.", string[]? watch = null, bool sends = true) =>
+        new("Try it", "Plywood", new[] { setUp }, watch ?? new[] { "Look at it." },
+            sends ? _ => new LaserJob(Array.Empty<byte>(), "") : null);
+
+    private static Experiment Make(params ExperimentStep[] steps) => new(
+        7, ExperimentGroup.Everyday, "Test", "", false,
+        new[]
+        {
+            new ExperimentParameter("power", "How strong", ParameterUnit.Power, new double[] { 40 }, 1, 100),
+            new ExperimentParameter("speed", "How fast", ParameterUnit.Speed, new double[] { 50, 20 }, 1, 90, 1, 4),
+        },
+        steps);
+
+    [Fact]
+    public void Job_names_are_E_number_S_step_word() =>
+        Assert.Equal("E7S2AirOff", Make().JobName(2, "AirOff"));
+
+    [Fact]
+    public void Front_left_puts_the_bottom_edge_20_mm_from_the_front()
+    {
+        Point2 corner = ExperimentLayout.FrontLeftMm(new LaserSettings(), 100, 50);
+        Assert.Equal(30, corner.X);
+        Assert.Equal(410 - 20 - 50, corner.Y);
+        Assert.Equal(500.0 / 25.4 * 10, ExperimentLayout.Px(new LaserSettings(), 10), 6);
+    }
+
+    [Fact]
+    public void Values_report_defaults_and_overrides()
+    {
+        Experiment e = Make();
+        ExperimentValues defaults = ExperimentValues.Defaults(e);
+        Assert.Equal(40, defaults.One("power"));
+        Assert.Equal(new double[] { 50, 20 }, defaults.List("speed"));
+        Assert.False(defaults.IsOverridden("power"));
+        Assert.Equal("power 40, speeds 50 / 20", defaults.Describe());
+
+        ExperimentValues changed = new(e, new Dictionary<string, IReadOnlyList<double>> { ["power"] = new double[] { 60 } });
+        Assert.Equal(60, changed.One("power"));
+        Assert.True(changed.IsOverridden("power"));
+        Assert.False(changed.IsOverridden("speed"));
+        Assert.Equal("power 60, speeds 50 / 20 (changed by Chris)", changed.Describe());
+        Assert.Throws<InvalidOperationException>(() => defaults.One("speed"));
+    }
+
+    [Fact]
+    public void Dad_text_flags_banned_words()
+    {
+        List<string> problems = DadText.Problems(Make(Step(setUp: "Use pen 3."))).ToList();
+        string problem = Assert.Single(problems);
+        Assert.Equal("Experiment 7, step 1: \"pen\" in the setup.", problem);
+        Assert.Empty(DadText.Problems(Make(Step(setUp: "Use the pencil, a Rasterized sheet."))));
+    }
+
+    [Fact]
+    public void Dad_text_flags_a_sending_step_with_no_watch_for()
+    {
+        Assert.Single(DadText.Problems(Make(Step(watch: Array.Empty<string>()))));
+        Assert.Empty(DadText.Problems(Make(Step(watch: Array.Empty<string>(), sends: false))));
+    }
+
+    [Fact]
+    public void Unknown_experiment_number_gives_a_plain_message()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ExperimentCatalog.Get(99));
+        Assert.Contains("There is no experiment 99.", ex.Message);
+    }
+}
