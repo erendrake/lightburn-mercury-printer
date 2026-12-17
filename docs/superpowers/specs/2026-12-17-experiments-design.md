@@ -198,7 +198,9 @@ Risk is to the machine and material, not the person.
    power and speed squares plus a cut (today's `TestPattern`, numbers as
    parameters). Watch for: the square he likes; read its label to Chris.
 2. **Show me where it will go.** Paper first, then any material. A zero-power
-   outline of a sample job's area (pen at `FS0`). Step 1 on paper: does FS0
+   outline of a fixed shape built into the code (pen at `FS0`), not the file
+   open in LightBurn: that would pull the main window's LightBurn checks in, and
+   belongs to the later feature. Step 1 on paper: does FS0
    leave any mark? Step 2: does the head trace the box? Depends on the cut-only
    start (experiment 3). If it works, it becomes a feature later.
 
@@ -268,10 +270,15 @@ Risk is to the machine and material, not the person.
 protect)
 
 19. **Start where the head is.** Scrap wood with a pencil cross. Dad moves the
-    head with the panel arrows until the red dot is on the cross. A tiny job
-    (20 mm square and outline) with a relative start. The bed check cannot know
-    where it lands, so the job is tiny and the setup puts the cross well inside
-    the material. Does it land on the cross, or in the corner?
+    head with the panel arrows until the red dot is on the cross. A tiny
+    cut-only job with a relative start (`PU;PR`): a 20 mm outlined square whose
+    corner is 30 mm right of and 30 mm in front of the head. No engraving, since
+    engraving needs run-up room to the left that may not exist if the laser
+    homes first. No end-of-job park move, since the head's position is not known
+    to us after a relative start. Either way the square stays on the table: if
+    the laser homes first, it lands 30 mm in from the home corner. The setup puts
+    the cross at least 60 mm in from every edge of the material. Does it land on
+    the cross, or near the home corner?
 20. **Change a setting partway through a job.** Cardboard. Two jobs: one pair
     re-sent mid-job, then a full block of 16. Square A faint, B or C dark tells
     which works.
@@ -288,9 +295,13 @@ protect)
 24. **3D mode gray ramp.** Wood. 10 bands at byte levels 0 to 100, pen FS50.
     Marked: run only after Chris has a print-to-file capture of a gray ramp from
     the old VM, which may change the job before the build.
-25. **Rotary attachment.** Only if dad has one. A measured cylinder: a line
-    the full circumference and a 100 mm line along it. Page 440 mm by diameter x
-    pi; diameter is a parameter Chris sets in `experiments.json`.
+25. **Rotary attachment.** Locked until Chris sets `diameterMm` for it in
+    `experiments.json` (there is no default), so it cannot run unless Chris knows
+    the attachment is there. Step 1, no send: is the attachment fitted and was
+    the laser switched on after fitting it (the table drops)? Step 2: a line the
+    full circumference and a 100 mm line along the cylinder. Page 440 mm by
+    diameter x pi; its own size rule (diameter 5 to 180 mm, as the driver
+    allows) in place of the table check.
 26. **A very large job.** Cardboard, no burn (`FS0`). About 20 MB of rows that
     do not compress. Does the head sweep to the end? Last in the list.
 
@@ -304,7 +315,8 @@ experiment's parameters and their current values.
 ### Tests
 
 - Every step of every experiment builds at the default settings, fits the
-  table (except 19, checked for size instead), uses at most 16 pens (except
+  table (except 19, checked for size and for having no engraving or park
+  move, and 25, checked against its own rule), uses at most 16 pens (except
   21), and decodes with `JobDecoder` with no faults.
 - With `JobOptions` at defaults, every existing test and `CapturedJobTests` pass
   unchanged.
