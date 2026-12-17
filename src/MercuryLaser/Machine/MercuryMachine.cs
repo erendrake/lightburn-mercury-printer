@@ -82,11 +82,14 @@ public static class MercuryMachine
     {
         ArgumentOutOfRangeException.ThrowIfNegative(step);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(step, ShoulderTable.Count);
-        ArgumentOutOfRangeException.ThrowIfNegative(penPower);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(penPower, 100);
         return (byte)(ShoulderTable[step] * GrayTop(penPower) / 100);
     }
 
     /// <summary>The darkest 3D mode level for a pen power: <c>(power x 199 + 50) / 100</c>. 100 at power 50.</summary>
-    public static int GrayTop(int penPower) => (penPower * 199 + 50) / 100;
+    public static int GrayTop(int penPower)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(penPower);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(penPower, 100);
+        return (penPower * 199 + 50) / 100;
+    }
 }

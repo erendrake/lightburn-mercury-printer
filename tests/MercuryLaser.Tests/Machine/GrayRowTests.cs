@@ -145,12 +145,50 @@ public class GrayRowTests
         Assert.Equal(5, job.Rows.Count);
         Assert.Single(job.Cuts);
         Assert.Contains("ESC%E;SP2;PR;PU", job.CommandText);
-        Assert.Throws<InvalidOperationException>(() =>
-        {
-            JobWriter late = new(500, "Gray", OnePen);
-            late.CutPath(1, [new PixelPoint(100, 300), new PixelPoint(200, 300)]);
-            late.EngraveGray(1, 100, 200, Ramp());
-        });
+
+        JobWriter late = new(500, "Gray", OnePen);
+        late.CutPath(1, [new PixelPoint(100, 300), new PixelPoint(200, 300)]);
+        Assert.Throws<InvalidOperationException>(() => late.EngraveGray(1, 100, 200, Ramp()));
+    }
+
+    [Fact]
+    public void A_blank_first_picture_still_fixes_the_job_as_gray()
+    {
+        JobWriter writer = new(500, "Mix", OnePen);
+        writer.EngraveGray(1, 100, 200, new GrayBitmap(10, 10));       // all level 0: nothing sent
+        Assert.Throws<InvalidOperationException>(() => writer.FillRect(1, 100, 400, 50, 50));
+    }
+
+    [Fact]
+    public void A_gray_row_longer_than_the_two_byte_length_is_refused()
+    {
+        int pad = MercuryMachine.RasterPadBytes(500, 500) * 8;
+        GrayBitmap fits = Solid(65535 - 2 * pad);
+        JobWriter ok = new(500, "Wide", OnePen);
+        ok.EngraveGray(1, 100, 200, fits);
+        Assert.Equal(65535, Assert.Single(JobDecoder.Decode(ok.Finish(null)).Rows).Pixels.Length);
+
+        JobWriter tooWide = new(500, "Wide", OnePen);
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => tooWide.EngraveGray(1, 100, 200, Solid(65535 - 2 * pad + 1)));
+        Assert.Equal("An engraved area is too wide for one row of the laser's job format. Make it narrower.", error.Message);
+    }
+
+    [Fact]
+    public void A_black_and_white_row_longer_than_the_two_byte_length_is_refused()
+    {
+        // 65,536 bytes of content is 524,288 pixels: far wider than the table, but the writer must still refuse it plainly.
+        JobWriter writer = new(500, "Wide", OnePen);
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => writer.FillRect(1, 100, 200, 65536 * 8, 1));
+        Assert.Contains("too wide for one row", error.Message);
+    }
+
+    private static GrayBitmap Solid(int width)
+    {
+        GrayBitmap bitmap = new(width, 1);
+        for (int x = 0; x < width; x++) bitmap[x, 0] = 50;
+        return bitmap;
     }
 
     [Fact]
@@ -165,6 +203,9 @@ public class GrayRowTests
         Assert.Equal(16, MercuryMachine.ShoulderTable.Count);
         Assert.Throws<ArgumentOutOfRangeException>(() => MercuryMachine.GrayLevel(16, 50));
         Assert.Throws<ArgumentOutOfRangeException>(() => MercuryMachine.GrayLevel(3, 101));
+        Assert.Equal(10, MercuryMachine.GrayTop(5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MercuryMachine.GrayTop(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MercuryMachine.GrayTop(101));
     }
 
     // ---- the limit check reads gray jobs ----

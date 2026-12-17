@@ -330,13 +330,13 @@ with no `EngraveGray` call is unchanged, byte for byte (`CapturedJobTests`).
 | Part | What we write | Marker |
 |---|---|---|
 | Start of the rows | The raster start of section 6 with `ESC %D;` in place of `ESC %A;`. The driver sends `ESC %D;` for 3D and stamp mode when `3DSTAMP_LEVEL` is 200, the Mercury's value (`0x4111df`). | [code for the string, guess that the rest of the start is unchanged] [not run] |
-| One byte per pixel | Each pixel is one byte, its level, leftmost pixel first. | [code: `0x40f189`] [not run] |
-| Row framing | The same `ESC *b<n>W` with a 2-byte length, (count, value) pairs and `00 00` as section 6, the length now the pixel count. No multiple-of-8 rule. | [guess] [not run] |
+| One byte per pixel | Each pixel is one byte, its level, leftmost pixel first. | [code: `0x40f189` for one byte per pixel; guess: order, leftmost first] [not run] |
+| Row framing | The same `ESC *b<n>W` with a 2-byte length, (count, value) pairs and `00 00` as section 6, the length now the pixel count. No multiple-of-8 rule. A gray row is up to 8 times as long as the same row in black and white; what row length the firmware accepts is unknown. The writer refuses any row, gray or black and white, over 65,535 bytes, the most the 2-byte length can say. | [guess] [not run] |
 | Padding | The black-and-white run-up padding in bytes (section 6, with `RunUpScale`) times 8, as that many zero pixels on each side, so the head gets the same distance to speed up. | [guess] [not run] |
 | Move after a row | `PR<pixel count>,0;`, negative for a right-to-left row. A right-to-left row is the same bytes in reverse order, no bits flipped. | [guess] [not run] |
 | White | Level 0 is no burn: blank rows are skipped, rows are trimmed to their first and last non-zero pixel, and the padding is zeros. If the laser reads the scale the other way, the padding would burn too. | [guess: white is step 0 and the table's first entry is 0 in the driver] [not run] |
 | Levels | `MercuryMachine.GrayLevel(step, power)` gives the driver's byte for one of 16 steps: `ShoulderTable[step] x ((power x 199 + 50) / 100) / 100`, table 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100. Power 50 gives 0 to 100. Whether the laser reads a level as absolute power or relative to the pen's `FS` is open. | [code: `0x40b263`; the table is probably the INI's `[SHOULDER]` list] [not run] |
-| Mixing | A job holds gray rows or black-and-white rows, not both (`InvalidOperationException`). Whether a job can switch from `ESC %A;` to `ESC %D;` partway is open. Line work after gray rows starts with `ESC %E;` as usual. | [our choice] |
+| Mixing | A job holds gray rows or black-and-white rows, not both (`InvalidOperationException`). The first fill call fixes which, even when its picture is blank and sends no rows. Whether a job can switch from `ESC %A;` to `ESC %D;` partway is open. Line work after gray rows starts with `ESC %E;` as usual. | [our choice] |
 
 `JobOptions` row forms (`OneDirection`, `RowStep`, `BottomUp`, `RunUpScale`)
 apply to gray rows the same way. Both decoders treat rows after `ESC %D;` as gray

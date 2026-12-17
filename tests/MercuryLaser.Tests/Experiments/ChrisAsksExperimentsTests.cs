@@ -2,6 +2,7 @@ using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
 using MercuryLaser.Experiments.Catalog;
+using MercuryLaser.Geometry;
 using MercuryLaser.Machine;
 using MercuryLaser.Tests.Support;
 
@@ -98,6 +99,79 @@ public class ChrisAsksExperimentsTests
         Assert.Contains("white = 0 is a guess", e.ForChris);
         Assert.Contains("inverted", e.ForChris);
         Assert.Contains("ESC %D", e.ForChris);
+        Assert.Contains("loupe", e.ForChris);
+        Assert.Contains("11(9-n)", e.ForChris);
+        Assert.Contains("absolute", e.ForChris);
+        Assert.Contains("never the gray levels", e.ForChris);
+        Assert.Contains($"below {GrayRampExperiment.MinPower}", e.ForChris);
+        Assert.Contains("first band on the left burns", e.Steps[0].IfSomethingGoesWrong![0]);
+
+        // The window adds the line about clicking Send and pressing Start to every sending step.
+        Assert.DoesNotContain(e.Steps[0].SetUp, line => line.Contains("Send") || line.Contains("Start"));
+    }
+
+    [Fact]
+    public void Experiment_23_rows_go_back_and_forth()
+    {
+        DecodedJob job = JobDecoder.Decode(BuildStep(GrayRampExperiment.Create(), 0).Bytes);
+        Assert.Contains(job.Rows, row => row.LeftToRight);
+        Assert.Contains(job.Rows, row => !row.LeftToRight);
+    }
+
+    [Fact]
+    public void Every_allowed_power_gives_ten_distinct_rising_levels()
+    {
+        Assert.Equal(5, GrayRampExperiment.MinPower);
+        Assert.Equal(GrayRampExperiment.MinPower, GrayRampExperiment.Create().Parameters.Single(p => p.Name == "power").Min);
+        for (int power = GrayRampExperiment.MinPower; power <= 100; power++)
+        {
+            IReadOnlyList<byte> levels = GrayRampExperiment.Levels(power);
+            Assert.Equal(10, levels.Count);
+            Assert.Equal(0, levels[0]);
+            for (int i = 1; i < 10; i++) Assert.True(levels[i] > levels[i - 1], $"power {power}: band {i + 1} is not above band {i}");
+        }
+
+        // One below the minimum, two bands share a level.
+        IReadOnlyList<byte> low = GrayRampExperiment.Levels(GrayRampExperiment.MinPower - 1);
+        Assert.True(low.Distinct().Count() < 10);
+    }
+
+    [Fact]
+    public void Experiment_23_at_the_lowest_power_burns_nine_distinct_bands()
+    {
+        Dictionary<string, IReadOnlyList<double>> overrides = new() { ["power"] = new double[] { GrayRampExperiment.MinPower } };
+        List<SortedSet<byte>> bands = BandLevels(JobDecoder.Decode(BuildStep(GrayRampExperiment.Create(), 0, overrides).Bytes));
+        Assert.Empty(bands[0]);
+        Assert.Equal(9, bands.Skip(1).Select(b => Assert.Single(b)).Distinct().Count());
+    }
+
+    [Fact]
+    public void Experiment_23_has_a_picture_of_its_bands_on_the_table()
+    {
+        LaserJob job = BuildStep(GrayRampExperiment.Create(), 0);
+        JobPicture picture = job.Picture!;
+        Assert.Equal(597, picture.TableWidthMm, 3);
+        Assert.Equal(410, picture.TableHeightMm, 3);
+        PictureShape shape = Assert.Single(picture.Shapes);
+        Assert.True(shape.Filled);
+        Assert.Equal(1, shape.Pen);
+
+        // Nine bands that burn (the first is blank), 5 x 20 mm each, from 35 to 80 mm across, front edge at 390 mm.
+        Assert.Equal(9, shape.Outlines.Count);
+        for (int i = 0; i < 9; i++)
+        {
+            IReadOnlyList<Point2> band = shape.Outlines[i];
+            Assert.Equal(35 + 5 * i, band.Min(p => p.X), 6);
+            Assert.Equal(40 + 5 * i, band.Max(p => p.X), 6);
+            Assert.Equal(370, band.Min(p => p.Y), 6);
+            Assert.Equal(390, band.Max(p => p.Y), 6);
+        }
+
+        // The picture agrees with the job: the burned pixels span the same box.
+        (int left, _, int right, _) = JobDecoder.Decode(job.Bytes).EngravedBounds(1);
+        int xOffset = MercuryMachine.XOffset(500);
+        Assert.InRange(Mm(left - xOffset, 500), 34.9, 35.1);
+        Assert.InRange(Mm(right + 1 - xOffset, 500), 79.9, 80.1);
     }
 
     [Fact]

@@ -13,6 +13,9 @@ public sealed class JobWriter
 {
     private const string Esc = "\x1b";
 
+    /// <summary>The most bytes one row can hold: its length is sent in two bytes.</summary>
+    private const int MaxRowBytes = 65535;
+
     private readonly MemoryStream _out = new();
     private readonly IReadOnlyList<PenSetting> _pens;
     private readonly int _dpi;
@@ -22,7 +25,7 @@ public sealed class JobWriter
     private int _headX, _headY;        // head position, machine pixels
     private int _currentPen;
     private bool _rasterStarted, _vectorStarted, _finished;
-    private bool? _grayRows;                                            // null until the first fill call
+    private bool? _grayRows;                                            // null until the first fill call; then fixed, even if that call sent nothing
 
     /// <param name="pens">Settings for pen 1, 2, ... Pens not listed are sent with zero power.</param>
     /// <param name="options">How to write the job. Null means <see cref="JobOptions.Default"/>.</param>
@@ -67,7 +70,8 @@ public sealed class JobWriter
     /// to a multiple of 8), the padding on each side is the black-and-white padding in bytes
     /// times 8 pixels, and a right-to-left row is just the bytes in reverse order. All of that
     /// is a guess from the driver's code: never captured, never run. A job holds either gray
-    /// rows or black-and-white rows, not both.
+    /// rows or black-and-white rows, not both. The first fill call fixes which, even when its
+    /// picture is blank and sends no rows.
     /// </summary>
     public void EngraveGray(int pen, int left, int top, GrayBitmap bitmap) =>
         EngraveRows(pen, left, top, bitmap.Height, y => bitmap.Row(y).ToArray(), gray: true);
@@ -101,6 +105,9 @@ public sealed class JobWriter
             int length = gray
                 ? pad + content + pad                                   // guess: no multiple-of-8 rule for gray rows
                 : (pad + content + pad + 7) / 8 * 8;                    // rows are a multiple of 8 bytes
+            if (length > MaxRowBytes)
+                throw new InvalidOperationException(
+                    "An engraved area is too wide for one row of the laser's job format. Make it narrower.");
             byte[] row = new byte[length];
             source.AsSpan(first, content).CopyTo(row.AsSpan(pad));
 
