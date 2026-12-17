@@ -41,7 +41,6 @@ public static class MeasuringSheetExperiment
                 [
                     "Lay one strip of cardboard, 560 mm (22 inches) long and 180 mm (7 inches) deep, along the front edge, starting at the left side. This strip also covers the front left corner, so you do not need a separate piece there.",
                     "Lay a small piece of cardboard over each of the other three corners of the table. Hold everything down.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "A small cross is drawn in each corner. On the strip along the front, a long line with short marks, and behind it a circle and a square.",

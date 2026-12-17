@@ -1,0 +1,431 @@
+using System.Drawing;
+using System.Windows.Forms;
+using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
+using MercuryLaser.Experiments;
+using MercuryLaser.Sending;
+
+namespace LaserSend;
+
+/// <summary>
+/// The Experiments window: pick an experiment, read one step at a time, send that step's
+/// job, and move on. Chris is usually on the phone while it is used, so the step number is
+/// big enough to read out, and everything for Chris is on one small line at the end.
+///
+/// The words are the experiment's own (<see cref="ExperimentCatalog"/>); <see cref="StepSheet"/>
+/// decides the headings. On the right is the step's job on the table, the same picture as in
+/// the main window. Chris's changes come from experiments.json (<see cref="ExperimentOverrides"/>);
+/// anything wrong with that file shows in an amber strip at the top.
+///
+/// Before sending, the job is checked against the limits in experiments.json and refused if
+/// it goes past them. Sending the very same job twice in a row asks first, as the main
+/// window does, also after the window was closed and opened again. Every send goes through
+/// <see cref="JobSendRunner"/> into the same logs.
+/// </summary>
+internal sealed class ExperimentsForm : Form
+{
+    private const int OuterMargin = 16;
+    private const int PanelGap = 12;
+    private const int CardPadding = 10;
+    private const int TableLabelRoom = 26;      // the same room JobPictureView leaves for its labels
+    private const int NarrowestPicture = 340;
+    private const int WidestPicture = 560;
+    private const int PictureShareOfWidthPercent = 38;
+    private const int StepButtonWidth = 170;
+
+    // ---- the bar across the top ----
+    private readonly ComboBox _picker = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList, DrawMode = DrawMode.OwnerDrawFixed, Width = 620,
+        MaxDropDownItems = 20, Margin = new Padding(8, 3, 0, 0),
+    };
+    private readonly Panel _barEdge = new() { Dock = DockStyle.Top, Height = 1 };
+
+    // ---- the step ----
+    private readonly MessageStrip _overrideNote = new(DockStyle.Top, MessageStrip.ThreeLines, hideWhenEmpty: true);
+    private readonly Label _heading = new() { Dock = DockStyle.Top, Height = 44, Font = Theme.SendFont, UseMnemonic = false };
+    private readonly Label _stepTitle = new() { Dock = DockStyle.Top, Height = 34, Font = Theme.BoldFont, UseMnemonic = false };
+    private readonly RichTextBox _sheet = new()
+    {
+        Dock = DockStyle.Fill, ReadOnly = true, BorderStyle = BorderStyle.None, DetectUrls = false,
+        ScrollBars = RichTextBoxScrollBars.Vertical, TabStop = false,
+    };
+
+    // ---- the picture ----
+    private readonly JobPictureView _picture = new() { Dock = DockStyle.Top, Height = 280 };
+    private readonly Panel _pictureHolder = new() { Dock = DockStyle.Right, Width = NarrowestPicture + PanelGap, Padding = new Padding(PanelGap, 0, 0, 0) };
+
+    // ---- along the bottom ----
+    private readonly Button _back = new() { Text = "< Back", Dock = DockStyle.Fill, Font = Theme.BoldFont };
+    private readonly Button _send = new() { Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat, Font = Theme.SendFont };
+    private readonly Button _next = new() { Text = "Next >", Dock = DockStyle.Fill, Font = Theme.BoldFont };
+    private readonly MessageStrip _status = new(DockStyle.Bottom, MessageStrip.TwoLines, hideWhenEmpty: false);
+
+    private readonly LocalState _state;
+    private readonly ExperimentOverrides _overrides;
+    private readonly IReadOnlyList<ExperimentMenuEntry> _entries;
+    private readonly JobSendRunner _sender;
+    private readonly SendLog _sendLog;
+    private readonly LastSentJob _lastSent = new();
+
+    private int _selected = -1;             // the picked line of the list
+    private bool _picking;                  // we are moving the selection ourselves
+    private Experiment? _experiment;
+    private int _stepIndex;                 // from 0
+    private LaserSettings? _settings;       // the settings the step's job was built with
+    private LaserJob? _job;                 // the step's job, when it built and may be sent
+    private bool _canSend;                  // a job is ready, within the limits, and the settings can reach the laser
+    private bool _sending;
+
+    /// <param name="state">What was saved on the Settings page: where the laser is and the bed size.</param>
+    /// <param name="sendLog">The send log the main window uses.</param>
+    /// <param name="activity">The activity diary the main window uses.</param>
+    public ExperimentsForm(LocalState state, SendLog sendLog, ActivityLog activity)
+    {
+        _state = state;
+        _sendLog = sendLog;
+        _sender = new JobSendRunner(sendLog, activity, this);
+        _overrides = ExperimentOverrides.Load(null);
+        _entries = ExperimentMenu.Entries(ExperimentCatalog.All);
+
+        SuspendLayout();
+        AutoScaleDimensions = new SizeF(96f, 96f);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Text = "Laser Send: Experiments";
+        Font = Theme.BodyFont;
+        ClientSize = new Size(1200, 820);
+        MinimumSize = new Size(940, 660);
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = false;
+        MinimizeBox = false;
+
+        _picker.Items.AddRange(_entries.Select(entry => (object)entry.Text).ToArray());
+        _picker.ItemHeight = Theme.BodyFont.Height + 10;
+        Label pickerLabel = new() { Text = "Experiment:", AutoSize = true, Margin = new Padding(0, 7, 0, 0), Font = Theme.BoldFont };
+        FlowLayoutPanel bar = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(OuterMargin, 10, OuterMargin, 10) };
+        bar.Controls.Add(pickerLabel);
+        bar.Controls.Add(_picker);
+
+        // The picture sits on a white card, as in the main window.
+        Label tableCaption = new()
+        {
+            Text = "What the laser will do", Dock = DockStyle.Top, Height = 32, Font = Theme.BoldFont,
+            TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.PaperCaption,
+        };
+        Panel card = new() { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(CardPadding), BackColor = Theme.PaperBack };
+        card.Controls.Add(_picture);
+        card.Controls.Add(tableCaption);
+        _pictureHolder.Controls.Add(card);
+
+        // The step: the big heading, its title, then the text. Docked controls claim their
+        // edges in reverse order of adding.
+        Panel stepArea = new() { Dock = DockStyle.Fill };
+        stepArea.Controls.Add(_sheet);
+        stepArea.Controls.Add(_stepTitle);
+        stepArea.Controls.Add(_heading);
+
+        _send.FlatAppearance.BorderSize = 1;
+        TableLayoutPanel buttons = new() { Dock = DockStyle.Bottom, Height = 70 + PanelGap, ColumnCount = 3, RowCount = 1, Padding = new Padding(0, PanelGap, 0, 0) };
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StepButtonWidth));
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StepButtonWidth));
+        buttons.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        buttons.Controls.Add(_back, 0, 0);
+        buttons.Controls.Add(_send, 1, 0);
+        buttons.Controls.Add(_next, 2, 0);
+
+        // From the bottom: the status line, the three buttons above it. The amber strip for
+        // experiments.json at the top, the picture on the right, the step fills the rest.
+        Panel body = new() { Dock = DockStyle.Fill, Padding = new Padding(OuterMargin, PanelGap, OuterMargin, OuterMargin) };
+        body.Controls.Add(stepArea);
+        body.Controls.Add(_pictureHolder);
+        body.Controls.Add(_overrideNote);
+        body.Controls.Add(buttons);
+        body.Controls.Add(_status);
+
+        Controls.Add(body);
+        Controls.Add(_barEdge);
+        Controls.Add(bar);
+
+        // Tab order follows the reading order: the list, then Back, Send, Next. Without this the
+        // body (added first, for docking) would come first and Send could get the focus by itself.
+        bar.TabIndex = 0;
+        body.TabIndex = 1;
+        ResumeLayout(performLayout: true);
+
+        _overrideNote.ShowMessage(ProblemsText(_overrides.Problems), MessageKind.Warning);
+        ApplyColors();
+
+        _picker.DrawItem += DrawPickerItem;
+        _picker.SelectedIndexChanged += (_, _) => PickerChanged();
+        _back.Click += (_, _) => MoveTo(_stepIndex - 1);
+        _next.Click += (_, _) => MoveTo(_stepIndex + 1);
+        _send.Click += async (_, _) => await SendAsync();
+        Load += (_, _) =>
+        {
+            _picker.SelectedIndex = ExperimentMenu.Selectable(_entries, 0, -1);
+            ActiveControl = _picker;            // never Send: a stray Enter or Space must not send
+        };
+        FormClosing += (_, e) =>
+        {
+            if (!_sending) return;
+            e.Cancel = true;            // the send is still going: its result has to land somewhere
+            ShowStatus("Wait until the job has gone to the laser, then close this window.", MessageKind.Warning);
+        };
+    }
+
+    /// <summary>Lets the picture grow with the window, and keeps it exactly as tall as the table needs.</summary>
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        int share = ClientSize.Width * PictureShareOfWidthPercent / 100;
+        int width = Math.Clamp(share, LogicalToDeviceUnits(NarrowestPicture), LogicalToDeviceUnits(WidestPicture));
+        _pictureHolder.Width = width + LogicalToDeviceUnits(PanelGap);
+        int insideCard = width - 2 * LogicalToDeviceUnits(CardPadding) - 2;
+        _picture.Height = JobPictureView.HeightFor(insideCard, LogicalToDeviceUnits(TableLabelRoom));
+    }
+
+    // ---- picking an experiment and a step ----
+
+    /// <summary>A heading cannot be picked: move on to the nearest experiment instead.</summary>
+    private void PickerChanged()
+    {
+        if (_picking) return;
+        int index = ExperimentMenu.Selectable(_entries, _picker.SelectedIndex, _selected);
+        if (index != _picker.SelectedIndex)
+        {
+            _picking = true;
+            _picker.SelectedIndex = index;
+            _picking = false;
+        }
+
+        if (index == _selected || index < 0) return;
+        _selected = index;
+        _experiment = _entries[index].Experiment;
+        _stepIndex = 0;
+        ShowStep();
+    }
+
+    private void MoveTo(int stepIndex)
+    {
+        if (_experiment is null || stepIndex < 0 || stepIndex >= _experiment.Steps.Count) return;
+        _stepIndex = stepIndex;
+        ShowStep();
+    }
+
+    /// <summary>Shows the current step and builds its job, so the picture and the Send button are ready.</summary>
+    private void ShowStep()
+    {
+        if (_experiment is not Experiment experiment) return;
+        ExperimentStep step = experiment.Steps[_stepIndex];
+        _job = null;
+        _settings = null;
+        _canSend = false;
+        _send.Text = step.Build is null ? "Nothing to send for this step" : $"Send step {_stepIndex + 1} to laser";
+
+        try
+        {
+            _heading.Text = StepSheet.Heading(experiment, _stepIndex);
+            _stepTitle.Text = step.Title;
+            ShowSheet();
+
+            if (step.Build is null)
+            {
+                _pictureHolder.Visible = false;
+                ShowStatus("", MessageKind.Neutral);
+            }
+            else
+            {
+                LaserSettings settings = LaserSettings.Load(null);
+                _state.ApplyTo(settings);       // where the laser is and the bed size, if set on the Settings page
+                LaserJob job = step.BuildJob(new ExperimentContext(settings, _overrides.ValuesFor(experiment)));
+                _settings = settings;
+                _job = job;
+                _picture.ShowPicture(PenPalette.FillIn(job.Picture));      // no picture: the empty table
+                _pictureHolder.Visible = true;
+
+                string? refusal = ExperimentSendCheck.LimitRefusal(job, _overrides.Limits);
+                string? notReady = SendReadiness.NotReadyStatus(settings);
+                if (refusal is not null) ShowStatus(refusal, MessageKind.Error);
+                else if (notReady is not null) ShowStatus(notReady + " Close this window first.", MessageKind.Warning);
+                else ShowStatus($"Ready. Do the setup, then click Send step {_stepIndex + 1} to laser.", MessageKind.Ready);
+                _canSend = refusal is null && notReady is null;
+            }
+        }
+        catch (Exception e)
+        {
+            // Our own messages are written for the person; anything else is not, so it gets a plain sentence.
+            // The window stays usable: pick another step.
+            _job = null;
+            _pictureHolder.Visible = false;
+            bool ours = e is InvalidOperationException or NotSupportedException or InvalidDataException;
+            string fallback = step.Build is null
+                ? "Something went wrong showing this step. Tell Chris."
+                : "Something went wrong building this step. Tell Chris.";
+            ShowStatus(ours ? e.Message : fallback, MessageKind.Error);
+        }
+
+        UpdateButtons();
+        KeepFocusOffSend();
+    }
+
+    /// <summary>
+    /// Moves the focus off Send (and off a button that just turned itself off), so Enter or Space
+    /// never sends by accident. It goes to Next when there is one, otherwise to the list.
+    /// </summary>
+    private void KeepFocusOffSend()
+    {
+        if (ActiveControl != _send && ActiveControl is not Button { Enabled: false }) return;
+        ActiveControl = _next.Enabled ? _next : _picker;
+    }
+
+    /// <summary>One problem as it is; several as a count and the first, so nothing is cut off mid-sentence.</summary>
+    private static string ProblemsText(IReadOnlyList<string> problems) => problems.Count switch
+    {
+        0 => "",
+        1 => problems[0],
+        _ => $"{problems.Count} problems in {ExperimentOverrides.FileName}. The first: {problems[0]}",
+    };
+
+    /// <summary>Writes the step's text: bold headings, numbered lines, and the small line for Chris.</summary>
+    private void ShowSheet()
+    {
+        _sheet.Clear();
+        if (_experiment is not Experiment experiment) return;
+        ExperimentStep step = experiment.Steps[_stepIndex];
+
+        foreach (StepSection section in StepSheet.Sections(step))
+        {
+            if (section.Numbered)
+            {
+                Append(section.Heading + "\n", Theme.BoldFont);
+                for (int i = 0; i < section.Lines.Count; i++)
+                {
+                    Append($"{i + 1}.\t{section.Lines[i]}\n", Theme.BodyFont, indent: true);
+                }
+            }
+            else
+            {
+                if (section.Heading.Length > 0) Append(section.Heading + " ", Theme.BoldFont);
+                Append(string.Join(" ", section.Lines) + "\n", Theme.BodyFont);
+            }
+
+            Append("\n", Theme.SmallFont);
+        }
+
+        Append(StepSheet.ForChris(experiment, step, _overrides.ValuesFor(experiment)), Theme.SmallFont, color: Theme.MutedText);
+        _sheet.SelectionStart = 0;
+        _sheet.ScrollToCaret();
+    }
+
+    private void Append(string text, Font font, bool indent = false, Color? color = null)
+    {
+        _sheet.SelectionStart = _sheet.TextLength;
+        _sheet.SelectionLength = 0;
+        _sheet.SelectionFont = font;
+        _sheet.SelectionColor = color ?? Theme.PanelText;
+        // A numbered line wraps under its own text, not under its number.
+        _sheet.SelectionIndent = indent ? LogicalToDeviceUnits(12) : 0;
+        _sheet.SelectionHangingIndent = indent ? LogicalToDeviceUnits(28) : 0;
+        _sheet.SelectionTabs = indent ? [LogicalToDeviceUnits(28)] : [];
+        _sheet.AppendText(text);
+    }
+
+    // ---- sending ----
+
+    private async Task SendAsync()
+    {
+        if (!_canSend || _sending || _experiment is not Experiment experiment || _job is not LaserJob job || _settings is not LaserSettings settings) return;
+
+        // Checked again here, so nothing past the limits can go out whatever led up to it.
+        SendDecision decision = ExperimentSendCheck.Decide(job, _overrides.Limits, _lastSent, _sendLog);
+        if (decision.Kind == SendDecisionKind.Refuse)
+        {
+            ShowStatus(decision.Message, MessageKind.Error);
+            KeepFocusOffSend();
+            return;
+        }
+
+        if (decision.Kind == SendDecisionKind.Ask && !SendQuestion.Ask(this, decision.Message))
+        {
+            KeepFocusOffSend();
+            return;
+        }
+
+        _sending = true;
+        UpdateButtons();
+        try
+        {
+            string logName = $"Experiment {experiment.Number}, step {_stepIndex + 1}";
+            if (await _sender.SendAsync(settings, job, logName, ShowStatus)) _lastSent.Remember(job.Bytes, DateTimeOffset.Now);
+        }
+        finally
+        {
+            _sending = false;
+            UpdateButtons();
+            KeepFocusOffSend();
+        }
+    }
+
+    // ---- messages and colors ----
+
+    private void ShowStatus(string text, MessageKind kind) => _status.ShowMessage(text, kind);
+
+    /// <summary>Nothing moves while a job is on its way; Send works only when the step's job is ready.</summary>
+    private void UpdateButtons()
+    {
+        int steps = _experiment?.Steps.Count ?? 0;
+        _picker.Enabled = !_sending;
+        _back.Enabled = !_sending && _stepIndex > 0;
+        _next.Enabled = !_sending && _stepIndex < steps - 1;
+
+        bool enabled = _canSend && !_sending;
+        _send.Enabled = enabled;
+        _send.BackColor = enabled ? Theme.SendBack : Theme.SendDisabledBack;
+        _send.ForeColor = enabled ? Theme.SendText : Theme.SendDisabledText;
+        _send.FlatAppearance.BorderColor = enabled ? Theme.SendEdge : Theme.SendDisabledBack;
+    }
+
+    /// <summary>Draws a line of the list: headings bold and gray, experiments indented under them.</summary>
+    private void DrawPickerItem(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= _entries.Count) return;
+        ExperimentMenuEntry entry = _entries[e.Index];
+        bool inBox = (e.State & DrawItemState.ComboBoxEdit) != 0;
+        Rectangle bounds = e.Bounds;
+        TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+
+        if (entry.IsHeading)
+        {
+            using SolidBrush back = new(_picker.BackColor);
+            e.Graphics.FillRectangle(back, bounds);
+            TextRenderer.DrawText(e.Graphics, entry.Text, Theme.BoldFont, bounds, Theme.MutedText, flags);
+            return;
+        }
+
+        e.DrawBackground();
+        int indent = inBox ? 0 : LogicalToDeviceUnits(18);
+        Rectangle text = new(bounds.X + indent, bounds.Y, bounds.Width - indent, bounds.Height);
+        TextRenderer.DrawText(e.Graphics, entry.Text, Theme.BodyFont, text, e.ForeColor, flags);
+        e.DrawFocusRectangle();
+    }
+
+    /// <summary>Sets every color that is ours. The rest follows Windows' light or dark setting by itself.</summary>
+    private void ApplyColors()
+    {
+        _barEdge.BackColor = Theme.Edge;
+        _sheet.BackColor = BackColor;
+        _sheet.ForeColor = Theme.PanelText;
+        _overrideNote.Recolor();
+        _status.Recolor();
+        ShowSheet();                            // the text's colors are set as it is written
+        UpdateButtons();
+    }
+
+    /// <summary>Windows switched between light and dark (or changed its colors) while the window was open.</summary>
+    protected override void OnSystemColorsChanged(EventArgs e)
+    {
+        base.OnSystemColorsChanged(e);
+        ApplyColors();
+    }
+}

@@ -356,8 +356,7 @@ public class FillSettingsExperimentsTests
             Assert.Contains($"write \"{i + 1}\"", setUp);
             Assert.Contains("back right corner", setUp);
             if (i > 0 && number != 14) Assert.Contains("new piece", setUp);
-            Assert.True(setUp.IndexOf("Send the job", StringComparison.Ordinal) > setUp.IndexOf("pencil", StringComparison.Ordinal));
-            Assert.Contains("press Start on the laser", setUp);
+            Assert.DoesNotContain("press Start", setUp);
         }
     }
 

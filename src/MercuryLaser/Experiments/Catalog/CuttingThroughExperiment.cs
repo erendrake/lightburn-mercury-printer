@@ -33,7 +33,6 @@ public static class CuttingThroughExperiment
                 [
                     SafetyLine,
                     "Put the plywood on the table at the front left, with room under it so a piece can drop out.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "A row of squares is cut, the left one fastest and the right one slowest.",

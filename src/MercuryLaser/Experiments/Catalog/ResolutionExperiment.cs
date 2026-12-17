@@ -38,7 +38,7 @@ public static class ResolutionExperiment
                 ? "Put a piece of wood on the table at the front left."
                 : "Put a new piece of wood on the table at the front left. Do not reuse the earlier piece.",
             $"With a pencil, write \"{number}\" in a corner of the wood.",
-            $"Send the job and press Start on the laser. Start a timer when the head starts moving ({how} engraving).",
+            $"Have a timer ready. Start it when the head starts moving ({how} engraving).",
         ],
         [
             "A filled square, and five pairs of thin bars beside it. The gap between the bars gets smaller from left to right.",

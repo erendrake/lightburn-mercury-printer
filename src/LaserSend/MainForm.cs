@@ -61,6 +61,7 @@ internal sealed class MainForm : Form
         Text = "Open LightBurn file...", AutoSize = true, Padding = new Padding(10, 3, 10, 3), Font = Theme.BoldFont,
     };
     private readonly Button _settings = new() { Text = "Settings...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
+    private readonly Button _experiments = new() { Text = "Experiments...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
     private readonly CheckBox _follow = new() { Text = "Follow LightBurn", AutoSize = true, Margin = new Padding(16, 9, 0, 0) };
     private readonly Label _fileLabel = new()
     {
@@ -148,6 +149,7 @@ internal sealed class MainForm : Form
         FlowLayoutPanel bar = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(OuterMargin - 4, 10, OuterMargin, 10) };
         bar.Controls.Add(_open);
         bar.Controls.Add(_settings);
+        bar.Controls.Add(_experiments);
         bar.Controls.Add(_follow);
         bar.Controls.Add(_fileLabel);
 
@@ -197,6 +199,7 @@ internal sealed class MainForm : Form
 
         _open.Click += (_, _) => ChooseFile();
         _settings.Click += (_, _) => OpenSettings();
+        _experiments.Click += (_, _) => OpenExperiments();
         _send.Click += async (_, _) => await SendAsync();
         _follow.CheckedChanged += async (_, _) => await FollowBoxChangedAsync();
         _followTimer.Tick += async (_, _) => await AskLightBurnAsync();
@@ -394,6 +397,7 @@ internal sealed class MainForm : Form
         UpdateSendButton();
         _open.Enabled = false;
         _settings.Enabled = false;
+        _experiments.Enabled = false;
 
         try
         {
@@ -405,6 +409,7 @@ internal sealed class MainForm : Form
             UpdateSendButton();
             _open.Enabled = true;
             _settings.Enabled = true;
+            _experiments.Enabled = true;
         }
     }
 
@@ -425,13 +430,15 @@ internal sealed class MainForm : Form
         else Prepare();                         // read again with the new settings: Ready, or what is still missing
     }
 
-    /// <summary>Asks a yes-or-no question about sending. No is the default, so sending is always on purpose.</summary>
-    private bool Confirm(string question)
+    /// <summary>Shows the Experiments window: step-by-step test jobs, each with its own Send button.</summary>
+    private void OpenExperiments()
     {
-        DialogResult answer = MessageBox.Show(this, question, ApplicationName,
-            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-        return answer == DialogResult.Yes;
+        using ExperimentsForm experiments = new(_state, _sendLog, _activity) { Icon = Icon };
+        experiments.ShowDialog(this);
     }
+
+    /// <summary>Asks a yes-or-no question about sending. No is the default, so sending is always on purpose.</summary>
+    private bool Confirm(string question) => SendQuestion.Ask(this, question);
 
     // ---- following LightBurn ----
 

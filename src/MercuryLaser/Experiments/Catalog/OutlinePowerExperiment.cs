@@ -31,7 +31,6 @@ public static class OutlinePowerExperiment
                 "A piece of cardboard, flat and held down",
                 [
                     "Put the cardboard on the table at the front left.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "If nothing happens at all, tell Chris, and then go on to the next step.",
@@ -45,7 +44,6 @@ public static class OutlinePowerExperiment
                 "A new piece of cardboard, flat and held down",
                 [
                     "Put the cardboard on the table at the front left.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "A small filled square is made first, at the left, and then the row of outlined squares.",

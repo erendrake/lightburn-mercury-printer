@@ -43,7 +43,6 @@ public static class CornersExperiment
                 ? "Put a piece of cardboard on the table at the front left."
                 : "Put a new piece of cardboard on the table at the front left. Do not reuse the first piece.",
             $"With a pencil, write \"{number}\" in a corner of the cardboard.",
-            "Send the job and press Start on the laser.",
         ],
         [
             "Two stars are drawn, side by side.",

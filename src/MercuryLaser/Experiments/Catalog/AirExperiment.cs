@@ -54,7 +54,6 @@ public static class AirExperiment
                 [
                     "Put the wood on the table at the front left, on a clean part, so the squares do not land on earlier burns.",
                     "Write the number 4 on the wood in pencil.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "Two squares are filled in. Watch the gauge needle, the compressor, the smoke and the stain on each square separately.",
@@ -75,7 +74,6 @@ public static class AirExperiment
         [
             "Put the wood on the table at the front left, on a clean part, with the compressor still on.",
             $"Write the number {number} on the wood in pencil.",
-            "Send the job and press Start on the laser.",
         ],
         AirWatchFor,
         context => BuildSquares(context, mask == 0 ? 2 : 3, word, 3, mask, secondAirOff: false),
@@ -89,7 +87,6 @@ public static class AirExperiment
             skip,
             "Put the cardboard on the table at the front left, on a clean part, with the compressor still on.",
             $"Write the number {step} on the cardboard in pencil.",
-            "Send the job and press Start on the laser.",
         ],
         [
             "An outline is drawn. Watch the gauge needle and the smoke as before.",

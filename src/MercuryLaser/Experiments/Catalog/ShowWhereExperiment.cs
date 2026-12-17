@@ -34,7 +34,6 @@ public static class ShowWhereExperiment
         material,
         [
             setUpFirst,
-            "Send the job and press Start on the laser.",
             .. (extraSetUp is null ? Array.Empty<string>() : [extraSetUp]),
         ],
         [
