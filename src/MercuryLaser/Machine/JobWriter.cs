@@ -31,10 +31,15 @@ public sealed class JobWriter
             throw new ArgumentException($"DPI must be one of {string.Join(", ", MercuryMachine.DpiChoices)}.");
         if (pens.Count > MercuryMachine.Pens)
             throw new ArgumentException($"The Mercury has {MercuryMachine.Pens} pens; {pens.Count} requested.");
+        JobOptions chosen = options ?? JobOptions.Default;
+        if (chosen.RowStep is not (1 or 2 or 4))
+            throw new ArgumentException($"Row step must be 1, 2 or 4; {chosen.RowStep} requested.");
+        if (!(chosen.RunUpScale >= 0.25 && chosen.RunUpScale <= 1.0))
+            throw new ArgumentException($"Run-up scale must be from 0.25 to 1.0; {chosen.RunUpScale} requested.");
 
         _dpi = dpi;
         _pens = pens;
-        _options = options ?? JobOptions.Default;
+        _options = chosen;
         _xOffset = MercuryMachine.XOffset(dpi);
         WriteHeader(name);
     }
@@ -47,14 +52,19 @@ public sealed class JobWriter
     /// Engrave a 1-bit picture with its top-left corner at (left, top) in page pixels.
     /// Blank rows are skipped. Each row is sent only from its first to its last
     /// non-blank byte, plus run-up padding, in whichever direction is nearer for the head.
+    /// <see cref="JobOptions"/> can change that: rows in one direction only, every second
+    /// or fourth row, bottom to top, or shorter run-up.
     /// </summary>
     public void EngraveBitmap(int pen, int left, int top, MonoBitmap bitmap)
     {
         if (_vectorStarted) throw new InvalidOperationException("Engraving must come before cuts.");
-        int pad = MercuryMachine.RasterPadBytes(SettingFor(pen).SpeedTenths, _dpi);
+        int pad = MercuryMachine.RasterPadBytes(SettingFor(pen).SpeedTenths, _dpi, _options.RunUpScale);
+        int step = _options.RowStep;
+        int rowsSent = (bitmap.Height + step - 1) / step;               // rows 0, step, 2 * step, ...
 
-        for (int r = 0; r < bitmap.Height; r++)
+        for (int i = 0; i < rowsSent; i++)
         {
+            int r = (_options.BottomUp ? rowsSent - 1 - i : i) * step;
             ReadOnlySpan<byte> source = bitmap.Row(r);
             int first = source.IndexOfAnyExcept((byte)0);
             if (first < 0) continue;                                    // blank row: skip it
@@ -75,8 +85,10 @@ public sealed class JobWriter
             if (!_rasterStarted) StartRaster(pen, rowLeft, y);
             SelectPen(pen);
 
-            // Start from whichever end of the row the head is closer to.
-            bool leftToRight = Math.Abs(_headX - rowLeft) <= Math.Abs(_headX - rowRight);
+            // Start from whichever end of the row the head is closer to, unless every row
+            // runs left to right. Then the move below is the combined return and step down.
+            bool leftToRight = _options.OneDirection ||
+                               Math.Abs(_headX - rowLeft) <= Math.Abs(_headX - rowRight);
             MoveHeadTo(leftToRight ? rowLeft : rowRight, y);
 
             _out.Write(RasterRowEncoder.Encode(leftToRight ? row : RasterRowEncoder.Mirror(row)));
