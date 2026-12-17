@@ -73,3 +73,28 @@ Watch for: which looks most like the picture at arm's length, and whether the
 light end of the ramp shows. The answer becomes the Image Mode to tell dad to
 choose in LightBurn; today an Image layer that does not state its mode gets
 Jarvis, a guess (D59).
+
+# Follow-up: grayscale experiments
+
+From the picture-engraving session, 2026-12-17. Grayscale (darker pixels burn deeper) is what dad actually asked for. The catalog has it only as #23 (a bare 3D-mode ramp) and #25 step 2. These are proposals, not yet approved by Chris. Nothing here has run on the laser.
+
+## G1. Gray by settings: depth without 3D mode (Group 3, low risk)
+
+Cut the gray into N levels and give each level its own pen, power rising from light to dark. Each level is ordinary 1-bit `ESC %A` raster on its pen. testing.md already shows different pens burn differently (16-pen grid on wood, 2026-12-08), so no new command is needed.
+
+- Job: 8-step ramp, white to black, about 80 x 10 mm, on wood. Pens 1 to 8 in equal power steps from the faintest mark (experiment 2) up to the fill power dad liked (experiment 1). One speed for all. Pen 16 stays free.
+- Step 2: the same at 15 levels, to compare with the driver's 15 shoulder steps.
+- Watch for: each step a little darker and deeper (fingernail or coin edge), no white gaps or double-burned seams between steps, and the time taken. Each pen sweeps its own rows, so N levels can mean N sweeps over the area; timing tells whether it is practical.
+- Why: if it works, Grayscale ships without 3D mode. Code side: split the GrayImage into N MonoBitmaps by level, one PenWork each. A Grayscale layer would use up to 15 pens (16-layer limit).
+
+## G2. Experiment 23 as a fair comparison (3D mode)
+
+- Same size and the same 8 (then 15) steps and top power as G1, side by side on the same board: "3D mode against gray-by-pens".
+- Bytes from the driver formula: top = (FS x 199 + 50) / 100, byte = shoulder[step] x top / 100, shoulder = 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100. White = byte 0 is a guess; if the dark end is light, the scale is inverted, try the reverse ramp.
+- Outcomes: deeper toward one end = 3D mode works; one depth = bytes read as on/off; garbled = row layout guess wrong; panel error = `%D` refused in this form.
+- render_job.py and JobDecoder must decode `%D` rows first, so the job can be checked before sending.
+- Step 3 (open point): can one job switch from `%A` to `%D` partway (`ESC %E;` then `ESC %D;`)? A small `%A` fill square, then the `%D` ramp, in one job. Watch for both, only the first, or a panel error. If not, a job with a Grayscale picture must send everything else as byte rows too.
+
+## G3. A real picture in grayscale (after G1 or G2 works)
+
+Use a simple depth map, such as a radial gradient (a dome) or a word with a soft drop-off, about 45 x 30 mm on wood, run by whichever of G1 or G2 won. Judge by feel: does the dome feel domed? Watch for smooth depth with no bands, and the darkest area as deep as the dark end of the ramp. (DEgg.lbrn2 is a shaded picture with a halftone screen, not a depth map; its grays would not look like the picture as depth.)
