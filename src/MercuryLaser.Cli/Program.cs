@@ -19,6 +19,8 @@ namespace MercuryLaser.Cli;
 ///   mercury make --send          the same, then send it to the laser
 ///   mercury convert FILE         turn a LightBurn project (.lbrn2) or an XPS printout (.oxps) into a job
 ///   mercury convert FILE --send
+///   mercury convert FILE --page 2  send page 2 of a LightBurn file with several pages
+///                                (without it, the page showing when the file was saved)
 ///   mercury send FILE.prn        send any existing job file as-is
 ///   mercury experiment list | <n> [<step>]   write the job files of an experiment (never sends)
 ///   mercury lightburn            show which file LightBurn has open and whether its machine is set up right
@@ -36,7 +38,7 @@ public static class Program
     private const string Usage = """
         Usage:
           mercury make [--send] [--config pattern.json] [-o test-pattern.prn]
-          mercury convert <file.lbrn2 | file.oxps> [--send] [--config pattern.json] [-o job.prn]
+          mercury convert <file.lbrn2 | file.oxps> [--page N] [--send] [--config pattern.json] [-o job.prn]
           mercury send <file.prn> [--config pattern.json]
           mercury lightburn [--config pattern.json]
           mercury experiment list
@@ -83,7 +85,7 @@ public static class Program
             case "convert" when file is not null:
             {
                 LaserSettings settings = LoadSettings(args);
-                LaserJob job = DrawingConverter.ConvertFile(settings, file);
+                LaserJob job = DrawingConverter.ConvertFile(settings, file, page: PageOption(args));
                 outputPath ??= Path.ChangeExtension(file, ".prn");
                 File.WriteAllBytes(outputPath, job.Bytes);
                 Console.WriteLine(job.Report);
@@ -265,11 +267,21 @@ public static class Program
         List<string> words = new();
         for (int i = 1; i < args.Length; i++)
         {
-            if (args[i] is "--config" or "-o") i++;
+            if (args[i] is "--config" or "-o" or "--page") i++;
             else if (!args[i].StartsWith('-')) words.Add(args[i]);
         }
 
         return words;
+    }
+
+    /// <summary>The --page option as LightBurn numbers its pages (from 1), turned into a count from 0. Null when not given.</summary>
+    private static int? PageOption(string[] args)
+    {
+        if (!args.Contains("--page")) return null;
+        string text = Option(args, "--page") ?? "";
+        if (!int.TryParse(text, out int page) || page < 1)
+            throw new ArgumentException($"--page needs a page number, 1 for the first page. \"{text}\" is not one.");
+        return page - 1;
     }
 
     /// <summary>The value that follows a named option, or null if the option is not there.</summary>

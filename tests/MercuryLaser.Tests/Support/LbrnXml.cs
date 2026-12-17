@@ -32,6 +32,10 @@ internal static class LbrnXml
         return Project(all).Replace(" FormatVersion=\"1\"", $" FormatVersion=\"1\"{first}");
     }
 
+    /// <summary>The same project, saved while the given page (counting from 0) was showing in LightBurn.</summary>
+    public static string SavedOnPage(string projectXml, int page) =>
+        projectXml.Replace(" CurrentPage=\"0\"", $" CurrentPage=\"{page}\"");
+
     /// <summary>A page after the first: a group marked as a page, holding that page's shapes.</summary>
     public static string PageGroup(string name, params string[] shapes) =>
         $"""

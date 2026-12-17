@@ -73,6 +73,7 @@ format, the LightBurn file format, architecture, and testing.
     dotnet run --project src/MercuryLaser.Cli -- make                 # test pattern -> test-pattern.prn
     dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2   # -> file.prn next to the input
     dotnet run --project src/MercuryLaser.Cli -- experiment 7        # experiment 7's jobs -> E7S<m>.prn (never sends)
+    dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2 --page 2   # one page of a multi-page file
     dotnet run --project src/MercuryLaser.Cli -- send file.prn        # SENDS TO THE LASER (rule 1)
     dotnet run --project src/MercuryLaser.Cli -- lightburn            # what LightBurn has open and whether its machine matches (asks LightBurn for permission once)
     dotnet run --project src/LaserSend                                # the window (Windows only)
@@ -164,9 +165,11 @@ The window has a Settings page for the laser's address, queue name, send
 method and bed size (in inches, D52; the bed drives the LightBurn size check,
 the table-edge check and the picture), saved per Windows user (LocalState),
 which wins over pattern.json.
-Send is blocked while more than one LightBurn window is open, and a file with
-more than one LightBurn page is refused (D40, rebuilt on real files in D47:
-pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
+Send is blocked while more than one LightBurn window is open (D40). A file
+with more than one LightBurn page sends one page: the page showing when it
+was saved, or the one picked in the window's Page list or with `--page N`
+(D59; pages after the first are groups with SubType="Page", D47). Pages
+stored in any other way are still refused. The Settings page can read the queue name off the print server's web pages
 (built without ever seeing those pages). Before sending, the window shows the
 job drawn on the table, flags skipped work, asks once about unsaved changes or
 a repeat send, and logs every send (D46). On 2026-12-08 the command line on a
@@ -189,10 +192,10 @@ main window: 25 guided experiments for dad, numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
 each job before it is sent. It is compiled, not run on Windows, and nothing
 from it has been sent to the laser; its new job forms are guesses or driver
-code, none run (job-format.md section 12). About 1078 unit tests pass under
+code, none run (job-format.md section 12). About 1094 unit tests pass under
 `dotnet test` on a Mac (point it at the test project, since the window only
 builds on Windows, though it compiles from a Mac with
-`-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the
-experiments. Not done yet: the window has not sent to the laser or been seen with
-the origin mark or the bed size, no file saved by dad's LightBurn has been cut,
+`-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
+choice and the experiments. Not done yet: the window has not sent to the laser or been seen with
+the origin mark, the bed size, the Page list or the Experiments window, no file saved by dad's LightBurn has been cut,
 and a LightBurn text object has not been tried. See `docs/testing.md`.

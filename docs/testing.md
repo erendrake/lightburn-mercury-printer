@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1078 pass under real xUnit on a Mac, 2026-12-17, with the experiments. Before them, 706 passed on a Mac and on Windows (GitHub Actions `windows-latest`), 2026-12-16; the experiments have not been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1094 pass under real xUnit on a Mac, 2026-12-17, with the page choice (D59) and the experiments (D60). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before both; neither has been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -43,6 +43,7 @@ row and add the date.
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |
 | LightBurn reader: position and orientation on the table | **Assumed** | The corner comes from the file (D55); the table is taken as 597 x 410 mm. The width is from a ruler held by eye (D54). The depth is from two test-pattern cuts (D56). One LightBurn-format job has been cut: `TextTest`, 2026-12-08, the word TEST from Chris's sample drawing once filled (power 40, speed 50) and once outlined (power 25, speed 10), read as front left and aimed 30 mm from the left and 20 mm up from the front. It ran on wood and "worked" (Chris). The file was made by a script from those letters, not saved by LightBurn, and where it landed was not measured |
 | A full-size LightBurn-format job under real speeds (D48) | Cut twice on 2026-12-08: a 238 x 238 mm plaque on 1/8 inch plywood, 168 KB, engraved lettering plus 5.7 m of scored lines with long curves. At power 40 / 533 mm/s (50%) engraved and power 25 / 107 mm/s (10%) scored it was "much too light". Run again at power 60 and 45, same speeds, it was "perfect" (Chris) | Chris, on site. The same percentages had marked a different piece of wood well earlier that day, so the plywood needs more. Whether the second run went over the first on the same board was not written down. The file was made by a script, not saved by LightBurn |
+| Choosing a page of a multi-page file (D59) | Each page of Chris's three-page fixture converted alone with `convert --page N`, `bad 0`, 2026-12-16. Page 2 of the two-page file drawn by `render_job.py` matches the picture LightBurn saved in that file | Unit tests and a look. Not sent to the laser; the window's Page list compiled, **not seen running** |
 | LightBurn 2.2 text objects | **Not tested** | No sample contains one. The lettering cut on 2026-12-08 was stored as outlines, not as a text object |
 | Cuts with curves | Cut once: the outlined TEST of `TextTest`, 471 short segments, 2026-12-08 | Chris, on site. "Worked"; how smooth the curves are was not written down |
 | XPS reader | Checked on a CorelDRAW Web printout and a LightBurn printout | Desktop CorelDRAW X8 output never seen |
@@ -99,7 +100,7 @@ How they work:
 - `Fixtures/Big_Laser_Test_File.lbrn2` is Chris's drawing from LightBurn 2.2.02.
 - `Fixtures/Two_Page_Test_File.lbrn2` and `Three_Page_Test_File.lbrn2` are his
   later drawing with a second and then a third page. They are the only real
-  samples of how LightBurn stores pages; the page block is tested on them.
+  samples of how LightBurn stores pages; choosing a page is tested on them.
 - `Support/LbrnXml` and `Support/XpsFile` build small input files inside each
   test, so a test shows the exact XML it depends on.
 - `Support/FakePrintServer` listens on this machine only and plays the print
@@ -125,7 +126,7 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there). The latest run, 2026-12-17, passed all 1078 cases on a
+does not build there). The latest run, 2026-12-17, passed all 1094 cases on a
 Mac. CI ran them on Windows up to 706 cases (2026-12-16); the experiments'
 tests have not run on Windows yet.
 
@@ -233,11 +234,13 @@ Not seen running by its author.
    (File > New Window). Within a couple of seconds: a red note, a red status
    line, and a gray Send button. Close the second window: the note goes and
    Send turns green again.
-3. Pages: add a second page to a drawing in LightBurn and save. LaserSend
-   should refuse the file and name both pages. On 2026-12-04 it loaded such a
-   file instead, both pages stacked; that file and a three-page one are now
-   fixtures and the check was rebuilt on them (D47). The refusal itself has
-   not been seen in the window yet.
+3. Pages (D59): open a drawing with two or three pages. A Page list appears
+   in the bar, on the page LightBurn was showing when the file was saved.
+   Pick another page: the job picture changes to that page alone and
+   LightBurn's picture goes away (it only shows the saved page). Save the
+   file in LightBurn from a third page: the list moves to that page. A file
+   with one page shows no list. None of this has been seen in the window yet;
+   on the command line `convert --page N` was checked on the fixtures.
 
 ## First look at the Settings page
 

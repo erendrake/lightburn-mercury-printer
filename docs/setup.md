@@ -184,7 +184,8 @@ Comments and trailing commas are allowed. Example, from the design:
 | "LightBurn has "..." open, but its folder is not known here. ..." | Open that file once with the Open button. |
 | "LightBurn no longer recognises this program. ..." | Tick Follow LightBurn again and click Allow in LightBurn. |
 | Red note: "2 LightBurn windows are open. ..." and the Send button is gray | Close all but one LightBurn window. Sending comes back by itself. |
-| "This LightBurn file has 2 pages (...). ..." | Save the page to be cut as a file of its own, with one page. |
+| A Page list in the bar | The file has more than one page. Laser Send sends one: the page showing in LightBurn when the file was saved, unless another is picked in the list (D59). |
+| "This LightBurn file has pages (...) stored in a way Laser Send has not seen before ..." | Rare. Put the work to be sent in a file with a single page. |
 | Amber "Not ready to send. The print server's queue name has not been set yet. Click Settings." | Type the queue name under Settings (print-server.md says where to find it). |
 | The purple origin mark is not in the front left corner | The file was saved while the LightBurn device had its origin in another corner (back left, for a while). The job still matches LightBurn's screen. To move the origin: set it in LightBurn's Device Settings, check the drawing is the right way up, save it again. |
 | "This file was saved with LightBurn's origin at the front right (or back right) corner. ..." | Laser Send has never been checked with a right-hand origin. Compare the picture of the job with LightBurn's screen before sending, or change the device's origin to front left and save again. |
