@@ -238,7 +238,6 @@ public static class Program
         return settings;
     }
 
-    /// <summary>The value that follows a named option, or null if the option is not there.</summary>
     /// <summary>The --page option as LightBurn numbers its pages (from 1), turned into a count from 0. Null when not given.</summary>
     private static int? PageOption(string[] args)
     {
@@ -249,6 +248,7 @@ public static class Program
         return page - 1;
     }
 
+    /// <summary>The value that follows a named option, or null if the option is not there.</summary>
     private static string? Option(string[] args, string name)
     {
         int i = Array.IndexOf(args, name);
