@@ -11,11 +11,20 @@ public static class ExperimentCatalog
         MaterialSettingsExperiment.Create(),
         FaintestMarkExperiment.Create(),
         ShowWhereExperiment.Create(),
+        OutlinePowerExperiment.Create(),
+        MeasuringSheetExperiment.Create(),
+        PassesExperiment.Create(),
+        AirExperiment.Create(),
         ResolutionExperiment.Create(),
         CuttingThroughExperiment.Create(),
         CutWidthExperiment.Create(),
         SameSpotTwiceExperiment.Create(),
         CornersExperiment.Create(),
+        RowDirectionExperiment.Create(),
+        AngledFillExperiment.Create(),
+        RunUpExperiment.Create(),
+        RowSpacingExperiment.Create(),
+        BottomUpExperiment.Create(),
     };
 
     /// <summary>The experiment with this number.</summary>

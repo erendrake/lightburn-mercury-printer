@@ -11,6 +11,9 @@ namespace MercuryLaser.Conversion;
 /// </summary>
 public static class JobBuilder
 {
+    /// <summary>The key in <see cref="Exception.Data"/> that marks the "drawing is off the bed" refusal.</summary>
+    public const string OffBedKey = "OffBed";
+
     /// <param name="name">The job name sent to the laser.</param>
     /// <param name="pens">Pen 1, 2, ... in the order they should run.</param>
     /// <param name="notes">
@@ -43,11 +46,14 @@ public static class JobBuilder
         double bedDepthMm = Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm);
         if (leftMm < -0.01 || topMm < -0.01 || rightMm > bedWidthMm + 0.01 || bottomMm > bedDepthMm + 0.01)
         {
-            throw new InvalidOperationException(
+            InvalidOperationException offBed = new(
                 $"The drawing spans {distance.Number(leftMm)} to {distance.Write(rightMm)} across and " +
                 $"{distance.Number(topMm)} to {distance.Write(bottomMm)} down, " +
                 $"which is off the {distance.Size(bedWidthMm, bedDepthMm)} bed. " +
                 "Move it in LightBurn, or check the bed size in Settings.");
+            // Marked so that an experiment can swap the LightBurn advice for its own.
+            offBed.Data[OffBedKey] = true;
+            throw offBed;
         }
 
         List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();

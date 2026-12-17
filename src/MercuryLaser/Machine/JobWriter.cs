@@ -40,7 +40,7 @@ public sealed class JobWriter
         _dpi = dpi;
         _pens = pens;
         _options = chosen;
-        _xOffset = MercuryMachine.XOffset(dpi);
+        _xOffset = chosen.RelativeStart ? 0 : MercuryMachine.XOffset(dpi);     // measured from the head
         WriteHeader(name);
     }
 
@@ -57,6 +57,9 @@ public sealed class JobWriter
     /// </summary>
     public void EngraveBitmap(int pen, int left, int top, MonoBitmap bitmap)
     {
+        if (_options.RelativeStart)
+            throw new InvalidOperationException(
+                "A job that starts where the head is can only have line work, no fill: fill needs run-up room to the left.");
         if (_vectorStarted) throw new InvalidOperationException("Engraving must come before cuts.");
         int pad = MercuryMachine.RasterPadBytes(SettingFor(pen).SpeedTenths, _dpi, _options.RunUpScale);
         int step = _options.RowStep;
@@ -101,6 +104,7 @@ public sealed class JobWriter
     /// <summary>Cut along a path. Coordinates are page pixels. Repeated points are ignored.</summary>
     public void CutPath(int pen, IReadOnlyList<PixelPoint> points)
     {
+        CheckPenNumber(pen);
         for (int i = 0; i + 1 < points.Count; i++)
         {
             int x1 = points[i].X + _xOffset, y1 = points[i].Y;
@@ -118,12 +122,80 @@ public sealed class JobWriter
     }
 
     /// <summary>
+    /// Send pen settings again partway through the line part of the job: <c>PU;</c> then
+    /// one <c>VS;FS;</c> pair, or a full block of 16. The driver only ever writes them in
+    /// the header, so whether the laser takes them is a guess. The next cut or probe
+    /// selects its pen again, even the same one, so the new settings have a chance to apply.
+    /// </summary>
+    public void RedefinePens(IReadOnlyList<PenSetting> pairs)
+    {
+        if (pairs.Count is not (1 or MercuryMachine.Pens))
+            throw new ArgumentException($"Send one pair or {MercuryMachine.Pens}; {pairs.Count} requested.", nameof(pairs));
+        if (!_vectorStarted)
+            throw new InvalidOperationException("Pen settings can only be sent again after the line work has started.");
+
+        Ascii("PU;");
+        foreach (PenSetting pen in pairs) Ascii($"VS{pen.SpeedTenths};FS{pen.PowerPercent};");
+        _currentPen = 0;                                                // select the pen again
+    }
+
+    /// <summary>
+    /// Try one HP-GL shape command at <paramref name="at"/> (page pixels), in the line part
+    /// of the job. The head travels there with the laser off, selects the pen, and sends the
+    /// shape, sized <paramref name="sizePx"/>: the radius of a circle, arc or wedge, the side
+    /// of a square, the radius of the quarter circle a curve stands for. Each shape stays
+    /// within <paramref name="sizePx"/> of <paramref name="at"/> on each axis if drawn as
+    /// HP-GL defines (square corners and arc ends are about 1.41 times it away in a straight
+    /// line); an arc drawn wrong can reach twice that to the right. Then <c>PU;</c>.
+    /// The laser may draw the shape, skip it or refuse it, and where it leaves the head is
+    /// not known, so the writer moves back to <paramref name="at"/> with an absolute
+    /// <c>PA</c> and returns to relative moves with <c>PR;</c>. That return is unseen too: if
+    /// the laser ignores it, everything after the probe is offset. Every form is a guess.
+    /// </summary>
+    public void Probe(ShapeProbe probe, int pen, PixelPoint at, int sizePx)
+    {
+        CheckPenNumber(pen);
+        if (sizePx <= 0) throw new ArgumentOutOfRangeException(nameof(sizePx), "A probe needs a size above zero.");
+        if (_options.RelativeStart)
+            throw new InvalidOperationException(
+                "A job that starts where the head is cannot have shape probes: the move back after one is absolute.");
+
+        int x = at.X + _xOffset, y = at.Y, r = sizePx;
+        if (!_vectorStarted) StartVector(pen, x, y);
+        if (x != _headX || y != _headY)
+            Ascii($"PR;PU{x - _headX},{y - _headY};");                  // travel with the laser off
+        SelectPen(pen);
+
+        // A quarter circle from the head, round a centre r to the right, ending r up and r
+        // right. As one cubic curve its inner control points sit 0.5523 r along the tangents.
+        int k = (int)Math.Round(0.5523 * r);
+        Ascii(probe switch
+        {
+            ShapeProbe.Circle => $"PD;CI{r};",
+            ShapeProbe.ArcAbsolute => $"PD;AA{x + r},{y},90;",
+            ShapeProbe.ArcRelative => $"PD;AR{r},0,90;",
+            ShapeProbe.RectangleAbsolute => $"EA{x + r},{y + r};",
+            ShapeProbe.RectangleRelative => $"ER{r},{r};",
+            ShapeProbe.Wedge => $"PD;EW{r},0,90;",
+            ShapeProbe.BezierAbsolute => $"PD;BZ{x},{y - k},{x + r - k},{y - r},{x + r},{y - r};",
+            ShapeProbe.BezierRelative => $"PD;BR0,{-k},{r - k},{-r},{r},{-r};",
+            _ => throw new ArgumentOutOfRangeException(nameof(probe)),
+        });
+        Ascii($"PU;PA{x},{y};PR;");
+        _headX = x;
+        _headY = y;
+    }
+
+    /// <summary>
     /// End the job and return its bytes. If <paramref name="parkAtPageX"/> is set, the
     /// head finishes at that page X, at the top of the table.
     /// </summary>
     public byte[] Finish(int? parkAtPageX)
     {
         if (_finished) throw new InvalidOperationException("Job already finished.");
+        if (_options.RelativeStart && parkAtPageX is not null)
+            throw new InvalidOperationException(
+                "A job that starts where the head is cannot park at the end: it does not know where the top of the table is.");
         if (_rasterStarted && !_vectorStarted) Ascii($"{Esc}%E;");
         Ascii("PU;");
         if (parkAtPageX is int px)
@@ -142,6 +214,8 @@ public sealed class JobWriter
             PenSetting pen = i < _pens.Count ? _pens[i] : PenSetting.Unused;
             Ascii($"VS{pen.SpeedTenths};FS{pen.PowerPercent};");
         }
+        foreach (PenSetting extra in _options.ExtraHeaderPens)
+            Ascii($"VS{extra.SpeedTenths};FS{extra.PowerPercent};");
         Ascii($"RS{_options.AirMask};PIAuto;IP0,0,2032,2032;SC0,{_dpi},0,{_dpi};");
     }
 
@@ -166,8 +240,11 @@ public sealed class JobWriter
         }
 
         // Cuts with no engraving first. From the driver code; not yet seen in a real job.
+        // With a relative start the head counts as (0, 0) and the move is measured from it:
+        // the driver's other start form, also from its code and also not seen in a real job.
         DeviceSetup();
-        Ascii($"PU;PA{x},{y};SP{pen};{Esc}%E;SP{pen};PR;");
+        string move = _options.RelativeStart ? $"PR{x - _headX},{y - _headY}" : $"PA{x},{y}";
+        Ascii($"PU;{move};SP{pen};{Esc}%E;SP{pen};PR;");
         _headX = x;
         _headY = y;
         _currentPen = pen;
@@ -192,9 +269,17 @@ public sealed class JobWriter
     }
 
     private PenSetting SettingFor(int pen) =>
-        pen >= 1 && pen <= _pens.Count
-            ? _pens[pen - 1]
+        pen >= 1 && pen <= _pens.Count ? _pens[pen - 1]
+        : pen > MercuryMachine.Pens && pen <= MercuryMachine.Pens + _options.ExtraHeaderPens.Count
+            ? _options.ExtraHeaderPens[pen - MercuryMachine.Pens - 1]
             : throw new ArgumentOutOfRangeException(nameof(pen), $"Pen {pen} has no settings in this job.");
+
+    /// <summary>Pens past 16 exist only when the header has extra pairs for them.</summary>
+    private void CheckPenNumber(int pen)
+    {
+        if (pen > MercuryMachine.Pens + _options.ExtraHeaderPens.Count)
+            throw new ArgumentOutOfRangeException(nameof(pen), $"Pen {pen} has no settings in this job.");
+    }
 
     private void Ascii(string text) => _out.Write(Encoding.Latin1.GetBytes(text));
 }

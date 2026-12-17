@@ -79,7 +79,7 @@ public static class ExperimentCommand
                 continue;
             }
 
-            LaserJob job = step.Build(context);
+            LaserJob job = step.BuildJob(context);
             string path = outputPath ?? Path.Combine(folder, $"E{number}S{s}.prn");
             File.WriteAllBytes(path, job.Bytes);
             Console.WriteLine($"Step {s}: {step.Title}");
