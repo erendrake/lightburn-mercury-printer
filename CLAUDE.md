@@ -188,6 +188,14 @@ switched on are flagged (D50). The LightBurn device dad imports is in the repo
 (`lightburn/Mercury.lbzip`, D58). About 722 unit tests pass under `dotnet test`
 on a Mac (point it at the test project, since the window only builds on Windows,
 though it compiles from a Mac with `-p:EnableWindowsTargeting=true`) and on
-Windows in CI. Not done yet: the window has not sent to the laser or been seen with
+Windows in CI. Engraving can run front to back, with the laser's airflow (D60,
+`engraveOrder` or `--front-to-back`): rows step back toward home and fills go
+front edge first across layers. The default stays back to front until both have
+been cut on scrap; a backward step in raster mode has never run on the laser.
+Cuts inside a closed outline go before it, following the file's LightBurn
+Optimization Settings (D61: inner shapes first, inside each layer while Order
+by Layer is on), and an outline cut before another layer's lines inside it is
+flagged; not run on the laser.
+Not done yet: the window has not sent to the laser or been seen with
 the origin mark, the bed size or the Page list, no file saved by dad's LightBurn has been cut,
 and a LightBurn text object has not been tried. See `docs/testing.md`.

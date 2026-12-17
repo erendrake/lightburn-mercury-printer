@@ -17,13 +17,15 @@ public sealed class JobWriter
     private readonly IReadOnlyList<PenSetting> _pens;
     private readonly int _dpi;
     private readonly int _xOffset;
+    private readonly EngraveOrder _order;
 
     private int _headX, _headY;        // head position, machine pixels
     private int _currentPen;
     private bool _rasterStarted, _vectorStarted, _finished;
 
     /// <param name="pens">Settings for pen 1, 2, ... Pens not listed are sent with zero power.</param>
-    public JobWriter(int dpi, string name, IReadOnlyList<PenSetting> pens)
+    /// <param name="order">Which way the rows of each engraved picture are sent: from its back edge or its front edge.</param>
+    public JobWriter(int dpi, string name, IReadOnlyList<PenSetting> pens, EngraveOrder order = EngraveOrder.BackToFront)
     {
         if (!MercuryMachine.DpiChoices.Contains(dpi))
             throw new ArgumentException($"DPI must be one of {string.Join(", ", MercuryMachine.DpiChoices)}.");
@@ -32,6 +34,7 @@ public sealed class JobWriter
 
         _dpi = dpi;
         _pens = pens;
+        _order = order;
         _xOffset = MercuryMachine.XOffset(dpi);
         WriteHeader(name);
     }
@@ -44,14 +47,16 @@ public sealed class JobWriter
     /// Engrave a 1-bit picture with its top-left corner at (left, top) in page pixels.
     /// Blank rows are skipped. Each row is sent only from its first to its last
     /// non-blank byte, plus run-up padding, in whichever direction is nearer for the head.
+    /// Rows go top to bottom (back to front), or bottom to top with <see cref="EngraveOrder.FrontToBack"/>.
     /// </summary>
     public void EngraveBitmap(int pen, int left, int top, MonoBitmap bitmap)
     {
         if (_vectorStarted) throw new InvalidOperationException("Engraving must come before cuts.");
         int pad = MercuryMachine.RasterPadBytes(SettingFor(pen).SpeedTenths, _dpi);
 
-        for (int r = 0; r < bitmap.Height; r++)
+        for (int k = 0; k < bitmap.Height; k++)
         {
+            int r = _order == EngraveOrder.FrontToBack ? bitmap.Height - 1 - k : k;
             ReadOnlySpan<byte> source = bitmap.Row(r);
             int first = source.IndexOfAnyExcept((byte)0);
             if (first < 0) continue;                                    // blank row: skip it

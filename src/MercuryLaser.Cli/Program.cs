@@ -25,6 +25,7 @@ namespace MercuryLaser.Cli;
 ///                                (asks LightBurn for permission the first time)
 ///
 /// Options:  --config pattern.json   -o output.prn
+///           --front-to-back          engrave from the front of the table to the back (with the airflow)
 ///
 /// Without --config, the laser's address, queue name and send method come from the
 /// window's Settings page if they were set there on this computer.
@@ -35,8 +36,8 @@ public static class Program
 {
     private const string Usage = """
         Usage:
-          mercury make [--send] [--config pattern.json] [-o test-pattern.prn]
-          mercury convert <file.lbrn2 | file.oxps> [--page N] [--send] [--config pattern.json] [-o job.prn]
+          mercury make [--send] [--front-to-back] [--config pattern.json] [-o test-pattern.prn]
+          mercury convert <file.lbrn2 | file.oxps> [--page N] [--send] [--front-to-back] [--config pattern.json] [-o job.prn]
           mercury send <file.prn> [--config pattern.json]
           mercury lightburn [--config pattern.json]
         """;
@@ -229,12 +230,14 @@ public static class Program
     /// <summary>
     /// The settings file, with where the laser is taken from the window's Settings page if
     /// that has been filled in on this computer. Naming a file with --config uses that file alone.
+    /// --front-to-back overrides the file's engrave order.
     /// </summary>
     private static LaserSettings LoadSettings(string[] args)
     {
         string? configPath = Option(args, "--config");
         LaserSettings settings = LaserSettings.Load(configPath);
         if (configPath is null) LocalState.Load().ApplyTo(settings);
+        if (args.Contains("--front-to-back")) settings.EngraveOrder = EngraveOrder.FrontToBack;
         return settings;
     }
 

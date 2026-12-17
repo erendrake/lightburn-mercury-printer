@@ -37,7 +37,8 @@ and a text report.
 | `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
-| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. |
+| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder` |
+| `EngraveOrder` | Back to front (the old driver's way) or front to back (with the airflow, D60) |
 
 ### `Geometry`: shapes and pixels
 
@@ -48,9 +49,12 @@ and a text report.
 | `Affine` | A 2D transform in the six-number form both file formats use |
 | `Rgb` | A plain color: a shape's color in a printout, or a LightBurn layer's color |
 | `Subpath` | One outline, flattened to straight segments, open or closed |
-| `MonoBitmap` | A 1-bit picture in the laser's row layout |
+| `MonoBitmap` | A 1-bit picture in the laser's row layout. Finds its inked bands and copies rows out |
+| `RowRange` | A run of whole rows of a bitmap |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
+| `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
+| `BoundingBox` | The upright box around some points |
 
 ### `LightBurn`: reading `.lbrn2`
 
@@ -102,7 +106,10 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 |---|---|
 | `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes |
 | `FillRegion` | Outlines filled together, with their fill rule |
-| `JobBuilder` | Validates, checks the table bounds, engraves all fills, cuts all paths, writes the report, parks the head |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head |
+| `CutOrder` | How cuts are ordered: as listed, inner first in each layer (LightBurn's default), or inner first across layers |
+| `CutItem` | One placed cut path with its pen and nesting depth |
+| `EngraveArea` | One pen's picture placed on the page, or a band of it when engraving front to back |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
 | `SpeedUnit` | One of LightBurn's four speed units: converts and writes a speed from mm/s for showing. Never changes the job |
 | `DistanceUnit` | mm or inches: writes a length or size from mm for showing. Never changes the job |
