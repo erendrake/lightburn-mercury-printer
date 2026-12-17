@@ -17,6 +17,12 @@ namespace MercuryLaser.Tests.Support;
 /// Only the PR straight after a row belongs to the row. Any other relative move is travel
 /// with the laser off, so the experimental forms read the same way as the old driver's:
 /// PR0,n between rows, PR0,-n going up, and PR-w,n going back and down in one move.
+///
+/// The probe forms are read too: HP-GL shape commands (CI, AA, AR, EA, ER, EW, BZ, BR)
+/// are recorded as probes, and since where the laser leaves the head after one is not
+/// known, the next move must be an absolute PA. VS/FS pairs after the header are recorded
+/// as redefinitions, more than 16 header pairs are allowed, and a job whose first move is
+/// a PR (no PA before it) is marked as starting where the head is.
 /// </summary>
 internal static class JobDecoder
 {
@@ -27,11 +33,13 @@ internal static class JobDecoder
         DecodedJob decoded = new();
         int x = 0, y = 0, pen = 0, i = 0;
         int? pendingSpeed = null;
+        bool headerDone = false, inRedefinition = false, headKnown = true, moved = false;
 
         while (i < job.Length)
         {
             if (IsRow(job, i))
             {
+                if (!headKnown) throw new InvalidDataException($"Row at byte {i} comes after a probe with no PA to say where the head is.");
                 int rowStart = i;
                 byte[] payload = ReadRowPayload(job, ref i);
                 byte[] sent = job[rowStart..i];
@@ -65,14 +73,23 @@ internal static class JobDecoder
             if (command.StartsWith("ESC")) continue;
 
             string op = command[..2], args = command[2..];
+            if (op is not ("VS" or "FS")) inRedefinition = false;
             switch (op)
             {
                 case "VS":
                     pendingSpeed = int.Parse(args);
                     break;
                 case "FS":
-                    decoded.Pens.Add(new PenSetting(pendingSpeed ?? throw new InvalidDataException("FS without VS."), int.Parse(args)));
+                    PenSetting pair = new(pendingSpeed ?? throw new InvalidDataException("FS without VS."), int.Parse(args));
                     pendingSpeed = null;
+                    if (!headerDone)
+                    {
+                        decoded.Pens.Add(pair);
+                        break;
+                    }
+                    if (!inRedefinition) decoded.Redefinitions.Add([]);
+                    decoded.Redefinitions[^1].Add(pair);
+                    inRedefinition = true;
                     break;
                 case "SP":
                     pen = int.Parse(args);
@@ -80,8 +97,13 @@ internal static class JobDecoder
                     break;
                 case "PA":
                     (x, y) = Pair(args);
+                    headKnown = true;
+                    moved = true;
                     break;
                 case "PR" or "PU" or "PD" when args.Length > 0:
+                    if (!headKnown) throw new InvalidDataException($"\"{command}\" comes after a probe with no PA to say where the head is.");
+                    if (!moved) decoded.StartsRelative = true;
+                    moved = true;
                     (int dx, int dy) = Pair(args);
                     if (op == "PD") decoded.Cuts.Add(new CutSegment(new PixelPoint(x, y), new PixelPoint(x + dx, y + dy), pen));
                     x += dx;
@@ -89,6 +111,11 @@ internal static class JobDecoder
                     break;
                 case "RS":
                     decoded.AirMask = int.Parse(args);
+                    headerDone = true;
+                    break;
+                case "CI" or "AA" or "AR" or "EA" or "ER" or "EW" or "BZ" or "BR":
+                    decoded.Probes.Add(command);
+                    headKnown = false;
                     break;
                 case "PR" or "PU" or "PD" or "IN" or "PI" or "IP" or "SC" or "PG":
                     break;

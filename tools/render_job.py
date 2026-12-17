@@ -14,6 +14,13 @@ PR0,<n>; (every n-th row), PR0,-1; (bottom up), and PR-<w>,<n>; (back to the lef
 and down in one move, for rows that all run left to right). Only the PR straight
 after a row has to match the row.
 
+The forms only the "only when Chris asks" experiments use are listed under
+"experimental" in the summary, not counted as bad: HP-GL shape commands (CI, AA,
+AR, EA, ER, EW, BZ, BR, drawn as a marker), VS/FS pairs sent after the header,
+more than 16 pairs in the header, and a first move that is a PR from wherever the
+head is. After a shape command the head's position is not known, so the next move
+must be an absolute PA; a relative move or row before it is counted as bad.
+
 Format notes: docs/job-format.md
 """
 import re
@@ -55,34 +62,64 @@ def tokenize(data):
     return tokens
 
 
+PROBES = ("CI", "AA", "AR", "EA", "ER", "EW", "BZ", "BR")
+
+
 def reverse_bits(b):
     return int("{:08b}".format(b)[::-1], 2)
 
 
 def decode(tokens):
-    """Follow the head. Returns (rows, cuts, pen_order, bad, end_position).
+    """Follow the head. Returns (rows, cuts, pen_order, bad, end_position, experimental).
 
     rows: (x of leftmost pixel, y, row bytes left to right, pen)
     cuts: (x1, y1, x2, y2, pen)
+    experimental: {"probes": [(command, x, y, pen)], "notes": [text]}
     Coordinates are machine pixels (page x + the run-up offset, see docs/job-format.md).
     """
     x = y = 0
     pen = None
     rows, cuts, pen_order, bad = [], [], [], 0
+    probes, notes, redefinitions = [], [], []              # redefinitions: [note index, pairs, x, y]
+    header_pairs, header_done, moved, head_known, previous = 0, False, False, True, None
     for i, t in enumerate(tokens):
         if t[0] == "CMD":
             op, args = t[1], t[2]
+            if op == "FS" and not header_done:
+                header_pairs += 1
+            elif op == "VS" and header_done and previous != "FS":
+                redefinitions.append([len(notes), 0, x, y])
+                notes.append("")                            # filled in below, once the pairs are counted
+            elif op == "FS" and header_done and redefinitions:
+                redefinitions[-1][1] += 1
+            elif op == "RS":
+                header_done = True
+                if header_pairs != 16:
+                    notes.append(f"{header_pairs} pen settings in the header, not 16")
             if op == "PA":
                 x, y = map(int, args.split(","))
+                moved, head_known = True, True
             elif op == "SP":
                 pen = int(args)
                 pen_order.append(pen)
             elif op in ("PR", "PU", "PD") and args:
+                if not head_known:
+                    bad += 1                                # nobody knows where this move starts
+                if not moved:
+                    notes.append(f"starts where the head is: first move {op}{args}, no PA")
+                moved = True
                 dx, dy = map(int, args.split(","))
                 if op == "PD":
                     cuts.append((x, y, x + dx, y + dy, pen))
                 x, y = x + dx, y + dy
+            elif op in PROBES:
+                probes.append((op + args, x, y, pen))
+                notes.append(f"probe {op}{args} at ({x}, {y}) pen {pen}")
+                head_known = False
+            previous = op
         elif t[0] == "ROW":
+            if not head_known:
+                bad += 1
             payload = t[1]
             length = (payload[0] << 8) | payload[1]
             body, out, j, terminated = payload[2:], bytearray(), 0, False
@@ -110,14 +147,16 @@ def decode(tokens):
             rows.append((x0, y, bytes(out), pen))
         elif t[0] == "BAD":
             bad += 1
-    return rows, cuts, pen_order, bad, (x, y)
+    for n, pairs, rx, ry in redefinitions:
+        notes[n] = f"pen settings sent again after the header: {pairs} pair{'s' if pairs != 1 else ''} at ({rx}, {ry})"
+    return rows, cuts, pen_order, bad, (x, y), {"probes": probes, "notes": notes}
 
 
 def on_pixels(x0, data):
     return [x0 + bi * 8 + k for bi, b in enumerate(data) if b for k in range(8) if b & (0x80 >> k)]
 
 
-def summarize(tokens, rows, cuts, pen_order, bad, end):
+def summarize(tokens, rows, cuts, pen_order, bad, end, experimental):
     print(f"rows {len(rows)}  bad {bad}  cut segments {len(cuts)}  end position {end}")
     print("pen order:", pen_order)
     extent = defaultdict(lambda: [10**9, 10**9, -1, -1])
@@ -137,6 +176,10 @@ def summarize(tokens, rows, cuts, pen_order, bad, end):
         xs = [v for c in by_pen[pen] for v in (c[0], c[2])]
         ys = [v for c in by_pen[pen] for v in (c[1], c[3])]
         print(f"  cut pen {pen}: {len(by_pen[pen])} segments, x {min(xs)}..{max(xs)}  y {min(ys)}..{max(ys)}")
+    if experimental["notes"]:
+        print("experimental (forms never run on the laser):")
+        for note in experimental["notes"]:
+            print("  " + note)
 
 
 def list_commands(tokens):
@@ -154,12 +197,17 @@ def list_commands(tokens):
         print("  ", t[1] + t[2] + ";" if t[0] == "CMD" else t)
 
 
-def render(rows, cuts, path, shrink=4):
+def render(rows, cuts, probes, path, shrink=4):
+    """Rows in gray, cuts in black. A probe is a ringed cross where it was sent: what
+    the laser draws for it, if anything, is not known."""
     from PIL import Image, ImageDraw
 
     lit = [(x0, y, data, on_pixels(x0, data)) for x0, y, data, _ in rows]
+    mark = 60
     xs = [v for c in cuts for v in (c[0], c[2])] + [p for _, _, _, on in lit for p in (on[:1] + on[-1:])]
     ys = [v for c in cuts for v in (c[1], c[3])] + [y for _, y, _, on in lit if on]
+    xs += [v for p in probes for v in (p[1] - mark, p[1] + mark)]
+    ys += [v for p in probes for v in (p[2] - mark, p[2] + mark)]
     if not xs:
         print("nothing to draw")
         return
@@ -173,6 +221,11 @@ def render(rows, cuts, path, shrink=4):
     draw = ImageDraw.Draw(image)
     for x1, y1, x2, y2, _ in cuts:
         draw.line((x1 - left, y1 - top, x2 - left, y2 - top), fill=0, width=5)
+    for _, px, py, _ in probes:
+        cx, cy = px - left, py - top
+        draw.ellipse((cx - mark, cy - mark, cx + mark, cy + mark), outline=120, width=5)
+        draw.line((cx - mark, cy - mark, cx + mark, cy + mark), fill=120, width=5)
+        draw.line((cx - mark, cy + mark, cx + mark, cy - mark), fill=120, width=5)
     image.resize((max(1, width // shrink), max(1, height // shrink))).save(path)
     print("wrote", path)
 
@@ -182,10 +235,10 @@ def main():
         sys.exit(__doc__)
     with open(sys.argv[1], "rb") as f:
         tokens = tokenize(f.read())
-    rows, cuts, pen_order, bad, end = decode(tokens)
-    summarize(tokens, rows, cuts, pen_order, bad, end)
+    rows, cuts, pen_order, bad, end, experimental = decode(tokens)
+    summarize(tokens, rows, cuts, pen_order, bad, end, experimental)
     if len(sys.argv) > 2:
-        render(rows, cuts, sys.argv[2])
+        render(rows, cuts, experimental["probes"], sys.argv[2])
     else:
         list_commands(tokens)
 
