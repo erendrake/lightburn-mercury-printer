@@ -164,6 +164,54 @@ public class ExperimentOverridesTests
         Assert.Empty(Parse("  ").Problems);
     }
 
+    [Theory]
+    [InlineData("""{ "9": { "power": 60 }, "9": { "power": 80 } }""")]
+    [InlineData("""{ "9": { "speeds": [95] }, "9": { "power": 80 } }""")]
+    [InlineData("""{ "9": { "power": 80 }, "9": { "speeds": [95] } }""")]
+    [InlineData("""{ "9": { "power": 60 }, "09": { "power": 80 } }""")]
+    public void A_repeated_experiment_is_reported_and_keeps_its_defaults(string json)
+    {
+        ExperimentOverrides overrides = Parse(json);
+        Assert.Contains("Experiment 9 is in experiments.json twice, so it keeps its own numbers.", overrides.Problems);
+        Assert.False(overrides.ValuesFor(Nine).IsOverridden("power"));
+        Assert.False(overrides.ValuesFor(Nine).IsOverridden("speeds"));
+    }
+
+    [Theory]
+    [InlineData("""{ "9": { "power": 60, "power": 70 } }""")]
+    [InlineData("""{ "9": { "power": 60, "Power": 70 } }""")]
+    public void A_repeated_setting_is_reported_and_the_experiment_keeps_its_defaults(string json)
+    {
+        ExperimentOverrides overrides = Parse(json);
+        Assert.Contains(overrides.Problems, p => p.Contains("Experiment 9") && p.Contains("twice"));
+        Assert.False(overrides.ValuesFor(Nine).IsOverridden("power"));
+    }
+
+    [Fact]
+    public void Two_limits_blocks_are_reported_and_the_usual_limits_used()
+    {
+        ExperimentOverrides overrides = Parse("""{ "limits": { "maxSpeed": 100 }, "limits": { "maxSpeed": 95 } }""");
+        Assert.Contains(overrides.Problems, p => p.Contains("limits") && p.Contains("twice"));
+        Assert.Equal(new ExperimentLimits(), overrides.Limits);
+    }
+
+    [Fact]
+    public void A_count_must_be_a_whole_number()
+    {
+        Experiment e = Make(5, new ExperimentParameter("passes", "Passes", ParameterUnit.Count, new double[] { 2 }, 1, 10));
+        ExperimentOverrides bad = ExperimentOverrides.Parse("""{ "5": { "passes": 2.5 } }""", new[] { e });
+        Assert.Contains("whole number", Assert.Single(bad.Problems));
+        Assert.Empty(ExperimentOverrides.Parse("""{ "5": { "passes": 3 } }""", new[] { e }).Problems);
+    }
+
+    [Fact]
+    public void A_file_with_only_comments_means_no_overrides_and_no_problems()
+    {
+        ExperimentOverrides overrides = Parse("// nothing yet\n  /* still nothing */\n");
+        Assert.Empty(overrides.Problems);
+        Assert.False(overrides.ValuesFor(Nine).IsOverridden("power"));
+    }
+
     [Fact]
     public void Load_reads_a_file_from_a_path()
     {

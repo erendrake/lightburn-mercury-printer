@@ -74,7 +74,7 @@ public sealed class ExperimentOverrides
     /// <summary>Reads JSON text against a catalog. Comments and trailing commas are allowed.</summary>
     public static ExperimentOverrides Parse(string json, IReadOnlyList<Experiment> catalog)
     {
-        if (string.IsNullOrWhiteSpace(json)) return new ExperimentOverrides(new ExperimentLimits(), new(), new());
+        if (HasNoContent(json)) return new ExperimentOverrides(new ExperimentLimits(), new(), new());
 
         JsonDocumentOptions options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
         try
@@ -93,6 +93,43 @@ public sealed class ExperimentOverrides
         }
     }
 
+    // True for empty text, whitespace, or nothing but comments.
+    private static bool HasNoContent(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return true;
+        Utf8JsonReader reader = new(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Allow });
+        try
+        {
+            while (reader.Read())
+            {
+                if (reader.TokenType != JsonTokenType.Comment) return false;
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return reader.TokenType is JsonTokenType.None or JsonTokenType.Comment && !HasNonComment(json);
+        }
+    }
+
+    private static bool HasNonComment(string json)
+    {
+        Utf8JsonReader reader = new(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Allow });
+        try
+        {
+            while (reader.Read())
+            {
+                if (reader.TokenType != JsonTokenType.Comment) return true;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return false;
+    }
+
     private static ExperimentOverrides Unreadable(string reason) =>
         new(new ExperimentLimits(), new(), new List<string> { $"{FileName} could not be read: {reason} Every experiment uses its own numbers." });
 
@@ -102,13 +139,18 @@ public sealed class ExperimentOverrides
         ExperimentLimits limits = new();
         Dictionary<int, Dictionary<string, IReadOnlyList<double>>> byExperiment = new();
 
+        int limitsBlocks = 0;
         foreach (JsonProperty entry in root.EnumerateObject())
         {
-            if (entry.Name.Equals("limits", StringComparison.OrdinalIgnoreCase))
-            {
-                limits = ReadLimits(entry.Value, problems);
-            }
+            if (!entry.Name.Equals("limits", StringComparison.OrdinalIgnoreCase)) continue;
+            limitsBlocks++;
+            if (limitsBlocks == 1) limits = ReadLimits(entry.Value, problems);
+            else if (limitsBlocks == 2) problems.Add($"\"limits\" is in {FileName} twice, so the usual limits are used.");
         }
+
+        if (limitsBlocks > 1) limits = new ExperimentLimits();
+        HashSet<int> seen = new();
+        HashSet<int> repeated = new();
 
         foreach (JsonProperty entry in root.EnumerateObject())
         {
@@ -123,6 +165,13 @@ public sealed class ExperimentOverrides
             if (experiment is null)
             {
                 problems.Add($"{FileName} mentions experiment {number}, but there is no experiment {number}.");
+                continue;
+            }
+
+            if (!seen.Add(number))
+            {
+                if (repeated.Add(number)) problems.Add($"Experiment {number} is in {FileName} twice, so it keeps its own numbers.");
+                byExperiment.Remove(number);
                 continue;
             }
 
@@ -177,8 +226,15 @@ public sealed class ExperimentOverrides
             return changed;
         }
 
+        HashSet<string> named = new(StringComparer.OrdinalIgnoreCase);
         foreach (JsonProperty property in element.EnumerateObject())
         {
+            if (!named.Add(property.Name))
+            {
+                problems.Add($"{who} has \"{property.Name}\" in {FileName} twice.");
+                continue;
+            }
+
             ExperimentParameter? parameter = experiment.Parameters
                 .FirstOrDefault(p => p.Name.Equals(property.Name, StringComparison.OrdinalIgnoreCase));
             if (parameter is null)
@@ -241,6 +297,8 @@ public sealed class ExperimentOverrides
             {
                 case ParameterUnit.Dpi when !MercuryMachine.DpiChoices.Contains((int)value) || value != Math.Floor(value):
                     return $"{who}: {shown} is not a resolution the laser has for {name}. It has {string.Join(", ", MercuryMachine.DpiChoices)}.";
+                case ParameterUnit.Count when value != Math.Floor(value):
+                    return $"{who}: {name} {shown} must be a whole number.";
                 case ParameterUnit.Speed when value < MinSpeed:
                     return $"{who}: {name} {shown} is too slow. The slowest allowed is {MinSpeed.ToString(CultureInfo.InvariantCulture)}.";
                 case ParameterUnit.Speed when value > limits.MaxSpeed:

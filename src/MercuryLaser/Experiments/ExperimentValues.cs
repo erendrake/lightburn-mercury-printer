@@ -44,7 +44,10 @@ public sealed class ExperimentValues
     public IReadOnlyList<double> List(string name)
     {
         if (!_parameters.TryGetValue(name, out ExperimentParameter? parameter))
+        {
             throw new InvalidOperationException($"This experiment has no setting called \"{name}\".");
+        }
+
         return _overrides.TryGetValue(name, out IReadOnlyList<double>? changed) ? changed : parameter.Default;
     }
 
