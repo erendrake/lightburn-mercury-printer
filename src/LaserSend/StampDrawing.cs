@@ -23,12 +23,26 @@ internal static class StampDrawing
 {
     private const float TrialSize = 200f;
 
+    // Read once: SystemFonts.DefaultFont hands out a new Font each time, and listing the fonts
+    // on every rebuild is slow. A font installed while the window is open shows next time.
+    private static readonly Lazy<string> DefaultName = new(() =>
+    {
+        using Font font = SystemFonts.DefaultFont;
+        return font.FontFamily.Name;
+    });
+
+    private static readonly Lazy<IReadOnlyList<string>> Installed = new(() =>
+        FontFamily.Families.Select(family => family.Name).ToList());
+
     /// <summary>The font used when the one asked for is not on this PC.</summary>
-    public static string DefaultFontName => SystemFonts.DefaultFont.FontFamily.Name;
+    public static string DefaultFontName => DefaultName.Value;
+
+    /// <summary>The names of the fonts on this PC, read once.</summary>
+    public static IReadOnlyList<string> FontNames => Installed.Value;
 
     /// <summary>True when a font of this name is on this PC.</summary>
     public static bool IsInstalled(string fontName) =>
-        FontFamily.Families.Any(family => string.Equals(family.Name, fontName, StringComparison.OrdinalIgnoreCase));
+        FontNames.Any(name => string.Equals(name, fontName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The text in the named font (the default font when it is not on this PC), capitals
@@ -42,24 +56,28 @@ internal static class StampDrawing
         FontStyle style = UsableStyle(family);
         float capPx = (float)(StampArtwork.CapHeightMm * dpi / 25.4);
 
+        // GenericTypographic hands out a new copy each time it is read: one per drawing, disposed.
+        using StringFormat format = StringFormat.GenericTypographic;
         float capAtTrial;
         using (GraphicsPath capital = new())
         {
-            capital.AddString("H", family, (int)style, TrialSize, PointF.Empty, StringFormat.GenericTypographic);
+            capital.AddString("H", family, (int)style, TrialSize, PointF.Empty, format);
             capAtTrial = capital.GetBounds().Height;
         }
 
         if (!(capAtTrial > 0)) throw new InvalidOperationException("That font cannot draw letters. Pick another one.");
 
         using GraphicsPath path = new();
-        path.AddString(text.Trim(), family, (int)style, TrialSize * capPx / capAtTrial, PointF.Empty, StringFormat.GenericTypographic);
+        path.AddString(text.Trim(), family, (int)style, TrialSize * capPx / capAtTrial, PointF.Empty, format);
         RectangleF bounds = path.GetBounds();
         if (!(bounds.Width > 0 && bounds.Height > 0)) throw new InvalidOperationException(StampArtwork.EmptyTextMessage);
 
         // Refuse text too long for a stamp before drawing it: very long text would need a huge canvas.
+        // The same pixel sums as Frame, and the same check as the job, so the two say the same size.
+        double marginPx = marginMm * dpi / 25.4, ringPx = ringMm * dpi / 25.4;
         StampExperiment.CheckSize(
-            StampArtwork.FramedLength(bounds.Width * 25.4 / dpi, marginMm, ringMm),
-            StampArtwork.FramedLength(bounds.Height * 25.4 / dpi, marginMm, ringMm));
+            Math.Ceiling(StampArtwork.FramedLength(Math.Ceiling(bounds.Width), marginPx, ringPx)) * 25.4 / dpi,
+            Math.Ceiling(StampArtwork.FramedLength(Math.Ceiling(bounds.Height), marginPx, ringPx)) * 25.4 / dpi);
 
         // A pixel of room on each side so no edge of the ink is cut off.
         int width = (int)Math.Ceiling(bounds.Width) + 2, height = (int)Math.Ceiling(bounds.Height) + 2;

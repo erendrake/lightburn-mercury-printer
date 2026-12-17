@@ -20,10 +20,14 @@ namespace LaserSend;
 /// anything wrong with that file shows in an amber strip at the top.
 ///
 /// Before sending, the job is checked against the limits in experiments.json and refused if
-/// it goes past them. The stamp test (experiment 25) shows its own boxes under the step's
-/// title (<see cref="StampFields"/>); changing one builds the step's job and picture again. Sending the very same job twice in a row asks first, as the main
+/// it goes past them. Sending the very same job twice in a row asks first, as the main
 /// window does, also after the window was closed and opened again. Every send goes through
 /// <see cref="JobSendRunner"/> into the same logs.
+///
+/// The stamp test (experiment 25) shows its own boxes under the step's title
+/// (<see cref="StampFields"/>). Changing one turns Send off at once and builds the step's job,
+/// picture and status again (not the text, so it stays scrolled where it was);
+/// <see cref="FieldEditGate"/> keeps a job built for the old values from being sent.
 /// </summary>
 internal sealed class ExperimentsForm : Form
 {
@@ -72,6 +76,7 @@ internal sealed class ExperimentsForm : Form
     private readonly JobSendRunner _sender;
     private readonly SendLog _sendLog;
     private readonly LastSentJob _lastSent = new();
+    private readonly FieldEditGate _fieldGate = new();
 
     private int _selected = -1;             // the picked line of the list
     private bool _picking;                  // we are moving the selection ourselves
@@ -167,7 +172,16 @@ internal sealed class ExperimentsForm : Form
         _back.Click += (_, _) => MoveTo(_stepIndex - 1);
         _next.Click += (_, _) => MoveTo(_stepIndex + 1);
         _send.Click += async (_, _) => await SendAsync();
-        _stampFields.Changed += (_, _) => ShowStep();
+        _stampFields.Edited += (_, _) =>
+        {
+            _fieldGate.Edited();
+            _canSend = false;                   // the job on hand is for the old values
+            UpdateButtons();
+        };
+        _stampFields.Changed += (_, _) =>
+        {
+            if (_fieldGate.RebuildDue(_sending)) BuildStepJob();
+        };
         Load += (_, _) =>
         {
             _picker.SelectedIndex = ExperimentMenu.Selectable(_entries, 0, -1);
@@ -225,19 +239,45 @@ internal sealed class ExperimentsForm : Form
     {
         if (_experiment is not Experiment experiment) return;
         ExperimentStep step = experiment.Steps[_stepIndex];
+        _send.Text = step.Build is null ? "Nothing to send for this step" : $"Send step {_stepIndex + 1} to laser";
+        _stampFields.Visible = experiment.Number == StampExperiment.Number;
+        _heading.Text = StepSheet.Heading(experiment, _stepIndex);
+        _stepTitle.Text = step.Title;
+        try
+        {
+            ShowSheet();
+        }
+        catch (Exception)
+        {
+            _sheet.Clear();
+            _job = null;
+            _canSend = false;
+            _pictureHolder.Visible = false;
+            ShowStatus("Something went wrong showing this step. Tell Chris.", MessageKind.Error);
+            UpdateButtons();
+            KeepFocusOffSend();
+            return;
+        }
+
+        BuildStepJob();
+    }
+
+    /// <summary>
+    /// Builds the current step's job from the settings, the values and the stamp boxes, and shows
+    /// its picture and status. The step's text is left as it is.
+    /// </summary>
+    private void BuildStepJob()
+    {
+        if (_experiment is not Experiment experiment) return;
+        ExperimentStep step = experiment.Steps[_stepIndex];
         _job = null;
         _settings = null;
         _canSend = false;
-        _send.Text = step.Build is null ? "Nothing to send for this step" : $"Send step {_stepIndex + 1} to laser";
         bool stamp = experiment.Number == StampExperiment.Number;
-        _stampFields.Visible = stamp;
+        _fieldGate.Rebuilt();                   // built from the boxes as they are now
 
         try
         {
-            _heading.Text = StepSheet.Heading(experiment, _stepIndex);
-            _stepTitle.Text = step.Title;
-            ShowSheet();
-
             if (step.Build is null)
             {
                 _pictureHolder.Visible = false;
@@ -261,7 +301,7 @@ internal sealed class ExperimentsForm : Form
                 if (refusal is not null) ShowStatus(fontNote + refusal, MessageKind.Error);
                 else if (notReady is not null) ShowStatus(fontNote + notReady + " Close this window first.", MessageKind.Warning);
                 else ShowStatus($"{fontNote}Ready. Do the setup, then click Send step {_stepIndex + 1} to laser.", MessageKind.Ready);
-                _canSend = refusal is null && notReady is null;
+                _canSend = _fieldGate.MaySend(refusal is null && notReady is null);
             }
         }
         catch (Exception e)
@@ -358,7 +398,7 @@ internal sealed class ExperimentsForm : Form
 
     private async Task SendAsync()
     {
-        if (!_canSend || _sending || _experiment is not Experiment experiment || _job is not LaserJob job || _settings is not LaserSettings settings) return;
+        if (!_canSend || !_fieldGate.MaySend(jobReady: true) || _sending || _experiment is not Experiment experiment || _job is not LaserJob job || _settings is not LaserSettings settings) return;
 
         // Checked again here, so nothing past the limits can go out whatever led up to it.
         SendDecision decision = ExperimentSendCheck.Decide(job, _overrides.Limits, _lastSent, _sendLog);
@@ -386,7 +426,10 @@ internal sealed class ExperimentsForm : Form
         finally
         {
             _sending = false;
+            // Turning the stamp boxes back on raises a change they held during the send, which
+            // builds the job. Anything still owed after that is built here, so it happens once.
             UpdateButtons();
+            if (_fieldGate.SendFinished()) BuildStepJob();
             KeepFocusOffSend();
         }
     }

@@ -45,19 +45,41 @@ public class StampTests
     [Fact]
     public void Standing_pixels_are_not_burned()
     {
-        MonoBitmap standing = Standing(80, 60, (30, 20, 49, 39));
-        GrayBitmap burn = StampShoulder.Burn(standing, 45, 1, Dpi, 50);
+        // A wide shoulder (30 degrees, 2 mm: 68 px), so the pixels right next to the block stay
+        // at step 0 too: only the block and the far background are asserted.
+        MonoBitmap standing = Standing(300, 260, (120, 100, 179, 159));
+        GrayBitmap burn = StampShoulder.Burn(standing, 30, 2, Dpi, 50);
+        int width = StampShoulder.WidthPx(30, 2, Dpi);
+        Assert.Equal(68, width);
+        byte full = MercuryMachine.GrayLevel(15, 50);
 
         Assert.Equal(standing.Width, burn.Width);
         Assert.Equal(standing.Height, burn.Height);
+        int checkedFull = 0;
         for (int y = 0; y < standing.Height; y++)
         {
             for (int x = 0; x < standing.Width; x++)
             {
-                if (standing[x, y]) Assert.Equal(0, burn[x, y]);
-                else Assert.True(burn[x, y] > 0, $"Background pixel ({x}, {y}) is not burned.");
+                if (standing[x, y])
+                {
+                    Assert.Equal(0, burn[x, y]);
+                    continue;
+                }
+
+                // The true distance to the block. The chamfer distance is within about 6 percent of it,
+                // so a pixel at least 7 percent past the shoulder must be full.
+                double dx = Math.Max(0, Math.Max(120 - x, x - 179)), dy = Math.Max(0, Math.Max(100 - y, y - 159));
+                double distance = Math.Sqrt(dx * dx + dy * dy);
+                bool straightOut = dx == 0 || dy == 0;
+                if (straightOut ? distance >= width : distance >= width * 1.07)
+                {
+                    Assert.True(burn[x, y] == full, $"Background pixel ({x}, {y}), {distance:0.#} px out, is {burn[x, y]}, not full.");
+                    checkedFull++;
+                }
             }
         }
+
+        Assert.True(checkedFull > 10000);
     }
 
     [Fact]
@@ -87,9 +109,22 @@ public class StampTests
         Assert.InRange(burn[9 + width / 2, y], 40, 60);
         Assert.Equal(full, burn[9 + width, y]);
 
-        // The level follows the power the way the driver scales it.
-        GrayBitmap strong = StampShoulder.Burn(standing, 45, 1, Dpi, 100);
-        Assert.Equal(MercuryMachine.GrayLevel(15, 100), strong[99, y]);
+        // The levels follow the power the way the driver scales it, lowest and highest power too.
+        foreach (int power in new[] { 5, 100 })
+        {
+            GrayBitmap scaled = StampShoulder.Burn(standing, 45, 1, Dpi, power);
+            for (int x = 10; x < 100; x++)
+            {
+                int distance = x - 9;
+                int step = distance >= width ? 15 : (int)Math.Round(15.0 * distance / width, MidpointRounding.AwayFromZero);
+                Assert.Equal(MercuryMachine.GrayLevel(step, power), scaled[x, y]);
+            }
+
+            Assert.Equal(MercuryMachine.GrayTop(power), scaled[99, y]);
+        }
+
+        Assert.Equal(10, MercuryMachine.GrayTop(5));
+        Assert.Equal(199, MercuryMachine.GrayTop(100));
     }
 
     [Fact]
@@ -183,20 +218,24 @@ public class StampTests
     public void A_stamp_over_200_by_150_mm_is_refused_with_its_size()
     {
         // 210 x 100 mm and 100 x 160 mm at 500 DPI.
-        MonoBitmap wide = Standing(4134, 1968, (10, 10, 20, 20));
+        MonoBitmap wide = Standing(4133, 1968, (10, 10, 20, 20));      // 209.96 x 99.97 mm
         MonoBitmap tall = Standing(1968, 3150, (10, 10, 20, 20));
         foreach (int step in new[] { 0, 1 })
         {
             InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => BuildStep(step, new StampInput(wide, 45, 1, false)));
-            Assert.Equal("The stamp would be 210 x 100 mm. Make the text shorter or smaller; it may be up to 200 x 150 mm.", error.Message);
+            Assert.Equal("The stamp would be 210 x 100 mm. Make the text shorter; it may be up to 200 x 150 mm.", error.Message);
             error = Assert.Throws<InvalidOperationException>(() => BuildStep(step, new StampInput(tall, 45, 1, false)));
-            Assert.Equal("The stamp would be 100 x 160 mm. Make the text shorter or smaller; it may be up to 200 x 150 mm.", error.Message);
+            // 160.02 mm: sizes are rounded up, so a stamp over the limit never reads as the limit.
+            Assert.Equal("The stamp would be 100 x 161 mm. Make the text shorter; it may be up to 200 x 150 mm.", error.Message);
         }
 
         // The window refuses with the same words before drawing.
-        Assert.Equal("The stamp would be 250 x 40 mm. Make the text shorter or smaller; it may be up to 200 x 150 mm.",
+        Assert.Equal("The stamp would be 250 x 40 mm. Make the text shorter; it may be up to 200 x 150 mm.",
             Assert.Throws<InvalidOperationException>(() => StampExperiment.CheckSize(250, 40)).Message);
+        Assert.Equal("The stamp would be 201 x 40 mm. Make the text shorter; it may be up to 200 x 150 mm.",
+            Assert.Throws<InvalidOperationException>(() => StampExperiment.CheckSize(200.01, 40)).Message);
         StampExperiment.CheckSize(200, 150);
+        StampExperiment.CheckSize(2000 * 25.4 / 254, 150.0000000001);       // a rounding hair over is not over
 
         // Just inside the limit builds.
         MonoBitmap largest = Standing(3937, 2952, (10, 10, 20, 20));
@@ -204,7 +243,7 @@ public class StampTests
     }
 
     [Fact]
-    public void The_default_artwork_is_a_T_in_an_oval_about_60_by_45_mm()
+    public void The_default_artwork_is_a_T_in_an_oval_about_60_by_47_mm()
     {
         MonoBitmap artwork = StampArtwork.Default(Dpi);
         Assert.InRange(Mm(artwork.Width), 55, 65);
@@ -260,6 +299,34 @@ public class StampTests
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => StampArtwork.Frame(new MonoBitmap(20, 20), 500, 5, 3));
         Assert.Equal(StampArtwork.EmptyTextMessage, error.Message);
         Assert.Equal("Type the text for the stamp.", StampArtwork.EmptyTextMessage);
+    }
+
+    [Fact]
+    public void Step_2_sends_the_shoulder_levels_pixel_for_pixel()
+    {
+        // A small stamp with a ring-like frame and a block, at 60 degrees and 0.5 mm (6 px).
+        MonoBitmap standing = Standing(90, 50, (5, 5, 84, 8), (30, 20, 59, 34));
+        GrayBitmap expected = StampShoulder.Burn(standing, 60, 0.5, Dpi, 50);
+        DecodedJob job = JobDecoder.Decode(BuildStep(1, new StampInput(standing, 60, 0.5, false)).Bytes);
+
+        // The border burns, so the burned box is the picture's box.
+        (int left, int top, int right, int bottom) = job.EngravedBounds(1);
+        Assert.Equal((standing.Width, standing.Height), (right - left + 1, bottom - top + 1));
+        HashSet<int> rows = [];
+        foreach (DecodedRow row in job.Rows)
+        {
+            Assert.True(row.Gray);
+            int y = row.Y - top;
+            rows.Add(y);
+            for (int i = 0; i < row.Pixels.Length; i++)
+            {
+                int x = row.Left + i - left;
+                byte want = x >= 0 && x < standing.Width ? expected[x, y] : (byte)0;     // outside: run-up, blank
+                Assert.True(want == row.Pixels[i], $"Pixel ({x}, {y}) is {row.Pixels[i]}, not {want}.");
+            }
+        }
+
+        Assert.Equal(standing.Height, rows.Count);                  // every row sent once
     }
 
     [Fact]

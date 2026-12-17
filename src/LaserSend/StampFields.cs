@@ -8,8 +8,13 @@ namespace LaserSend;
 /// <summary>
 /// The boxes for experiment 25, the stamp test: the text, its font, the slope of the sides,
 /// the depth, and a tick to mirror it. The only numbers dad picks anywhere, at Chris's request,
-/// and each comes from a short list with a default. <see cref="Changed"/> fires when any of
-/// them changes; typing waits for a short pause first, so the job is not rebuilt per letter.
+/// and each comes from a short list with a default.
+///
+/// <see cref="Edited"/> fires the moment anything changes, so the window can stop a send of
+/// the job built for the old values. <see cref="Changed"/> fires when the job should be built
+/// again: at once for the lists and the tick, after a short pause for typing, so the job is
+/// not rebuilt per letter. While the boxes are turned off (a send is under way) a pending
+/// <see cref="Changed"/> is held and fires when they are turned back on.
 /// </summary>
 internal sealed class StampFields : FlowLayoutPanel
 {
@@ -30,7 +35,7 @@ internal sealed class StampFields : FlowLayoutPanel
         WrapContents = true;
         Padding = new Padding(0, 4, 0, 8);
 
-        _font.Items.AddRange(FontFamily.Families.Select(family => (object)family.Name).ToArray());
+        _font.Items.AddRange(StampDrawing.FontNames.Select(name => (object)name).ToArray());
         int standard = _font.FindStringExact(StampDrawing.DefaultFontName);
         _font.SelectedIndex = standard >= 0 ? standard : (_font.Items.Count > 0 ? 0 : -1);
 
@@ -47,22 +52,61 @@ internal sealed class StampFields : FlowLayoutPanel
 
         _text.TextChanged += (_, _) =>
         {
+            Edited?.Invoke(this, EventArgs.Empty);
             _typingPause.Stop();
             _typingPause.Start();
         };
         _typingPause.Tick += (_, _) =>
         {
             _typingPause.Stop();
-            Changed?.Invoke(this, EventArgs.Empty);
+            RaiseChanged();
         };
-        _font.SelectedIndexChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
-        _angle.SelectedIndexChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
-        _depth.SelectedIndexChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
-        _mirror.CheckedChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+        _font.SelectedIndexChanged += (_, _) => EditedNow();
+        _angle.SelectedIndexChanged += (_, _) => EditedNow();
+        _depth.SelectedIndexChanged += (_, _) => EditedNow();
+        _mirror.CheckedChanged += (_, _) => EditedNow();
     }
 
-    /// <summary>Any field changed.</summary>
+    /// <summary>A field changed, this moment. The job on hand no longer matches the boxes.</summary>
+    public event EventHandler? Edited;
+
+    /// <summary>The boxes have settled: build the job again.</summary>
     public event EventHandler? Changed;
+
+    private bool _held;         // a Changed that came due while the boxes were turned off
+
+    /// <summary>Turned off: a typing pause still running is held, not dropped. Turned on: a held change fires.</summary>
+    protected override void OnEnabledChanged(EventArgs e)
+    {
+        base.OnEnabledChanged(e);
+        if (!Enabled && _typingPause.Enabled)
+        {
+            _typingPause.Stop();
+            _held = true;
+        }
+        else if (Enabled && _held)
+        {
+            _held = false;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void EditedNow()
+    {
+        Edited?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
+    }
+
+    private void RaiseChanged()
+    {
+        if (!Enabled)
+        {
+            _held = true;
+            return;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>The text as typed, spaces at the ends left out.</summary>
     public string StampText => _text.Text.Trim();

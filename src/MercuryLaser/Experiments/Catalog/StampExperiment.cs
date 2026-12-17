@@ -30,12 +30,15 @@ public static class StampExperiment
     public static Experiment Create() => new(
         Number, ExperimentGroup.Stamps, "Stamp test",
         "Stamp picture: the text (the window draws it with System.Drawing at the job DPI, 15 mm cap height) inside an elliptical ring, " +
-        "inner edge the ellipse through the corners of the text box grown by marginMm, ring ringMm wide, then marginMm of border. " +
+        "inner edge the ellipse through the corners of the text box grown by marginMm, outer edge that ellipse with ringMm added to both semi-axes, then marginMm of border. " +
+        "So the ring is ringMm wide only at its four ends and thinner on the diagonals: about 1.5 percent for the T, about 9 percent for TEST, up to about 30 percent for the longest text that fits. " +
         "Everything not standing in that picture is burned, border included, so the burned area is the picture's box, front left. " +
         "The command line has no fonts and uses a block T (StampArtwork.Default), about 60 x 47 mm with the default margin and ring. " +
         "Pen 1, one job per step. Step 1: plain fill (ESC %A) of the inverted picture, no slope. " +
         "Step 2: 3D mode (ESC %D), one level per pixel: the chamfer distance to the nearest standing pixel gives the driver's shoulder step, " +
         "0 to 15 evenly across width = depth / tan(angle), 15 beyond, levels by MercuryMachine.GrayLevel for the pen's FS. " +
+        "The step is round(15 d / width), so pixels closer than width / 30 get step 0 and stay standing: on a wide shoulder the letters come out slightly fatter than in step 1 " +
+        "(about 0.1 mm at 30 degrees, 2 mm deep, 500 DPI). " +
         "Depth only sets the slope's width; how deep a level burns is not known, so it does not set the power. " +
         "Step 2 carries every guess of experiment 23 (row form, one byte per pixel, white = 0); run it after 23 has shown how levels read. " +
         "Mirror flips both steps left to right. Pictures over 200 x 150 mm are refused.",
@@ -86,11 +89,17 @@ public static class StampExperiment
         ]);
 
     /// <summary>Refuses a stamp picture over <see cref="MaxWidthMm"/> x <see cref="MaxHeightMm"/>, saying how big it would be.</summary>
+    /// <remarks>
+    /// Sizes are first rounded to a thousandth of a mm, so pixel arithmetic a hair over a whole
+    /// number does not count, then shown rounded up, so a stamp over the limit never reads as the
+    /// limit itself. The window's check before drawing and the job's check both come here.
+    /// </remarks>
     public static void CheckSize(double widthMm, double heightMm)
     {
-        if (widthMm <= MaxWidthMm && heightMm <= MaxHeightMm) return;
+        double width = Math.Round(widthMm, 3), height = Math.Round(heightMm, 3);
+        if (width <= MaxWidthMm && height <= MaxHeightMm) return;
         throw new InvalidOperationException(
-            $"The stamp would be {widthMm:0} x {heightMm:0} mm. Make the text shorter or smaller; it may be up to {MaxWidthMm:0} x {MaxHeightMm:0} mm.");
+            $"The stamp would be {Math.Ceiling(width):0} x {Math.Ceiling(height):0} mm. Make the text shorter; it may be up to {MaxWidthMm:0} x {MaxHeightMm:0} mm.");
     }
 
     private static LaserJob Build(ExperimentContext context, int step)

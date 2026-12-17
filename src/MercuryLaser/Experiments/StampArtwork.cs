@@ -48,8 +48,11 @@ public static class StampArtwork
     /// <summary>
     /// Puts an oval ring around the standing pixels of <paramref name="text"/>. The text is centred;
     /// the oval's inside edge is the ellipse through the corners of the text's box (half the box
-    /// times the square root of 2) grown by <paramref name="marginMm"/>; the ring is
-    /// <paramref name="ringMm"/> wide at its ends; outside it is <paramref name="marginMm"/> of
+    /// times the square root of 2) grown by <paramref name="marginMm"/>; the outside edge is that
+    /// ellipse with <paramref name="ringMm"/> added to both half-axes. So the ring is
+    /// <paramref name="ringMm"/> wide only at its four ends and thinner on the diagonals: about
+    /// 1.5 percent for the default T, about 9 percent for TEST, up to about 30 percent for the
+    /// longest text that fits. Outside the ring is <paramref name="marginMm"/> of
     /// border, which is burned too. Refuses a picture with nothing standing.
     /// </summary>
     public static MonoBitmap Frame(MonoBitmap text, int dpi, double marginMm, double ringMm)
