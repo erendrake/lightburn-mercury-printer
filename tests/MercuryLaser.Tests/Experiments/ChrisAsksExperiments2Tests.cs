@@ -376,6 +376,20 @@ public class ChrisAsksExperiments2Tests
     }
 
     [Fact]
+    public void Experiment_24_says_what_to_do_when_the_send_fails_and_nothing_untrue_about_waiting()
+    {
+        Experiment experiment = LargeJobExperiment.Create();
+        ExperimentStep step = experiment.Steps[0];
+        Assert.Contains("If the window says Not sent, do not send it again, even if the window says to, and do not delete anything on the laser's panel. " +
+                        "Write down what the panel shows, and tell Chris. That is a useful answer too.", step.WatchFor);
+        Assert.Contains("This job is very large, so sending it takes longer than usual: up to about 40 seconds.", step.SetUp);
+        Assert.DoesNotContain(step.SetUp.Concat(step.WatchFor), line => line.Contains("minutes"));
+        Assert.Contains("covers the whole write", experiment.ForChris);
+        Assert.Contains("send log", experiment.ForChris);
+        Assert.DoesNotContain("trickles", experiment.ForChris);
+    }
+
+    [Fact]
     public void Experiment_24_fits_the_table_at_its_largest_height()
     {
         Experiment experiment = LargeJobExperiment.Create();

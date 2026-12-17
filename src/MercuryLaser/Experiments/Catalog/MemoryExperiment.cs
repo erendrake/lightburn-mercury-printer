@@ -74,7 +74,7 @@ public static class MemoryExperiment
                 "The same cardboard, still in place, and paper and a pencil",
                 [
                     "Nothing is sent in this step. Leave the cardboard where it is.",
-                                    ],
+                ],
                 [
                     "On the panel, choose the cross job and press Start. Wait until it is done.",
                     "Then choose the square job and press Start. Wait until it is done.",

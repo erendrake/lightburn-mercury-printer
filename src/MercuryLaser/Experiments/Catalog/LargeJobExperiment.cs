@@ -23,9 +23,11 @@ public static class LargeJobExperiment
         "A 1-bit fill at FS0 (no burn), speed 90, pen 1, every row alternating 0xAA / 0x55 bytes so each byte is its own run (2 bytes each in the job). " +
         "At the defaults, 130 x 400 mm at 1000 DPI, the job is about 20.6 MB (19.7 MiB), over the 16 MB of memory the manual gives. " +
         "Does it stream through, or stop? About 15,700 rows of about 170 mm with run-up: roughly an hour if speed 90 is about 960 mm/s (not measured). " +
-        "Every connection has a 20-second send timeout and the job goes out in one blocking write, so if the laser or print server stops taking data " +
-        "(memory full, waiting for Start) the send will most likely end with Not sent. A Not sent result is an answer in itself: the laser or print server " +
-        "stopped taking data. Dad is told not to send again but to note the panel. If the send instead trickles on for minutes with the head still, he presses Start. " +
+        "Every connection has a 20-second send timeout, and it covers the whole write of the job, not just a stall: the job must be accepted " +
+        "within about 20 s, which needs a link of about 1 MB/s or better for 20 MB. So Not sent on its own does not show that the laser stopped " +
+        "taking data; it may only mean the link is slower than that. The bytes and time of an earlier ordinary send in the send log give the real " +
+        "rate, so you can tell the two apart. The same limit applies to any job, not just this one: a large photo job would hit it too. " +
+        "Dad is told not to send again and to note the panel. " +
         "The send log keeps a copy of the .prn for each send, about 20 MB each. The window builds the job when the step is shown, not when Send is clicked; " +
         "the catalog tests build it 10 mm tall.",
         true,
@@ -42,11 +44,10 @@ public static class LargeJobExperiment
                     ChrisAsksText.OnlyWhenAsked,
                     FillSettingsText.UntriedText,
                     "Put the cardboard on the table at the left, covering the area shown in the picture.",
-                    "This job is very large, so sending it takes longer than usual.",
+                    "This job is very large, so sending it takes longer than usual: up to about 40 seconds.",
                 ],
                 [
-                    "If the window says Not sent, do not send it again. Write down what the laser's panel shows, and tell Chris. That is a useful answer too.",
-                    "If the window is still sending after 5 minutes and the head has not moved, press Start on the laser, and tell Chris that you had to.",
+                    "If the window says Not sent, do not send it again, even if the window says to, and do not delete anything on the laser's panel. Write down what the panel shows, and tell Chris. That is a useful answer too.",
                     "The head sweeps left and right over the cardboard, moving slowly toward you. Nothing should be burned.",
                     "It takes a long time. Tell Chris whether the head got all the way to the front of the area in the picture, or stopped partway, and write down any message on the panel.",
                 ],
