@@ -36,7 +36,7 @@ public static class MaterialSettingsExperiment
                 ],
                 [
                     "The left squares are filled in, the right ones are outlines, and a line goes around them all at the end.",
-                    "Pick the filled square and the outlined square you like best. Count columns from the left and rows from the back of the table, and tell Chris which ones.",
+                    "Pick the filled square and the outlined square you like best. Count the filled squares and the outlined squares separately, each from its own left side, and count rows from the back of the table. Tell Chris which ones.",
                 ],
                 Build,
                 ["If it smokes a lot or catches fire, press Stop on the laser and tell Chris."],

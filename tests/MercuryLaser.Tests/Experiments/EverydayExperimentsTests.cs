@@ -2,6 +2,8 @@ using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
 using MercuryLaser.Experiments.Catalog;
+using MercuryLaser.Geometry;
+using MercuryLaser.Machine;
 using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Experiments;
@@ -133,4 +135,65 @@ public class EverydayExperimentsTests
             if (p.Unit == ParameterUnit.Speed) Assert.True(p.Max <= 90);
         }
     }
+
+    private static readonly int XOffset = MercuryMachine.XOffset(500);
+
+    private static double Mm(int pixels) => pixels * 25.4 / 500;
+
+    private static void AssertBox(double left, double bottom, double right, double top)
+    {
+        Assert.InRange(left, 29, 31);
+        Assert.InRange(bottom, 389, 391);
+        Assert.InRange(right, left, 597);
+        Assert.InRange(top, 0, bottom);
+    }
+
+    [Fact]
+    public void Experiment_1_border_sits_front_left()
+    {
+        DecodedJob job = JobDecoder.Decode(BuildStep(MaterialSettingsExperiment.Create(), 0).Bytes);
+        List<PixelPoint> border = job.CutPoints(13);
+        AssertBox(Mm(border.Min(p => p.X) - XOffset), Mm(border.Max(p => p.Y)),
+                  Mm(border.Max(p => p.X) - XOffset), Mm(border.Min(p => p.Y)));
+    }
+
+    [Fact]
+    public void Experiment_2_row_sits_front_left()
+    {
+        DecodedJob job = JobDecoder.Decode(BuildStep(FaintestMarkExperiment.Create(), 0).Bytes);
+        List<(int Left, int Top, int Right, int Bottom)> boxes = Enumerable.Range(1, 15).Select(job.EngravedBounds).ToList();
+        AssertBox(Mm(boxes.Min(b => b.Left) - XOffset), Mm(boxes.Max(b => b.Bottom) + 1),
+                  Mm(boxes.Max(b => b.Right) - XOffset), Mm(boxes.Min(b => b.Top)));
+    }
+
+    [Fact]
+    public void Experiment_3_rectangle_sits_front_left()
+    {
+        DecodedJob job = JobDecoder.Decode(BuildStep(ShowWhereExperiment.Create(), 0).Bytes);
+        List<PixelPoint> points = job.CutPoints(1);
+        AssertBox(Mm(points.Min(p => p.X) - XOffset), Mm(points.Max(p => p.Y)),
+                  Mm(points.Max(p => p.X) - XOffset), Mm(points.Min(p => p.Y)));
+    }
+
+    [Fact]
+    public void Experiment_3_never_burns_even_when_asked_to()
+    {
+        Experiment e = ShowWhereExperiment.Create();
+        Assert.Equal(0, e.Parameters.Single(p => p.Name == "power").Max);
+        ExperimentOverrides overrides = ExperimentOverrides.Parse("""{ "3": { "power": 30 } }""", [e]);
+        Assert.NotEmpty(overrides.Problems);
+        Assert.Equal(0, overrides.ValuesFor(e).One("power"));
+    }
+
+    [Fact]
+    public void Experiment_3_second_step_says_when_you_are_done()
+    {
+        Experiment e = ShowWhereExperiment.Create();
+        Assert.Contains("you are done", string.Join(" ", e.Steps[1].SetUp));
+        Assert.Contains("Watch the head", string.Join(" ", e.Steps[0].WatchFor));
+    }
+
+    [Fact]
+    public void Experiment_1_says_to_count_fill_and_outline_squares_separately() =>
+        Assert.Contains("separately", string.Join(" ", MaterialSettingsExperiment.Create().Steps[0].WatchFor));
 }

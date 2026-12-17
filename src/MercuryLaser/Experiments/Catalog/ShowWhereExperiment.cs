@@ -15,7 +15,7 @@ public static class ShowWhereExperiment
         "Also depends on a job with only line work starting at all (experiment 4, step 1).",
         false,
         [
-            new ExperimentParameter("power", "Power of the line", ParameterUnit.Power, [0], 0, 100),
+            new ExperimentParameter("power", "Power of the line", ParameterUnit.Power, [0], 0, 0),
             new ExperimentParameter("speed", "Speed of the line", ParameterUnit.Speed, [30], 1, 90),
             new ExperimentParameter("widthMm", "Width of the rectangle", ParameterUnit.Millimetres, [100], 10, 590),
             new ExperimentParameter("heightMm", "Depth of the rectangle", ParameterUnit.Millimetres, [60], 10, 400),
@@ -26,18 +26,19 @@ public static class ShowWhereExperiment
                 "Paper"),
             Step(2, "On the material", "Your material, in the place you want to work",
                 "Put your material on the table where you want to work.",
-                "Material"),
+                "Material", "If you already did this on your material, you are done."),
         ]);
 
-    private static ExperimentStep Step(int number, string title, string material, string setUpFirst, string word) => new(
+    private static ExperimentStep Step(int number, string title, string material, string setUpFirst, string word, string? extraSetUp = null) => new(
         title,
         material,
         [
             setUpFirst,
             "Send the job and press Start on the laser.",
+            .. (extraSetUp is null ? Array.Empty<string>() : [extraSetUp]),
         ],
         [
-            "The head traces a rectangle. It should not leave a mark.",
+            "Watch the head as it moves around the rectangle. It should not leave a mark.",
             "Check that the rectangle is where you want your work to go.",
         ],
         context => Build(context, number, word),
