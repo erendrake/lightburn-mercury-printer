@@ -63,4 +63,18 @@ public class ExperimentMenuTests
         Assert.Equal(1, ExperimentMenu.Selectable(entries, wanted: 0, previous: 1));     // nothing above: the first one below
         Assert.Equal(3, ExperimentMenu.Selectable(entries, wanted: 3, previous: 1));     // an experiment stays
     }
+
+    [Fact]
+    public void Out_of_range_keeps_the_previous_choice_and_no_experiments_gives_minus_one()
+    {
+        IReadOnlyList<ExperimentMenuEntry> entries = ExperimentMenu.Entries([Make(1, ExperimentGroup.Everyday)]);
+
+        Assert.Equal(1, ExperimentMenu.Selectable(entries, wanted: -1, previous: 1));    // nothing selected (the list was cleared)
+        Assert.Equal(1, ExperimentMenu.Selectable(entries, wanted: 2, previous: 1));
+        Assert.Equal(1, ExperimentMenu.Selectable(entries, wanted: 0, previous: -1));    // the first pick: the first experiment
+
+        IReadOnlyList<ExperimentMenuEntry> onlyHeadings = [new ExperimentMenuEntry("Everyday", null)];
+        Assert.Equal(-1, ExperimentMenu.Selectable(onlyHeadings, wanted: 0, previous: -1));
+        Assert.Empty(ExperimentMenu.Entries([]));
+    }
 }

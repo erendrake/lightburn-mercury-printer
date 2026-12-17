@@ -69,7 +69,7 @@ public class StepSheetTests
     }
 
     [Fact]
-    public void Every_step_in_the_catalog_makes_a_sheet_without_banned_words_added()
+    public void Every_catalog_step_shows_the_send_line_exactly_when_it_sends()
     {
         foreach (Experiment experiment in ExperimentCatalog.All)
         {
@@ -78,6 +78,22 @@ public class StepSheetTests
                 IReadOnlyList<StepSection> sections = StepSheet.Sections(experiment.Steps[i]);
                 Assert.NotEmpty(sections);
                 Assert.Equal(experiment.Steps[i].Build is not null, sections.Any(s => s.Lines.Contains(StepSheet.SendLine)));
+            }
+        }
+    }
+
+    [Fact]
+    public void No_catalog_setup_repeats_the_send_line_in_its_own_words()
+    {
+        foreach (Experiment experiment in ExperimentCatalog.All)
+        {
+            for (int i = 0; i < experiment.Steps.Count; i++)
+            {
+                foreach (string line in experiment.Steps[i].SetUp)
+                {
+                    Assert.False(line.Contains("press Start", StringComparison.OrdinalIgnoreCase) || line.Contains("Send the job", StringComparison.OrdinalIgnoreCase),
+                        $"Experiment {experiment.Number}, step {i + 1} says to send or start: \"{line}\"");
+                }
             }
         }
     }

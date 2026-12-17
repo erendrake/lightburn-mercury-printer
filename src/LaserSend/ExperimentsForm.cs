@@ -19,7 +19,8 @@ namespace LaserSend;
 ///
 /// Before sending, the job is checked against the limits in experiments.json and refused if
 /// it goes past them. Sending the very same job twice in a row asks first, as the main
-/// window does. Every send goes through <see cref="JobSendRunner"/> into the same logs.
+/// window does, also after the window was closed and opened again. Every send goes through
+/// <see cref="JobSendRunner"/> into the same logs.
 /// </summary>
 internal sealed class ExperimentsForm : Form
 {
@@ -64,6 +65,7 @@ internal sealed class ExperimentsForm : Form
     private readonly ExperimentOverrides _overrides;
     private readonly IReadOnlyList<ExperimentMenuEntry> _entries;
     private readonly JobSendRunner _sender;
+    private readonly SendLog _sendLog;
     private readonly LastSentJob _lastSent = new();
 
     private int _selected = -1;             // the picked line of the list
@@ -81,6 +83,7 @@ internal sealed class ExperimentsForm : Form
     public ExperimentsForm(LocalState state, SendLog sendLog, ActivityLog activity)
     {
         _state = state;
+        _sendLog = sendLog;
         _sender = new JobSendRunner(sendLog, activity, this);
         _overrides = ExperimentOverrides.Load(null);
         _entries = ExperimentMenu.Entries(ExperimentCatalog.All);
@@ -143,9 +146,14 @@ internal sealed class ExperimentsForm : Form
         Controls.Add(body);
         Controls.Add(_barEdge);
         Controls.Add(bar);
+
+        // Tab order follows the reading order: the list, then Back, Send, Next. Without this the
+        // body (added first, for docking) would come first and Send could get the focus by itself.
+        bar.TabIndex = 0;
+        body.TabIndex = 1;
         ResumeLayout(performLayout: true);
 
-        _overrideNote.ShowMessage(string.Join(" ", _overrides.Problems), MessageKind.Warning);
+        _overrideNote.ShowMessage(ProblemsText(_overrides.Problems), MessageKind.Warning);
         ApplyColors();
 
         _picker.DrawItem += DrawPickerItem;
@@ -153,7 +161,11 @@ internal sealed class ExperimentsForm : Form
         _back.Click += (_, _) => MoveTo(_stepIndex - 1);
         _next.Click += (_, _) => MoveTo(_stepIndex + 1);
         _send.Click += async (_, _) => await SendAsync();
-        Load += (_, _) => _picker.SelectedIndex = ExperimentMenu.Selectable(_entries, 0, -1);
+        Load += (_, _) =>
+        {
+            _picker.SelectedIndex = ExperimentMenu.Selectable(_entries, 0, -1);
+            ActiveControl = _picker;            // never Send: a stray Enter or Space must not send
+        };
         FormClosing += (_, e) =>
         {
             if (!_sending) return;
@@ -206,50 +218,70 @@ internal sealed class ExperimentsForm : Form
     {
         if (_experiment is not Experiment experiment) return;
         ExperimentStep step = experiment.Steps[_stepIndex];
-        _heading.Text = StepSheet.Heading(experiment, _stepIndex);
-        _stepTitle.Text = step.Title;
-        ShowSheet();
-
         _job = null;
         _settings = null;
         _canSend = false;
-        if (step.Build is null)
-        {
-            _send.Text = "Nothing to send for this step";
-            _pictureHolder.Visible = false;
-            ShowStatus("", MessageKind.Neutral);
-            UpdateButtons();
-            return;
-        }
+        _send.Text = step.Build is null ? "Nothing to send for this step" : $"Send step {_stepIndex + 1} to laser";
 
-        _send.Text = $"Send step {_stepIndex + 1} to laser";
         try
         {
-            LaserSettings settings = LaserSettings.Load(null);
-            _state.ApplyTo(settings);           // where the laser is and the bed size, if set on the Settings page
-            LaserJob job = step.Build(new ExperimentContext(settings, _overrides.ValuesFor(experiment)));
-            _settings = settings;
-            _job = job;
-            _picture.ShowPicture(job.Picture is JobPicture picture ? PenPalette.FillIn(picture) : null);
-            _pictureHolder.Visible = true;
+            _heading.Text = StepSheet.Heading(experiment, _stepIndex);
+            _stepTitle.Text = step.Title;
+            ShowSheet();
 
-            IReadOnlyList<string> overLimits = JobLimitCheck.Warnings(job, _overrides.Limits);
-            string? notReady = SendReadiness.NotReadyStatus(settings);
-            if (overLimits.Count > 0) ShowStatus(string.Join(" ", overLimits), MessageKind.Error);
-            else if (notReady is not null) ShowStatus(notReady, MessageKind.Warning);
-            else ShowStatus($"Ready. Do the setup, then click Send step {_stepIndex + 1} to laser.", MessageKind.Ready);
-            _canSend = overLimits.Count == 0 && notReady is null;
+            if (step.Build is null)
+            {
+                _pictureHolder.Visible = false;
+                ShowStatus("", MessageKind.Neutral);
+            }
+            else
+            {
+                LaserSettings settings = LaserSettings.Load(null);
+                _state.ApplyTo(settings);       // where the laser is and the bed size, if set on the Settings page
+                LaserJob job = step.Build(new ExperimentContext(settings, _overrides.ValuesFor(experiment)));
+                _settings = settings;
+                _job = job;
+                _picture.ShowPicture(job.Picture is JobPicture picture ? PenPalette.FillIn(picture) : null);
+                _pictureHolder.Visible = true;
+
+                string? refusal = ExperimentSendCheck.LimitRefusal(job, _overrides.Limits);
+                string? notReady = SendReadiness.NotReadyStatus(settings);
+                if (refusal is not null) ShowStatus(refusal, MessageKind.Error);
+                else if (notReady is not null) ShowStatus(notReady + " Close this window first.", MessageKind.Warning);
+                else ShowStatus($"Ready. Do the setup, then click Send step {_stepIndex + 1} to laser.", MessageKind.Ready);
+                _canSend = refusal is null && notReady is null;
+            }
         }
         catch (Exception e)
         {
-            // The message is written for the person. The window stays usable: pick another step.
+            // Our own messages are written for the person; anything else is not, so it gets a plain sentence.
+            // The window stays usable: pick another step.
             _job = null;
             _pictureHolder.Visible = false;
-            ShowStatus(e.Message, MessageKind.Error);
+            ShowStatus(e is InvalidOperationException ? e.Message : "Something went wrong building this step. Tell Chris.", MessageKind.Error);
         }
 
         UpdateButtons();
+        KeepFocusOffSend();
     }
+
+    /// <summary>
+    /// Moves the focus off Send (and off a button that just turned itself off), so Enter or Space
+    /// never sends by accident. It goes to Next when there is one, otherwise to the list.
+    /// </summary>
+    private void KeepFocusOffSend()
+    {
+        if (ActiveControl != _send && ActiveControl is not Button { Enabled: false }) return;
+        ActiveControl = _next.Enabled ? _next : _picker;
+    }
+
+    /// <summary>One problem as it is; several as a count and the first, so nothing is cut off mid-sentence.</summary>
+    private static string ProblemsText(IReadOnlyList<string> problems) => problems.Count switch
+    {
+        0 => "",
+        1 => problems[0],
+        _ => $"{problems.Count} problems in {ExperimentOverrides.FileName}. The first: {problems[0]}",
+    };
 
     /// <summary>Writes the step's text: bold headings, numbered lines, and the small line for Chris.</summary>
     private void ShowSheet()
@@ -302,18 +334,14 @@ internal sealed class ExperimentsForm : Form
         if (!_canSend || _sending || _experiment is not Experiment experiment || _job is not LaserJob job || _settings is not LaserSettings settings) return;
 
         // Checked again here, so nothing past the limits can go out whatever led up to it.
-        IReadOnlyList<string> overLimits = JobLimitCheck.Warnings(job, _overrides.Limits);
-        if (overLimits.Count > 0)
+        SendDecision decision = ExperimentSendCheck.Decide(job, _overrides.Limits, _lastSent, _sendLog);
+        if (decision.Kind == SendDecisionKind.Refuse)
         {
-            ShowStatus(string.Join(" ", overLimits), MessageKind.Error);
+            ShowStatus(decision.Message, MessageKind.Error);
             return;
         }
 
-        if (_lastSent.SentBefore(job.Bytes) is DateTimeOffset when
-            && !SendQuestion.Ask(this, SendConcerns.Question([SendConcerns.SentAgain(when)])))
-        {
-            return;
-        }
+        if (decision.Kind == SendDecisionKind.Ask && !SendQuestion.Ask(this, decision.Message)) return;
 
         _sending = true;
         UpdateButtons();
@@ -326,6 +354,7 @@ internal sealed class ExperimentsForm : Form
         {
             _sending = false;
             UpdateButtons();
+            KeepFocusOffSend();
         }
     }
 

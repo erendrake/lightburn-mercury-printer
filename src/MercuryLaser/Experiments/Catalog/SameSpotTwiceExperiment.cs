@@ -25,7 +25,6 @@ public static class SameSpotTwiceExperiment
             Step("First time",
                 [
                     "Put a piece of cardboard on the table at the front left, flat and held down.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "A square and a cross are drawn.",
@@ -34,8 +33,7 @@ public static class SameSpotTwiceExperiment
             Step("Second time",
                 [
                     "Leave the cardboard exactly where it is. Do not touch it or the table.",
-                    "Send the job. The window will ask whether you meant to send the same job again. Click Yes.",
-                    "Press Start on the laser.",
+                    "When you click Send, the window will ask whether you meant to send the same job again. Click Yes.",
                 ],
                 [
                     "The square and the cross are drawn again, on top of the first ones.",

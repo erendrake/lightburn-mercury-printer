@@ -32,7 +32,6 @@ public static class MaterialSettingsExperiment
                 "A scrap of the material you want to test, at least as big as the squares on the picture",
                 [
                     "Put the scrap on the table at the front left, flat and held down.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "The left squares are filled in, the right ones are outlines, and a line goes around them all at the end.",

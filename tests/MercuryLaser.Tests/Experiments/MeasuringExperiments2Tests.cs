@@ -209,9 +209,9 @@ public class MeasuringExperiments2Tests
     {
         Experiment e = SameSpotTwiceExperiment.Create();
         IReadOnlyList<string> second = e.Steps[1].SetUp;
-        Assert.Contains("Send the job", second[1]);
+        Assert.Equal(2, second.Count);
+        Assert.StartsWith("When you click Send, the window will ask", second[1]);
         Assert.Contains("Click Yes", second[1]);
-        Assert.Contains("Press Start", second[2]);
         Assert.EndsWith("Do not touch the cardboard. Go to the next step.", e.Steps[0].WatchFor[^1]);
     }
 

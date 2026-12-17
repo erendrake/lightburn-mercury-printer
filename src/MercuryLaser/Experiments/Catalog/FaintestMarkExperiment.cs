@@ -30,7 +30,6 @@ public static class FaintestMarkExperiment
         material,
         [
             "Put the material on the table at the front left.",
-            "Send the job and press Start on the laser.",
         ],
         [
             "A row of squares is filled in, the left one with the least power.",
