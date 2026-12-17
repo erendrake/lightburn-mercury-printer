@@ -82,6 +82,35 @@ public class StepSheetTests
         }
     }
 
+    // Things dad does while the job runs. The window shows the send line after the setup, so these belong in what to watch for.
+    private static readonly string[] DuringTheRun = ["Keep the timer running", "as the head", "while the head", "when the head stops", "when the head finishes", "stop the timer"];
+
+    [Fact]
+    public void No_catalog_setup_asks_for_something_done_during_the_run()
+    {
+        foreach (Experiment experiment in ExperimentCatalog.All)
+        {
+            for (int i = 0; i < experiment.Steps.Count; i++)
+            {
+                foreach (string line in experiment.Steps[i].SetUp)
+                {
+                    string? found = DuringTheRun.FirstOrDefault(phrase => line.Contains(phrase, StringComparison.OrdinalIgnoreCase));
+                    Assert.True(found is null, $"Experiment {experiment.Number}, step {i + 1} setup has \"{found}\", which happens during the run: \"{line}\"");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Experiment_14_readies_the_timer_in_setup_and_reads_it_during_the_run()
+    {
+        ExperimentStep step = ExperimentCatalog.Get(14).Steps[0];
+
+        Assert.Equal("Have a timer ready. Start it when the head starts moving.", step.SetUp[^1]);
+        Assert.Equal("Keep the timer running. Write down the time on it as the head finishes each square, from the left.", step.WatchFor[0]);
+        Assert.True(step.WatchFor.ToList().IndexOf("When the head stops, stop the timer.") > 0);
+    }
+
     [Fact]
     public void No_catalog_setup_repeats_the_send_line_in_its_own_words()
     {

@@ -30,11 +30,9 @@ public static class AngledFillExperiment
             new ExperimentStep(
                 "Fill and lines at angles",
                 FillSettingsText.Wood,
+                FillSettingsText.SetUp(1, timed: true),
                 [
-                    .. FillSettingsText.SetUp(1, timed: true),
                     "Keep the timer running. Write down the time on it as the head finishes each square, from the left.",
-                ],
-                [
                     "A row of five squares. The first is an ordinary fill. The other four are drawn with many close lines: at three different angles, and the last one with two sets of lines crossing.",
                     "When the head stops, stop the timer.",
                     "Compare the squares: is each one even, with no stripes or gaps? Which is darkest? Tell Chris what you see on each, and the times you wrote down.",

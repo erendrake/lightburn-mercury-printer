@@ -5,7 +5,8 @@ internal static class FillSettingsText
 {
     /// <summary>
     /// The setup for a step that sends one job to a fresh piece of wood: put it down, number it,
-    /// send, start. Steps after the first ask for a new piece so no step burns over another.
+    /// and, for a timed step, have a timer ready. The window adds the send line after it. Steps
+    /// after the first ask for a new piece so no step burns over another.
     /// </summary>
     /// <param name="number">The step number, counted from 1.</param>
     /// <param name="timed">True to add a timer line, last, just before the window's send line.</param>
