@@ -4,6 +4,7 @@ using System.Xml;
 using MercuryLaser.Calibration;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
+using MercuryLaser.Experiments;
 using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Machine;
@@ -19,6 +20,7 @@ namespace MercuryLaser.Cli;
 ///   mercury convert FILE         turn a LightBurn project (.lbrn2) or an XPS printout (.oxps) into a job
 ///   mercury convert FILE --send
 ///   mercury send FILE.prn        send any existing job file as-is
+///   mercury experiment list | <n> [<step>]   write the job files of an experiment (never sends)
 ///   mercury lightburn            show which file LightBurn has open and whether its machine is set up right
 ///                                (asks LightBurn for permission the first time)
 ///
@@ -37,6 +39,8 @@ public static class Program
           mercury convert <file.lbrn2 | file.oxps> [--send] [--config pattern.json] [-o job.prn]
           mercury send <file.prn> [--config pattern.json]
           mercury lightburn [--config pattern.json]
+          mercury experiment list
+          mercury experiment <n> [<step>] [--config pattern.json] [-o E<n>S<m>.prn]   (writes files only)
         """;
 
     public static int Main(string[] args)
@@ -92,6 +96,26 @@ public static class Program
                 LaserSettings settings = LoadSettings(args);
                 SendAndReport(settings, File.ReadAllBytes(file));
                 return 0;
+            }
+            case "experiment":
+            {
+                if (send)
+                {
+                    Console.WriteLine("Experiments are sent from the Experiments window, not from here.");
+                    return 2;
+                }
+
+                string? first = args.Length > 1 && !args[1].StartsWith('-') ? args[1] : null;
+                if (first is null)
+                {
+                    Console.WriteLine(Usage);
+                    return 2;
+                }
+
+                ExperimentOverrides overrides = ExperimentOverrides.Load(null);
+                if (first == "list") return ExperimentCommand.List(overrides);
+                string? step = args.Length > 2 && !args[2].StartsWith('-') ? args[2] : null;
+                return ExperimentCommand.Write(LoadSettings(args), overrides, first, step, outputPath);
             }
             case "lightburn":
                 ShowWhatLightBurnHasOpen(LoadSettings(args));

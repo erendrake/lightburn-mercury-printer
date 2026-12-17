@@ -1,5 +1,6 @@
 using MercuryLaser.Cli;
 using MercuryLaser.Configuration;
+using MercuryLaser.Experiments;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Tests.Support;
 
@@ -171,5 +172,110 @@ public sealed class ProgramTests : IDisposable
     {
         Assert.Contains("Not checked.", Program.DescribeMachine(null, new LaserSettings()));
         Assert.Contains("Not checked.", Program.DescribeMachine(new LightBurnDeviceInfo("Mercury", null, null), new LaserSettings()));
+    }
+
+    // ---- mercury experiment: writes files only, never sends. ----
+
+    /// <summary>Runs the command with the current folder set to the test folder, so default file names land there.</summary>
+    private int RunInFolder(params string[] args)
+    {
+        string before = Directory.GetCurrentDirectory();
+        Directory.SetCurrentDirectory(_folder);
+        try
+        {
+            return Program.Main(args);
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(before);
+        }
+    }
+
+    [Fact]
+    public void Experiment_list_prints_every_experiment()
+    {
+        Assert.Equal(0, RunInFolder("experiment", "list"));
+
+        foreach (Experiment experiment in ExperimentCatalog.All)
+        {
+            Assert.Contains($"{experiment.Number}. {experiment.Title}  [{experiment.Group.Heading()}]", _out.ToString());
+        }
+    }
+
+    [Fact]
+    public void Experiment_list_marks_overrides_and_prints_problems_first()
+    {
+        ExperimentParameter parameter = ExperimentCatalog.Get(1).Parameters[0];
+        File.WriteAllText(InFolder("experiments.json"),
+            $$"""{ "1": { "{{parameter.Name}}": {{(parameter.Default[0] == 20 ? 30 : 20)}} }, "99": { } }""");
+
+        Assert.Equal(0, RunInFolder("experiment", "list"));
+
+        string text = _out.ToString();
+        Assert.StartsWith("experiments.json mentions experiment 99", text);
+        Assert.Contains("(changed in experiments.json)", text);
+    }
+
+    [Fact]
+    public void Experiment_writes_one_prn_per_sending_step()
+    {
+        Experiment experiment = ExperimentCatalog.Get(3);
+        int sending = experiment.Steps.Count(s => s.Build is not null);
+
+        Assert.Equal(0, RunInFolder("experiment", "3"));
+
+        string[] files = Directory.GetFiles(_folder, "E3S*.prn");
+        Assert.Equal(sending, files.Length);
+        foreach (string file in files) Assert.NotEmpty(JobDecoder.Decode(File.ReadAllBytes(file)).PenSelections);
+        Assert.DoesNotContain("Sending", _out.ToString());
+    }
+
+    [Fact]
+    public void Experiment_with_a_step_and_o_writes_just_that_step_where_o_says()
+    {
+        string job = InFolder("one.prn");
+
+        Assert.Equal(0, RunInFolder("experiment", "1", "1", "-o", job));
+
+        Assert.True(File.Exists(job));
+        Assert.Empty(Directory.GetFiles(_folder, "E1S*.prn"));
+    }
+
+    [Fact]
+    public void Experiment_with_send_is_refused_and_sends_nothing()
+    {
+        Assert.Equal(2, RunInFolder("experiment", "1", "--send"));
+
+        Assert.Contains("Experiments are sent from the Experiments window, not from here.", _out.ToString());
+        Assert.Empty(Directory.GetFiles(_folder, "*.prn"));
+        Assert.DoesNotContain("Sending", _out.ToString());
+    }
+
+    [Fact]
+    public void Unknown_experiment_number_exits_1_with_the_plain_message()
+    {
+        Assert.Equal(1, RunInFolder("experiment", "999"));
+
+        Assert.StartsWith("Error: There is no experiment 999.", _error.ToString());
+    }
+
+    [Fact]
+    public void A_step_that_does_not_exist_exits_1_with_the_plain_message()
+    {
+        Assert.Equal(1, RunInFolder("experiment", "1", "99"));
+
+        Assert.Contains("has steps 1 to", _error.ToString());
+    }
+
+    [Fact]
+    public void A_job_above_the_limits_in_experiments_json_is_still_written_with_a_warning()
+    {
+        File.WriteAllText(InFolder("experiments.json"), """{ "limits": { "maxSpeed": 0.1, "maxPower": 1 } }""");
+
+        Assert.Equal(0, RunInFolder("experiment", "1", "1"));
+
+        Assert.True(File.Exists(InFolder("E1S1.prn")));
+        Assert.Contains("above the limit of 0.1 in experiments.json.", _out.ToString());
+        Assert.Contains("above the limit of 1 in experiments.json.", _out.ToString());
     }
 }
