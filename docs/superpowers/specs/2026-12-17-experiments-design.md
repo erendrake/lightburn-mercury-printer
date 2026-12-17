@@ -151,15 +151,21 @@ plywood). The builder settles exact numbers; these are the intent.
    small engraved mark, which is the start that has already run on the laser,
    so per-pen cut power is answered even if step 1 did nothing. (Builder's call,
    from the builder check: one visit answers both.)
-2. **Does the air turn on?** (Answers: `RS`.) Plain wood. Step 1: look before
-   anything runs: where the air comes from on this machine and how to feel it
-   (see the open question below). Step 2: engraved squares only, with `RS0`.
-   Step 3: the same with `RS65535`. Engraving only (builder's call): job-format
-   notes say `RS` is most likely "air assist (raster)", so engraving is where it
-   would show, and it avoids cutting wood with the air off while dad cannot hear
-   trouble. Watch for, without hearing: with air the smoke is pushed sideways at
-   the nozzle instead of rising, and there is less brown stain around the
-   squares. Compare the two pieces side by side afterwards.
+2. **Does the air turn on?** (Answers: `RS`.) Plain wood. The air comes from an
+   outside compressor line, and the old driver has switched it on and off per
+   job with the supply unchanged (Chris, 2026-12-17), so the laser opens a valve
+   of its own and `RS` is the likely switch. Step 1, nothing sent: make sure the
+   compressor is on and up to pressure for both runs, and find something to
+   watch: the compressor's pressure gauge (the needle dips when air flows), or
+   the compressor starting up to refill, which he can see and feel with a hand
+   on its body. Step 2: engraved squares only, with `RS0`. Step 3: the same with
+   `RS65535`. Engraving only (builder's call): job-format notes say `RS` is most
+   likely "air assist (raster)", so engraving is where it would show, and it
+   avoids cutting wood with the air off while dad cannot hear trouble. Watch
+   for, without hearing: the gauge needle dipping (or the compressor kicking on)
+   only during the air-on run; with air the smoke is pushed sideways at the
+   nozzle instead of rising; less brown stain around the squares. Compare the
+   two pieces side by side afterwards.
 3. **How fast is full speed?** (Answers: 1067 mm/s = 100%.) Cardboard. Long
    straight lines back and forth at a low speed and very low power, sized so the
    run takes about a minute at the expected speed. Dad times it with a phone
@@ -222,8 +228,9 @@ Exact powers, speeds, sizes and offsets in each experiment; control names and
 spacing in the window; whether `ExperimentStep.Build` returns the job or the pen
 list; the name of the shared send class.
 
-## Open
+## Settled after the first draft
 
-- **How air shows itself on this machine.** Does the Mercury have an external air
-  pump or compressor dad can put a hand on to feel it run, a valve or switch he
-  must turn on, or is it inside the cabinet? This decides experiment 2, step 1.
+- **Air (2026-12-17, Chris).** An outside compressor line supplies the air. The
+  old driver has run jobs with air on and with air off while the supply was
+  unchanged, so the laser switches it. Experiment 2 keeps its two runs, with
+  the compressor on for both.
