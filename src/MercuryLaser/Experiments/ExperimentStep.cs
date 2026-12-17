@@ -17,4 +17,22 @@ public sealed record ExperimentStep(
     IReadOnlyList<string> WatchFor,
     Func<ExperimentContext, LaserJob>? Build,
     IReadOnlyList<string>? IfSomethingGoesWrong = null,
-    string ForChris = "");
+    string ForChris = "")
+{
+    /// <summary>
+    /// Builds this step's job. A job that does not fit the table gets a message that fits an
+    /// experiment, not the LightBurn advice from the job builder. Throws when the step sends nothing.
+    /// </summary>
+    public LaserJob BuildJob(ExperimentContext context)
+    {
+        if (Build is null) throw new InvalidOperationException("This step sends nothing.");
+        try
+        {
+            return Build(context);
+        }
+        catch (InvalidOperationException error) when (error.Data.Contains(JobBuilder.OffBedKey))
+        {
+            throw new InvalidOperationException("This step does not fit on the table with these numbers. Tell Chris.", error);
+        }
+    }
+}
