@@ -1,10 +1,17 @@
+using MercuryLaser.Experiments.Catalog;
+
 namespace MercuryLaser.Experiments;
 
 /// <summary>Every experiment, in number order.</summary>
 public static class ExperimentCatalog
 {
     /// <summary>All experiments. Later tasks add them.</summary>
-    public static IReadOnlyList<Experiment> All { get; } = new List<Experiment>();
+    public static IReadOnlyList<Experiment> All { get; } = new List<Experiment>
+    {
+        MaterialSettingsExperiment.Create(),
+        FaintestMarkExperiment.Create(),
+        ShowWhereExperiment.Create(),
+    };
 
     /// <summary>The experiment with this number.</summary>
     public static Experiment Get(int number)
