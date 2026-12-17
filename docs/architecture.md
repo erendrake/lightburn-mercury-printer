@@ -57,11 +57,13 @@ and a text report.
 | Type | Role |
 |---|---|
 | `LbrnReader` | Opens the file, reads the layers, hands shapes to the walker |
-| `LbrnShapeWalker` | Turns each shape into outlines on its layer. Holds the shared point and segment lists and the skip counts. |
+| `LbrnShapeWalker` | Turns each shape into outlines on its layer. Holds the shared point and segment lists and the skip counts. Walks every page but keeps only the chosen page's shapes |
+| `LbrnPageLayout` | Where each page is in the file (D59): names, the group holding each later page, the page showing at the save, and whether the layout is one seen in real files |
+| `PageNotFoundException` | A page was asked for that the file does not have |
 | `LbrnPathParser` | Parses a path's two text lists |
 | `LbrnVertex`, `LbrnPrimitive` | A path point with its handles; a segment joining two points |
 | `LbrnOutlines` | Builds outlines for rectangles, ellipses and curves |
-| `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, the page names, plus notes. The converter refuses a file with more than one page |
+| `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, the page names, which page was read and which was showing at the save, plus notes. The converter refuses only pages stored in a way not seen in a real file |
 | `LightBurnOrigin` | The corner LightBurn measures from. `LightBurnConverter.OriginOf` reads it from the file's mirror flags; it is not a setting |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
@@ -105,11 +107,12 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `SpeedUnit` | One of LightBurn's four speed units: converts and writes a speed from mm/s for showing. Never changes the job |
 | `DistanceUnit` | mm or inches: writes a length or size from mm for showing. Never changes the job |
 | `DisplayUnits` | The speed and distance unit together, as LightBurn reports them; `Default` is mm/s and mm |
-| `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, warnings, the picture of the job, and the thumbnail LightBurn saved in the file |
+| `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, warnings, the picture of the job, the thumbnail LightBurn saved in the file (only with the page it shows), and the pages of a multi-page file |
+| `DrawingPages` | A multi-page LightBurn file's page names, the page in the job and the page showing at the save |
 | `JobPicture`, `PictureShape` | The placed shapes in millimetres on the laser's table, for drawing what the job will do |
 | `OriginMark` | Where the drawing's 0, 0 sits on the table and which way x and y grow, so the picture can mark that corner |
 | `TableFit` | Fits the table into a rectangle of screen pixels and maps points onto it |
-| `DrawingConverter` | `ConvertFile`: the entry point |
+| `DrawingConverter` | `ConvertFile`: the entry point. Takes the page to send for a LightBurn file; none means the page showing at the save |
 
 ### `Sending`
 

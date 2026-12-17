@@ -1,4 +1,5 @@
 using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
 using MercuryLaser.LightBurn;
 using MercuryLaser.Tests.Support;
 
@@ -20,12 +21,27 @@ public class RealTwoPageFileTests
     }
 
     [Fact]
-    public void It_is_refused_instead_of_sending_both_pages_stacked()
+    public void Each_page_is_sent_on_its_own_and_the_saved_page_is_the_default()
     {
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-            () => LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Read(FilePath)));
+        LaserJob first = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Read(FilePath, page: 0));
+        LaserJob second = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Read(FilePath, page: 1));
+        LaserJob unchosen = LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Read(FilePath));
 
-        Assert.StartsWith("This LightBurn file has 2 pages (Page 1, Page 2).", error.Message);
+        Assert.Equal(second.Bytes, unchosen.Bytes);                     // saved with page 2 showing
+        Assert.NotEqual(first.Bytes, second.Bytes);
+        Assert.Equal(1, unchosen.Pages!.Saved);
+        Assert.NotNull(second.Thumbnail);
+        Assert.Null(first.Thumbnail);                                   // LightBurn's picture is of page 2
+    }
+
+    [Fact]
+    public void The_second_page_is_made_of_copies_that_use_the_first_pages_points()
+    {
+        // Page 2's paths spell out no points of their own: all come from page 1 by VertID.
+        LbrnProject second = LbrnReader.Read(FilePath, page: 1);
+
+        Assert.Empty(second.Notes);                                     // a path whose points were not found would be noted
+        Assert.True(second.Layers.Sum(l => l.Paths.Count) >= 7);        // six paths and a rectangle
     }
 
     [Fact]
@@ -35,8 +51,9 @@ public class RealTwoPageFileTests
 
         Assert.Equal("Page 1 | Page 2 | Hi Claude, here is a 3rd page",
                      string.Join(" | ", LbrnReader.Read(threePages).PageNames));
-        Assert.Throws<InvalidOperationException>(
-            () => LightBurnConverter.Convert(new LaserSettings(), LbrnReader.Read(threePages)));
+        LbrnProject face = LbrnReader.Read(threePages);                 // saved with the third page showing
+        Assert.Equal(2, face.Page);
+        Assert.Equal(4, face.Layers.Sum(l => l.Paths.Count));           // the four ovals, and nothing from pages 1 and 2
     }
 
     [Fact]

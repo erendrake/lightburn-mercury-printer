@@ -7,9 +7,18 @@ namespace MercuryLaser.LightBurn;
 /// Walks the Shape elements of a LightBurn file and adds each shape's outlines to
 /// its layer. Holds the state that spans shapes: the shared point and segment lists,
 /// and the count of things skipped.
+///
+/// Shapes on pages other than the chosen one are walked too, so the point and segment
+/// lists they spell out are there for copies on the chosen page, but they are not kept
+/// and not counted as skipped.
 /// </summary>
-internal sealed class LbrnShapeWalker(LbrnProject project)
+/// <param name="chosenPage">The page group whose shapes are kept, or null when it is not a group.</param>
+/// <param name="keepTopLevel">Whether shapes outside every page group (the first page) are kept.</param>
+/// <param name="keepEveryPage">Keep the shapes of every page group: the file's pages are not understood.</param>
+internal sealed class LbrnShapeWalker(LbrnProject project, XElement? chosenPage, bool keepTopLevel, bool keepEveryPage)
 {
+    private bool _keeping = keepTopLevel;
+
     private readonly Dictionary<string, List<LbrnVertex>> _vertexLists = [];
 
     // Kept as text: "LineClosed" expands differently for each shape's point count.
@@ -25,6 +34,14 @@ internal sealed class LbrnShapeWalker(LbrnProject project)
         string? type = shape.Attribute("Type")?.Value;
         switch (type)
         {
+            case "Group" when LbrnPageLayout.IsPage(shape):
+                bool keptBefore = _keeping;
+                _keeping = keepEveryPage || shape == chosenPage;
+                foreach (XElement child in shape.Element("Children")?.Elements("Shape") ?? [])
+                    Walk(child, transform);
+                _keeping = keptBefore;
+                break;
+
             case "Group":
                 foreach (XElement child in shape.Element("Children")?.Elements("Shape") ?? [])
                     Walk(child, transform);
@@ -67,10 +84,14 @@ internal sealed class LbrnShapeWalker(LbrnProject project)
         foreach ((string what, int count) in _skipped) project.Notes.Add($"Skipped {count} {what}.");
     }
 
-    private void Skip(string what) => _skipped[what] = _skipped.GetValueOrDefault(what) + 1;
+    private void Skip(string what)
+    {
+        if (_keeping) _skipped[what] = _skipped.GetValueOrDefault(what) + 1;
+    }
 
     private void AddToLayer(XElement shape, List<Subpath> outlines)
     {
+        if (!_keeping) return;
         int index = (int)Attr(shape, "CutIndex");
         LbrnLayer? layer = project.Layers.FirstOrDefault(l => l.Index == index);
         if (layer is null)
