@@ -62,4 +62,8 @@ public class HatchTests
     [Fact]
     public void Hatch_refuses_a_spacing_of_zero() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => Hatch.Lines(Square, 0, 0));
+
+    [Fact]
+    public void Hatch_refuses_an_open_outline() =>
+        Assert.Throws<ArgumentException>(() => Hatch.Lines([new(0, 0), new(10, 0), new(10, 10), new(0, 10)], 0, 2));
 }

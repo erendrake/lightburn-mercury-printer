@@ -22,18 +22,20 @@ public static class RowSpacingExperiment
         [
             new ExperimentParameter("power", "Power of the fill", ParameterUnit.Power, [30], 1, 100),
             new ExperimentParameter("speed", "Speed of the fill", ParameterUnit.Speed, [50], 1, 90),
-            new ExperimentParameter("steps", "Rows skipped by each square: 1, 2 or 4", ParameterUnit.Count, [1, 2, 4], 1, 4, 3, 3),
+            new ExperimentParameter("steps", "Row step of each square: 1, 2 or 4", ParameterUnit.Count, [1, 2, 4], 1, 4, 3, 3),
         ],
         [Step(1), Step(2), Step(3)]);
 
     private static ExperimentStep Step(int number) => new(
         $"Square {number} of 3",
         FillSettingsText.Wood,
-        FillSettingsText.SetUp(number, timed: true),
+        FillSettingsText.SetUp(number, timed: true, untried: number > 1),
         [
             "A filled square.",
             "When the head stops, stop the timer.",
-            "Look at the square, with a magnifier if you have one. Is it even, or does it show stripes? Is it lighter than the earlier squares? Tell Chris what you see, and the time.",
+            number == 1
+                ? "Look at the square, with a magnifier if you have one. Is it even, or does it show stripes? How dark is it? Tell Chris what you see, and the time."
+                : "Look at the square, with a magnifier if you have one. Is it even, or does it show stripes? Put it next to the earlier pieces: is it lighter or darker than they are? Tell Chris what you see, and the time.",
         ],
         context => Build(context, number),
         FillSettingsText.IfFire,

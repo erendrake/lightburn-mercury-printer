@@ -21,7 +21,7 @@ public static class RowDirectionExperiment
         "Dad times each job; one way should take longer. Not run on the laser.",
         false,
         [
-            new ExperimentParameter("speeds", "Speed of each bar, back to front", ParameterUnit.Speed, [90, 70, 50], 1, 90, 1, 8),
+            new ExperimentParameter("speeds", "Speed of each bar, back to front", ParameterUnit.Speed, [90, 70, 50], 1, 90, 2, 8),
             new ExperimentParameter("power", "Power of every bar", ParameterUnit.Power, [25], 1, 100),
         ],
         [
@@ -32,15 +32,17 @@ public static class RowDirectionExperiment
     private static ExperimentStep Step(int number, string title, string how, string word) => new(
         title,
         FillSettingsText.Wood,
-        FillSettingsText.SetUp(number, timed: true),
+        FillSettingsText.SetUp(number, timed: true, untried: number == 2),
         [
-            "Bars are filled in, one above the other. They are all the same size and each one runs at a different speed.",
+            "Bars are filled in, one above the other. They are all the same size, each at its own speed.",
             how,
             "When the head stops, stop the timer.",
             "Look at the left and right ends of each bar, with a magnifier if you have one. Are they straight, or do they look like a saw blade? Counting from the back of the table, tell Chris what you see on each bar, and the time.",
         ],
         context => Build(context, number, word),
-        FillSettingsText.IfFire,
+        number == 1
+            ? FillSettingsText.IfFire
+            : ["If the head hits the side or the bars come out in the wrong place, press Stop on the laser and tell Chris.", .. FillSettingsText.IfFire],
         number == 1
             ? "Default options: the old driver's row form. Compare with step 2, which sets OneDirection."
             : "OneDirection is code-shaped and not run on the laser. If the head misbehaves, the combined return move is the suspect.");

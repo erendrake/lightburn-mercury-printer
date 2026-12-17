@@ -9,13 +9,15 @@ public static class Hatch
     /// Parallel lines at an angle, <paramref name="spacing"/> apart, clipped to a convex polygon.
     /// Every second line is reversed, so the head zigzags instead of returning each time.
     /// </summary>
-    /// <param name="square">The closed outline, in any units. It must be convex.</param>
-    /// <param name="angleDegrees">0 is horizontal, 90 is vertical, counter-clockwise on the page.</param>
+    /// <param name="square">The closed outline (first point equals last), in any units. It must be convex.</param>
+    /// <param name="angleDegrees">0 is along X, 90 is along Y. Angles run from X towards +Y, so on a page with Y down they run clockwise.</param>
     /// <param name="spacing">The distance between lines, in the same units as the outline.</param>
     /// <returns>One two-point line for each stripe, first to last.</returns>
     public static List<List<Point2>> Lines(IReadOnlyList<Point2> square, double angleDegrees, double spacing)
     {
         if (!(spacing > 0)) throw new ArgumentOutOfRangeException(nameof(spacing), "The spacing must be more than zero.");
+
+        if (square.Count < 4 || square[0] != square[^1]) throw new ArgumentException("The outline must be closed: the last point must equal the first.", nameof(square));
 
         double radians = angleDegrees * Math.PI / 180;
         double cos = Math.Cos(radians), sin = Math.Sin(radians);

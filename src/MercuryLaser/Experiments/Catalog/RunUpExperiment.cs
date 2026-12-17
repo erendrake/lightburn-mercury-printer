@@ -37,7 +37,7 @@ public static class RunUpExperiment
     private static ExperimentStep Step(int number) => new(
         $"Square {number} of 4",
         FillSettingsText.Wood,
-        FillSettingsText.SetUp(number, timed: true),
+        FillSettingsText.SetUp(number, timed: true, untried: number > 1),
         [
             "A filled square.",
             "When the head stops, stop the timer.",

@@ -8,6 +8,9 @@ namespace MercuryLaser.Experiments.Catalog;
 public static class BottomUpExperiment
 {
     private const double SquareMm = 25;
+    // Moved back from the usual spot, for both steps. If the laser ignores the minus sign of a bottom-up row step,
+    // the rows would run forward from the front edge of the square, and this keeps them on the table.
+    private const double BackOffMm = 31;
     // An L shaped hole, in mm from the square's top left. It is not symmetric either way.
     private static readonly (double X, double Y)[] Notch = [(6, 5), (10, 5), (10, 15), (16, 15), (16, 19), (6, 19), (6, 5)];
     private static readonly Lazy<Experiment> Self = new(Create);
@@ -16,8 +19,8 @@ public static class BottomUpExperiment
     public static Experiment Create() => new(
         17, ExperimentGroup.FillSettings, "Filling the other way",
         "Step 1 is the old driver's order, top to bottom. Step 2 sets BottomUp: the same rows, last to first, with negative row steps. " +
-        "The square is 25 mm with an L shaped hole, so a mirror or a flip would show. Both burn the same pixels. " +
-        "How the old driver writes bottom up is a guess; if the laser refuses a negative step the area may come out squashed or on one line. Compare the smoke haze. Not run on the laser.",
+        "The square is 25 mm with an L shaped hole, 31 mm further back than usual in both steps (its front edge 51 mm from the front of a 410 mm bed) in case the laser drops the sign of the negative row step, so a mirror or a flip would show. Both burn the same pixels. " +
+        "How the old driver writes bottom up is a guess; if the laser refuses a negative step the area may come out squashed or on one line. Compare the brown haze the smoke leaves on the wood around the fill. Not run on the laser.",
         false,
         [
             new ExperimentParameter("power", "Power of the fill", ParameterUnit.Power, [30], 1, 100),
@@ -26,23 +29,21 @@ public static class BottomUpExperiment
         [
             Step(1, "Square, the usual way", "The usual way: from the back to the front.", "Down",
                  "Default row order. Step 2's picture must match this one."),
-            Step(2, "Square, the other way", "This job fills the other way round, from the front to the back. This has not been tried on the laser before, so stay close.", "Up",
+            Step(2, "Square, the other way", "This job fills the other way round, from the front to the back.", "Up",
                  "BottomUp is a guess at the driver's form. If the area is squashed or on one line, the form is wrong."),
         ]);
 
     private static ExperimentStep Step(int number, string title, string how, string word, string forChris) => new(
         title,
         FillSettingsText.Wood,
-        FillSettingsText.SetUp(number, timed: false),
+        FillSettingsText.SetUp(number, timed: false, untried: number == 2),
         [
             "A filled square with an L shaped hole in it.",
             how,
-            number == 1
-                ? "Watch the smoke while it runs. Is there a lot, a little, or none? Tell Chris."
-                : "Watch the smoke while it runs. Is there more or less than the first time? Tell Chris.",
+            "When it is done, look at the wood around the square. Is there a brown haze on it? Above the square, below it, or both? Tell Chris.",
             number == 1
                 ? "Keep the piece for later."
-                : "When it is done, put the two pieces side by side with the pencil numbers in the same corner. Is the L the same way round on both? Is the second square as big as the first and filled all the way? Tell Chris.",
+                : "Put the two pieces side by side with the pencil numbers in the same corner. Is the L the same way round on both? Is the second square as big as the first and filled all the way? Which piece has less haze? Tell Chris.",
         ],
         context => Build(context, number, word),
         ["If the head hits the side, or the picture comes out squashed or on one line, press Stop on the laser and tell Chris.", .. FillSettingsText.IfFire],
@@ -50,7 +51,8 @@ public static class BottomUpExperiment
 
     private static LaserJob Build(ExperimentContext context, int step, string word)
     {
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, SquareMm, SquareMm);
+        Point2 front = ExperimentLayout.FrontLeftMm(context.Settings, SquareMm, SquareMm);
+        Point2 corner = new(front.X, front.Y - BackOffMm);
         List<Point2> hole = Notch.Select(p => new Point2(
             ExperimentLayout.Px(context.Settings, corner.X + p.X), ExperimentLayout.Px(context.Settings, corner.Y + p.Y))).ToList();
         PenWork pen = new() { Name = "Fill", Detail = "Fill", Power = context.Values.One("power"), Speed = context.Values.One("speed") };

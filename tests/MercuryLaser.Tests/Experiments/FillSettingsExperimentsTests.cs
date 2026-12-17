@@ -114,23 +114,49 @@ public class FillSettingsExperimentsTests
     [Fact]
     public void Experiment_14_squares_are_20_mm_and_sit_front_left()
     {
-        DecodedJob job = JobDecoder.Decode(BuildStep(AngledFillExperiment.Create(), 0).Bytes);
+        Experiment e = AngledFillExperiment.Create();
+        DecodedJob job = JobDecoder.Decode(BuildStep(e, 0).Bytes);
+        Assert.Equal("E14S1Angles", job.Name);
         (int left, int top, int right, int bottom) = job.EngravedBounds(1);
         Assert.InRange(Mm(right - left + 1), 19.5, 20.5);
         Assert.InRange(Mm(bottom - top + 1), 19.5, 20.5);
 
-        List<(int Left, int Top, int Right, int Bottom)> boxes = [(left, top, right, bottom)];
+        List<double> lefts = [Mm(left - XOffset)], rights = [Mm(right - XOffset)], tops = [Mm(top)], bottoms = [Mm(bottom + 1)];
         foreach (int pen in new[] { 2, 3, 4, 5 })
         {
             List<PixelPoint> points = job.CutPoints(pen);
             Assert.InRange(Mm(points.Max(p => p.X) - points.Min(p => p.X)), 19.5, 20.5);
             Assert.InRange(Mm(points.Max(p => p.Y) - points.Min(p => p.Y)), 19.5, 20.5);
-            boxes.Add((points.Min(p => p.X) - XOffset, points.Min(p => p.Y), points.Max(p => p.X) - XOffset, points.Max(p => p.Y)));
+            lefts.Add(Mm(points.Min(p => p.X) - XOffset));
+            rights.Add(Mm(points.Max(p => p.X) - XOffset));
+            tops.Add(Mm(points.Min(p => p.Y)));
+            bottoms.Add(Mm(points.Max(p => p.Y)));
         }
-        double leftMm = Mm(boxes.Min(b => b.Left) - (boxes[0].Left == left ? XOffset : 0));
-        Assert.InRange(leftMm, 29, 31);
-        Assert.InRange(Mm(boxes.Max(b => b.Bottom) + 1), 389, 391);
+        AssertBox(lefts.Min(), bottoms.Max(), rights.Max(), tops.Min());
+        Assert.InRange(rights.Max() - lefts.Min(), 119, 121);                // five squares and four gaps
     }
+
+    [Theory]
+    [InlineData(0.1, 2)]
+    [InlineData(0.05, 1)]
+    [InlineData(0.2, 4)]
+    public void Experiment_14_line_spacing_is_whole_pixels_for_0_and_90_degrees(double spacingMm, int pixels)
+    {
+        Experiment e = AngledFillExperiment.Create();
+        Dictionary<string, IReadOnlyList<double>> overrides = new() { ["spacingMm"] = new double[] { spacingMm } };
+        DecodedJob job = JobDecoder.Decode(BuildStep(e, 0, overrides).Bytes);
+
+        Assert.Contains("ESC*t500R", job.Commands);
+        List<int> ys = job.CutsFor(2).Select(c => c.From.Y).Concat(job.CutsFor(2).Select(c => c.To.Y)).Distinct().Order().ToList();
+        List<int> xs = job.CutsFor(4).Select(c => c.From.X).Concat(job.CutsFor(4).Select(c => c.To.X)).Distinct().Order().ToList();
+        Assert.Contains(pixels, ys.Zip(ys.Skip(1), (p, q) => q - p));
+        Assert.All(ys.Zip(ys.Skip(1), (p, q) => q - p).Where(d => d != 0), d => Assert.InRange(d, pixels, pixels));
+        Assert.All(xs.Zip(xs.Skip(1), (p, q) => q - p).Where(d => d != 0), d => Assert.InRange(d, pixels, pixels));
+    }
+
+    [Fact]
+    public void Experiment_14_for_chris_states_the_pixel_spacing() =>
+        Assert.Contains("2 pixels", AngledFillExperiment.Create().ForChris);
 
     [Fact]
     public void Experiment_14_cross_hatch_has_twice_the_lines_of_one_angle()
@@ -260,7 +286,18 @@ public class FillSettingsExperimentsTests
         Assert.Equal(top.Rows.Count, bottom.Rows.Count);
         Assert.True(top.Rows.First().Y < top.Rows.Last().Y);
         Assert.True(bottom.Rows.First().Y > bottom.Rows.Last().Y);
-        AssertEngravedBox(top, [1]);
+        AssertBackedOff(top);
+        AssertBackedOff(bottom);
+    }
+
+    private static void AssertBackedOff(DecodedJob job)
+    {
+        (int left, int upper, int right, int lower) = job.EngravedBounds(1);
+        Assert.InRange(Mm(left - XOffset), 29, 31);
+        double bottomMm = Mm(lower + 1);
+        Assert.True(bottomMm <= 360, $"bottom edge {bottomMm} mm");
+        Assert.True(bottomMm + 25 + 10 <= 410);
+        Assert.InRange(Mm(upper), 0, bottomMm);
     }
 
     [Fact]
@@ -331,5 +368,49 @@ public class FillSettingsExperimentsTests
         int at = numbers.IndexOf(13);
         Assert.Equal(new[] { 13, 14, 15, 16, 17 }, numbers.Skip(at).Take(5));
         Assert.Equal(numbers.OrderBy(n => n), numbers);
+    }
+
+    [Fact]
+    public void Experiment_13_one_way_step_warns_it_is_untried_and_says_when_to_stop()
+    {
+        Experiment e = RowDirectionExperiment.Create();
+        Assert.Equal(2, e.Parameters.Single(p => p.Name == "speeds").MinCount);
+        Assert.DoesNotContain(FillSettingsText.UntriedText, string.Join(" ", e.Steps[0].SetUp));
+        Assert.Contains(FillSettingsText.UntriedText, string.Join(" ", e.Steps[1].SetUp));
+        Assert.Contains("If the head hits the side or the bars come out in the wrong place, press Stop on the laser and tell Chris.",
+                        e.Steps[1].IfSomethingGoesWrong!);
+    }
+
+    [Fact]
+    public void Experiments_15_and_16_later_steps_warn_they_are_untried()
+    {
+        foreach (Experiment e in new[] { RunUpExperiment.Create(), RowSpacingExperiment.Create() })
+        {
+            Assert.DoesNotContain(FillSettingsText.UntriedText, string.Join(" ", e.Steps[0].SetUp));
+            foreach (ExperimentStep step in e.Steps.Skip(1)) Assert.Contains(FillSettingsText.UntriedText, string.Join(" ", step.SetUp));
+        }
+    }
+
+    [Fact]
+    public void Experiment_16_step_1_does_not_compare_with_earlier_pieces_and_meaning_is_row_step()
+    {
+        Experiment e = RowSpacingExperiment.Create();
+        Assert.DoesNotContain("earlier", string.Join(" ", e.Steps[0].WatchFor));
+        Assert.Contains("earlier pieces", string.Join(" ", e.Steps[1].WatchFor));
+        Assert.Equal("Row step of each square: 1, 2 or 4", e.Parameters.Single(p => p.Name == "steps").Meaning);
+    }
+
+    [Fact]
+    public void Experiment_17_asks_about_brown_haze_not_smoke()
+    {
+        Experiment e = BottomUpExperiment.Create();
+        foreach (ExperimentStep step in e.Steps)
+        {
+            string watch = string.Join(" ", step.WatchFor);
+            Assert.Contains("brown haze", watch);
+            Assert.Contains("Above the square, below it, or both?", watch);
+            Assert.DoesNotContain("smoke", watch);
+        }
+        Assert.Contains("less haze", string.Join(" ", e.Steps[1].WatchFor));
     }
 }
