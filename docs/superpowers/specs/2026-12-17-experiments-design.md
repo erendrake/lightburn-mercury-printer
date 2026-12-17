@@ -364,6 +364,21 @@ check cannot protect)
     step 2 carries the same warning as 23. How the angle turns into gray levels
     is in "Stamp details" below.
 
+**Proposed after approval, waiting on Chris** (from the picture-engraving
+session, `docs/superpowers/notes/2026-12-17-picture-engraving-for-experiments.md`).
+These need the picture-engraving code (`GrayImage`, `ImageRasterizer`, the
+dithers), which is on branch `worktree-bitmap-engraving-handoff` and not yet
+merged, so they come as a fifth stage after it lands:
+
+26. **A picture as dots.** Wood. The same small picture (a gray ramp and a
+    face) side by side in four dot patterns, at the fill setting dad liked in
+    experiment 1, 250 DPI; step 2 the winner at 500 DPI. Picks the Image Mode
+    to tell dad to use in LightBurn.
+- Experiment 8 gains a dithered gray ramp per DPI (which DPI to use for
+  pictures).
+- Experiment 13 gains a mid-gray dot patch (a shift between directions shows
+  as streaks).
+
 ### Stamp details
 
 - **Text and font.** The library has no font code and takes no packages, so
@@ -414,8 +429,8 @@ experiment's parameters and their current values.
 
 ### Docs
 
-- `docs/decisions.md`: the next free number (D59 is taken by the dithered-images
-  work), for the experiments window, approach A with overrides.
+- `docs/decisions.md`: D60 (D59 is the picture-engraving work), for the
+  experiments window, approach A with overrides.
 - `docs/job-format.md`: every `JobOptions` addition with its marker.
 - `docs/testing.md`: a section mapping each experiment to what it will answer;
   the window row says not seen running.
