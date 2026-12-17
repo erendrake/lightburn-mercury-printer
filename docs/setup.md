@@ -109,6 +109,49 @@ of this and stays off the internet.
 
 To stop a job: the laser's own panel. The PC cannot stop it.
 
+## When Chris asks you to run an experiment
+
+Chris will be on the phone and tell you which one.
+
+1. In Laser Send, click **Experiments...** (next to Settings).
+2. Pick the experiment Chris names from the list at the top. Its number and the
+   step you are on are always shown in big letters: read them out to Chris.
+3. Read the step. It says what material you need, how to set it up, and what
+   to look for. The picture on the right shows where on the table the work
+   will go: put the material there.
+4. Click **Send**, then press **Start** on the laser, unless the step says not
+   to. Some steps send nothing: they ask you to look, measure, or change
+   something on the laser's panel.
+5. Watch, and tell Chris what you see. Then click **Next >**.
+
+If anything looks wrong while the laser runs, press Stop on the laser and tell
+Chris. Nothing is sent until you click Send.
+
+### For Chris: changing an experiment's numbers
+
+Every number an experiment uses has a default in the code. To change one
+without a new build, put `experiments.json` beside `pattern.json` (beside
+`LaserSend.exe`, over remote access to the 64-bit PC; rule 2). The window reads
+it when it opens, so dad closes and opens the Experiments window again.
+Comments and trailing commas are allowed. Example, from the design:
+
+    { "limits": { "maxPower": 100, "maxSpeed": 90 },
+      "9": { "speeds": [2, 1.5, 1, 0.8], "power": 100 } }
+
+- `limits` caps power and speed for every experiment: 100 and 90 by default
+  (D60). Every job is checked against them before it is sent, defaults
+  included.
+- Each other key is an experiment number. `mercury experiment list` prints
+  every number's name, meaning and current value, and marks the changed ones.
+- A mistake (an unknown name, a value out of range, a DPI the laser lacks,
+  speed 0, too many values) shows as one plain message at the top of the
+  window, and that experiment keeps its defaults. Invalid JSON means every
+  experiment uses its defaults. Numbers that pass but make a job too big for
+  the table or for 16 settings give a plain message on that step instead, and
+  Send stays off.
+- `mercury experiment <n> [<step>]` writes the jobs as `E<n>S<m>.prn` with the
+  same file, for `tools/render_job.py`. It never sends.
+
 ## Rules of thumb for drawings
 
 - Stay inside the 597 x 410 mm workspace. Anything outside is refused.

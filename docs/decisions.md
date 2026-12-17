@@ -815,3 +815,58 @@ front left), exported it from the Devices window, and it is in the repo as
   local API that Follow LightBurn uses. If Follow LightBurn does not connect
   on a PC set up from this bundle, look there first.
 Not verified: nobody has imported this file into another LightBurn yet.
+
+### D60. An Experiments window, with numbers Chris can change from a file (Chris)
+Most of what the laser does with our jobs is still unknown: per-pen power on
+lines, the line-only start, air, other DPIs, passes, where the table ends, and
+a set of driver commands read from its code but never sent. Each answer needs a
+job on the real laser and dad watching, with Chris on the phone. Design:
+`docs/superpowers/specs/2026-12-17-experiments-design.md`.
+- **Approach A: experiments in code, in their own window.** An
+  Experiments... button after Settings opens one window with a dropdown of 25
+  experiments in five groups (Everyday, Measuring the machine, Fill settings,
+  Only when Chris asks, Stamps). Each has numbered steps: what material, how to
+  set up, Send, what to look for. Some steps send nothing. The experiment and
+  step numbers are big and always on screen. Rejected: LightBurn files plus
+  text (cannot express air, line-only starts, row order, 3D, relative start),
+  and experiments wholly in JSON (each new kind still needs code).
+- **Numbers from a file, not a build.** Each experiment declares named numbers
+  with defaults. `experiments.json`, beside `pattern.json`, overrides them, so
+  Chris can rerun an experiment with other numbers without dad installing a
+  build. Comments and trailing commas are allowed. Bad content never stops the
+  window: one plain message at the top, and the experiment it touches keeps its
+  defaults. New kinds of experiment still need a build.
+- **Dad picks no numbers,** with one exception Chris asked for: the stamp test
+  (25) has its text, font, shoulder angle, depth and a mirror tick, each from a
+  short list with a default.
+- **Speed at most 90%, power at most 100** (Chris: an older machine, not a
+  production shop). Both are in `experiments.json` under `limits`. Override
+  values above a limit are refused like any bad value. The real gate is
+  `JobLimitCheck`, which reads the finished job's bytes, so defaults and
+  overrides are both covered, and fails closed: a speed or power it cannot
+  read, a pen with no setting, or unusable limits each refuse the step.
+- **Dad's text rules.** Step titles, material, setup, what to look for and
+  what to do if something goes wrong never say pen, DPI, raster, vector, mask,
+  RS, PPI, run-up or HP-GL (`DadText`, checked over the whole catalog by a
+  test). They say "fill" and "line" or "outline"; "cut" only where pieces
+  really come out (9, 10). No step depends on hearing: dad does not hear well,
+  so every "did it happen?" has something to see, feel or measure. Our terms go
+  in a small "For Chris" line, which also shows the numbers in use and marks
+  the ones changed in `experiments.json`.
+- **One send path.** `JobSendRunner` is shared with the main window: the
+  settings check, retries, the send log and the diary. The Experiments window
+  asks only the repeat-send question, from its own memory and the send log.
+  Experiment 21 tells dad not to press Start (`StartAfterSending`).
+- **Ordinary jobs do not change.** New job-format forms sit behind
+  `JobOptions` and a few `JobWriter` calls only experiments make; defaults are
+  byte for byte the old output (`CapturedJobTests`). Each form is in
+  job-format.md section 12 with its marker. A form becomes a real feature only
+  after an experiment shows it works, as a separate change.
+- **`mercury experiment <n> [<step>]`** writes the `.prn` files of an
+  experiment and never sends. `mercury experiment list` prints the catalog and
+  the numbers in use.
+Cost: a lot of code that ordinary jobs never use, and a
+window dad must learn. The catalog is fixed per build.
+Not verified: the window has been compiled, never seen running, and nothing
+from it has been sent to the laser. What must come from Chris first is in
+testing.md, "Experiments".
