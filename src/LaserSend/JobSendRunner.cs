@@ -16,9 +16,10 @@ internal sealed class JobSendRunner(SendLog sendLog, ActivityLog activity, Contr
     /// <param name="logName">What to call the job in the send log and the diary (a file name, or "Experiment 7, step 2").</param>
     /// <param name="logFile">What the send log records as the file, when that is more than <paramref name="logName"/> (the main window records the full path). Defaults to <paramref name="logName"/>.</param>
     /// <param name="showStatus">Called on the window's thread.</param>
+    /// <param name="startAfterSending">False when the person should not press Start after this send (an experiment step that only stores the job).</param>
     /// <returns>True when the job was sent.</returns>
     public async Task<bool> SendAsync(LaserSettings settings, LaserJob job, string logName, Action<string, MessageKind> showStatus,
-                                  string? logFile = null)
+                                  string? logFile = null, bool startAfterSending = true)
     {
         string target = $"{settings.Host} ({JobSender.Describe(settings)})";
 
@@ -39,7 +40,7 @@ internal sealed class JobSendRunner(SendLog sendLog, ActivityLog activity, Contr
             string tries = outcome.Tries > 1 ? $" on try {outcome.Tries}" : "";
             sendLog.Record(logFile ?? logName, job.Bytes, job.Report, target, sent: true, "Sent", outcome.Tries, outcome.Took.TotalSeconds);
             activity.Write($"Sent{tries}, in {outcome.Took.TotalSeconds:0.0} seconds.");
-            showStatus($"Sent at {DateTime.Now:t}{tries}. Press Start on the laser.", MessageKind.Good);
+            showStatus(SentStatus.Text(DateTime.Now, outcome.Tries, startAfterSending), MessageKind.Good);
             return true;
         }
         catch (Exception e)

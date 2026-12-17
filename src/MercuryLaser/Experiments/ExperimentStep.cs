@@ -20,6 +20,12 @@ public sealed record ExperimentStep(
     string ForChris = "")
 {
     /// <summary>
+    /// False for a step whose job is sent but not run yet: the window then tells dad not to press
+    /// Start, before and after sending. True (the default) for every ordinary step.
+    /// </summary>
+    public bool StartAfterSending { get; init; } = true;
+
+    /// <summary>
     /// Builds this step's job. A job that does not fit the table gets a message that fits an
     /// experiment, not the LightBurn advice from the job builder. Throws when the step sends nothing.
     /// </summary>

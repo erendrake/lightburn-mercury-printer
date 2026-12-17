@@ -25,7 +25,13 @@ public static class ExperimentCatalog
         RunUpExperiment.Create(),
         RowSpacingExperiment.Create(),
         BottomUpExperiment.Create(),
+        RelativeStartExperiment.Create(),
+        PenChangeExperiment.Create(),
+        SeventeenthPenExperiment.Create(),
+        MemoryExperiment.Create(),
+        ShapesExperiment.Create(),
         GrayRampExperiment.Create(),
+        LargeJobExperiment.Create(),
         StampExperiment.Create(),
     };
 

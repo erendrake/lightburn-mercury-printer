@@ -41,20 +41,9 @@ public static class JobBuilder
 
         double leftMm = (min.X + shift.X) * mmPerPixel, topMm = (min.Y + shift.Y) * mmPerPixel;
         double rightMm = (max.X + shift.X) * mmPerPixel, bottomMm = (max.Y + shift.Y) * mmPerPixel;
-        // The bed from the settings, never more than the head can reach.
-        double bedWidthMm = Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm);
-        double bedDepthMm = Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm);
-        if (leftMm < -0.01 || topMm < -0.01 || rightMm > bedWidthMm + 0.01 || bottomMm > bedDepthMm + 0.01)
-        {
-            InvalidOperationException offBed = new(
-                $"The drawing spans {distance.Number(leftMm)} to {distance.Write(rightMm)} across and " +
-                $"{distance.Number(topMm)} to {distance.Write(bottomMm)} down, " +
-                $"which is off the {distance.Size(bedWidthMm, bedDepthMm)} bed. " +
-                "Move it in LightBurn, or check the bed size in Settings.");
-            // Marked so that an experiment can swap the LightBurn advice for its own.
-            offBed.Data[OffBedKey] = true;
-            throw offBed;
-        }
+        BedInUse bed = Bed(settings);
+        CheckOnBed(bed, leftMm, topMm, rightMm, bottomMm, distance);
+        double bedWidthMm = bed.WidthMm, bedDepthMm = bed.DepthMm;
 
         List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();
         JobOptions written = options ?? JobOptions.Default;
@@ -89,10 +78,7 @@ public static class JobBuilder
                            $"top-left corner at {distance.Number(leftMm)}, {distance.Write(topMm)} from the laser's home corner. " +
                            $"{settings.Dpi} DPI.";
 
-        // Park the head 10 mm past the right edge of the work, so the piece is clear.
-        int? parkAtPageX = settings.ParkTopRight
-            ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * settings.Dpi / 25.4)
-            : null;
+        int? parkAtPageX = ParkAtPageX(settings, rightMm, settings.Dpi);
         List<string> allNotes = readAs is null ? [.. notes] : [.. notes, readAs];
         return new LaserJob(job.Finish(parkAtPageX), ReportText(summaries, placement, allNotes, shown.Speed))
         {
@@ -104,6 +90,33 @@ public static class JobBuilder
             Picture = PictureOf(pens, shift, mmPerPixel, bedWidthMm, bedDepthMm),
         };
     }
+
+    /// <summary>The bed from the settings, never more than the head can reach.</summary>
+    internal static BedInUse Bed(LaserSettings settings) =>
+        new(Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm), Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm));
+
+    /// <summary>
+    /// Refuses work that reaches past the bed. The refusal is marked with <see cref="OffBedKey"/>
+    /// so that an experiment can swap the LightBurn advice for its own.
+    /// </summary>
+    internal static void CheckOnBed(BedInUse bed, double leftMm, double topMm, double rightMm, double bottomMm, DistanceUnit distance)
+    {
+        if (leftMm >= -0.01 && topMm >= -0.01 && rightMm <= bed.WidthMm + 0.01 && bottomMm <= bed.DepthMm + 0.01) return;
+        InvalidOperationException offBed = new(
+            $"The drawing spans {distance.Number(leftMm)} to {distance.Write(rightMm)} across and " +
+            $"{distance.Number(topMm)} to {distance.Write(bottomMm)} down, " +
+            $"which is off the {distance.Size(bed.WidthMm, bed.DepthMm)} bed. " +
+            "Move it in LightBurn, or check the bed size in Settings.");
+        offBed.Data[OffBedKey] = true;
+        throw offBed;
+    }
+
+    /// <summary>
+    /// Where the head parks at the end: 10 mm past the right edge of the work, so the piece is
+    /// clear, in page pixels at <paramref name="dpi"/>. Null when the settings say not to park.
+    /// </summary>
+    internal static int? ParkAtPageX(LaserSettings settings, double rightMm, int dpi) =>
+        settings.ParkTopRight ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * dpi / 25.4) : null;
 
     /// <summary>The placed shapes in millimetres on the bed: engraved areas first, then cut lines.</summary>
     private static JobPicture PictureOf(IReadOnlyList<PenWork> pens, Point2 shift, double mmPerPixel, double bedWidthMm, double bedDepthMm)
