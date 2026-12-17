@@ -1,6 +1,6 @@
 # Experiments: a guided way for dad to find out what the laser can do
 
-Date: 2026-12-17. Status: design, not built.
+Date: 2026-12-17. Status: design approved by Chris 2026-12-17, not built.
 
 Sources: this conversation with Chris; `docs/testing.md`; `docs/job-format.md`;
 the old-driver findings in `docs/superpowers/notes/` (two notes from the
@@ -33,11 +33,11 @@ Two things shape everything below:
   measure, change a panel setting).
 - Dad never picks a number. All settings come from code, or from an override
   file Chris puts on the PC. One exception, asked for by Chris: the stamp test
-  (experiment 25) has fields for its text, font and shoulder angle, filled in
-  with defaults.
-- Nothing runs above 90% power or 90% speed (Chris: an older machine, not a
-  production shop). Both limits are in `experiments.json` and can be changed
-  there; every experiment's numbers are checked against them.
+  (experiment 25) has fields for its text, font, shoulder angle and depth,
+  filled in with defaults.
+- Nothing runs above 90% speed (Chris: an older machine, not a production
+  shop). Power may go to 100. Both limits are in `experiments.json` and can be
+  changed there; every experiment's numbers are checked against them.
 - Experiment and step numbers are big and always on screen ("experiment 12,
   step 3").
 - The existing job picture shows where the work lands, so he knows where the
@@ -146,12 +146,13 @@ Each experiment declares its numbers as named parameters with defaults in code
 (e.g. experiment 9: `speeds`, `power`). An optional
 `experiments.json` beside `pattern.json` overrides them:
 
-    { "limits": { "maxPower": 90, "maxSpeed": 90 },
-      "9": { "speeds": [2, 1.5, 1, 0.8], "power": 90 } }
+    { "limits": { "maxPower": 100, "maxSpeed": 90 },
+      "9": { "speeds": [2, 1.5, 1, 0.8], "power": 100 } }
 
 - Chris copies it to dad's 64-bit PC over remote access (rule 2 allows remote
   access to that PC only). Dad closes and reopens the Experiments window.
-- `limits` caps power and speed for every experiment (default 90 and 90). A
+- `limits` caps power and speed for every experiment (default power 100,
+  speed 90). A
   number above a limit is refused like any other bad value.
 - Read when the window opens. An unknown experiment or name, a wrong type, or a
   value out of range (power 0 to 100, speed 0.1 to 100, DPI one of the six,
@@ -267,7 +268,7 @@ a matter of power and speed. Dad's text says "fill" and "line" (or "outline").
    and 1000 DPI: a fill square and pairs of lines at shrinking gaps. Watch for:
    the smallest gap still showing two lines; time per job.
 9. **Cutting through.** 1/8 inch plywood. Outlined squares at slower and
-   slower speeds, power at the limit (90). Watch for: which ones fall out when
+   slower speeds, full power. Watch for: which ones fall out when
    the sheet is lifted.
 10. **How wide is the cut?** The plywood or acrylic dad uses. A 50 mm square
     and a 50 mm hole. Measure the piece and the hole with calipers, or try the
@@ -353,8 +354,9 @@ check cannot protect)
     oval border around it are left standing, with sloped sides (the shoulder)
     so the letters are strong enough to print. Fields in the window, with
     defaults: the text (default "TEST"), the font (a list of the fonts on the
-    PC), and the shoulder angle in degrees (a short list, e.g. 30, 45, 60,
-    default 45), plus a "mirror for a stamp" tick (default off, so the test
+    PC), the shoulder angle in degrees (a short list, e.g. 30, 45, 60, default
+    45) and the depth in mm (a short list, e.g. 0.5, 1, 1.5, 2, default 1),
+    plus a "mirror for a stamp" tick (default off, so the test
     reads normally). Step 1: plain fill, no slope (the same picture in the fill
     mode that has already run), so there is always a result to compare. Step
     2: stamp mode (`ESC %D;`, one gray level per pixel, sloped by the angle),
@@ -375,10 +377,10 @@ check cannot protect)
 - **Shoulder.** For each background pixel, its distance to the nearest standing
   pixel. Within the shoulder width the burn rises from none to full in the
   driver's 15 steps (the `[SHOULDER]` table in the notes); beyond it, full burn.
-  Width from the angle: `width = depth / tan(angle)`, where depth is a
-  parameter in `experiments.json` (default 1 mm, a guess until a stamp is
-  measured). Marked [guess] in `job-format.md` until compared with a capture.
-- **Limits.** The pattern must fit within the 90% power cap and the table;
+  Width from the angle: `width = depth / tan(angle)`, with the depth from the
+  window (default 1 mm). How deep the laser really burns at a given power is not
+  known, so the depth only shapes the slope; it does not set the power. Marked [guess] in `job-format.md` until compared with a capture.
+- **Limits.** The pattern must stay within the limits and fit the table;
   text that would not fit gets a plain message in the window.
 
 ### Command line
