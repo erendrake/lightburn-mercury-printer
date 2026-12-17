@@ -1,0 +1,109 @@
+using System.Text;
+using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
+using MercuryLaser.Geometry;
+using MercuryLaser.Machine;
+
+namespace MercuryLaser.Experiments.Catalog;
+
+/// <summary>
+/// Experiment 23: ten bands side by side in 3D mode, from level 0 up, to see whether the
+/// laser burns deeper for a higher level. Every part of the job's gray form is a guess.
+/// </summary>
+public static class GrayRampExperiment
+{
+    private const int Bands = 10;
+    private const double BandMm = 5;
+    private const double HeightMm = 20;
+
+    /// <summary>Band n is sent at 11 x n percent of the darkest level the driver allows for the power.</summary>
+    private const int LevelStepPercent = 11;
+
+    private static readonly Lazy<Experiment> Self = new(Create);
+
+    /// <summary>Builds the experiment.</summary>
+    public static Experiment Create() => new(
+        23, ExperimentGroup.OnlyWhenChrisAsks, "Shades of gray",
+        "3D mode gray ramp, pen 1, one job: ten 5 x 20 mm bands side by side, left to right, 50 x 20 mm in all, at the settings' DPI. " +
+        "Levels chosen: band n is 11 x n percent of the driver's darkest level for the pen's power, top = (FS x 199 + 50) / 100. " +
+        "At the default FS50 (top 100) that is bytes 0, 11, 22, 33, 44, 55, 66, 77, 88, 99, so the steps are even and the last is just under the top. " +
+        "These are not the driver's 16 shoulder steps (MercuryMachine.GrayLevel); even steps are easier to read on wood. " +
+        "Guessed, none of it captured or run: ESC %D in place of ESC %A to start the rows; one byte per pixel; " +
+        "the same ESC*b<n>W run-length framing, with the 2-byte length a pixel count; padding of the black-and-white padding in bytes times 8 pixels; " +
+        "the move after a row equal to the pixel count; a right-to-left row as the bytes reversed. " +
+        "white = 0 is a guess: band 1 (level 0) is sent as blank and the run-up margins are level 0 too. " +
+        "If the dark end comes out light, the scale is inverted: the margins would then burn hard as well, so dad is told to press Stop if marks appear outside the bands. " +
+        "Outcomes: deeper toward the right = the premise holds; all one depth = levels read as on or off; a jumbled pattern = the row layout guess is wrong; " +
+        "an error on the panel = ESC %D refused in this form. Run only after a print-to-file capture of a gray ramp from the old 32-bit PC, which may change the job.",
+        true,
+        [
+            new ExperimentParameter("power", "Power of the whole ramp; the gray levels scale with it", ParameterUnit.Power, [50], 1, 100),
+            new ExperimentParameter("speed", "Speed of the whole ramp", ParameterUnit.Speed, [20], 1, 90),
+        ],
+        [
+            new ExperimentStep(
+                "Ten shades on wood",
+                "A piece of scrap wood, flat and held down",
+                [
+                    "Wait until Chris has the capture from the old PC and says to go ahead. Do not run this before then.",
+                    "Put the wood on the table at the front left.",
+                    "Send the job and press Start on the laser.",
+                ],
+                [
+                    "Ten bands are filled in side by side, left to right. The first band on the left stays blank on purpose.",
+                    "When it is done, look at the bands and run a finger over them. Tell Chris whether they get darker or deeper from left to right, all look the same, get lighter from left to right, or look jumbled.",
+                ],
+                Build,
+                [
+                    "If marks appear to the left or right of the bands, or the whole strip burns dark, press Stop on the laser and tell Chris.",
+                    "If the laser shows an error on its screen, write down what it says, switch the laser off and on, and tell Chris.",
+                    "If the wood smokes a lot or catches fire, press Stop on the laser and tell Chris.",
+                ],
+                "One job, pen 1. Compare band depths left to right."),
+        ]);
+
+    private static LaserJob Build(ExperimentContext context)
+    {
+        LaserSettings settings = context.Settings;
+        double power = context.Values.One("power");
+        double speed = context.Values.One("speed");
+        PenSetting pen = PenSetting.FromPercent(speed, power);
+        int top = MercuryMachine.GrayTop(pen.PowerPercent);
+
+        double widthMm = Bands * BandMm;
+        Point2 corner = ExperimentLayout.FrontLeftMm(settings, widthMm, HeightMm);
+        int left = Px(settings, corner.X), topPx = Px(settings, corner.Y);
+        int width = Px(settings, corner.X + widthMm) - left, height = Px(settings, corner.Y + HeightMm) - topPx;
+
+        GrayBitmap ramp = new(width, height);
+        List<int> levels = [];
+        for (int band = 0; band < Bands; band++)
+        {
+            byte level = (byte)(LevelStepPercent * band * top / 100);
+            levels.Add(level);
+            int from = Px(settings, corner.X + band * BandMm) - left, to = Px(settings, corner.X + (band + 1) * BandMm) - left;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = from; x < to; x++) ramp[x, y] = level;
+            }
+        }
+
+        JobWriter writer = new(settings.Dpi, Self.Value.JobName(1, "Ramp"), [pen]);
+        writer.EngraveGray(1, left, topPx, ramp);
+        double rightMm = corner.X + widthMm;
+        int? parkAtPageX = settings.ParkTopRight ? Px(settings, Math.Min(rightMm + 10, MercuryMachine.TableXmm)) : null;
+
+        StringBuilder report = new();
+        report.AppendLine($"Pen 1: power {pen.PowerPercent}, speed {pen.SpeedTenths / 10.0:0.#}, gray levels {string.Join(", ", levels)} (3D mode, guessed form).");
+        string placement = $"Drawing: {widthMm:0.#} x {HeightMm:0.#} mm, top-left corner at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner. {settings.Dpi} DPI.";
+        report.AppendLine(placement);
+        return new LaserJob(writer.Finish(parkAtPageX), report.ToString())
+        {
+            Pens = [new PenSummary(1, "Gray ramp", "Fill", pen.PowerPercent, pen.SpeedTenths / 10.0, 1,
+                $"engrave {widthMm:0.#} x {HeightMm:0.#} mm in {Bands} gray levels", null)],
+            Placement = placement,
+        };
+    }
+
+    private static int Px(LaserSettings settings, double mm) => (int)Math.Round(ExperimentLayout.Px(settings, mm));
+}

@@ -164,7 +164,8 @@ At speed 50.0 (`vs` 500) and 500 DPI this gives 18 bytes, matching the capture.
 [verified at that one point, code for the formula]
 
 Not covered by the capture: more than one raster pen in a job, uncompressed rows
-(`ESC *b0M;`), stamp and 3D modes (`ESC %S;`, `ESC %D;`). [code / open]
+(`ESC *b0M;`), stamp and 3D modes (`ESC %S;`, `ESC %D;`). [code / open] Our guessed
+form for `ESC %D;` rows is in section 12, "Gray rows (3D mode)".
 
 A pen change inside the raster section is a plain `SP<n>;` between rows. [code]
 
@@ -317,3 +318,29 @@ as a ringed cross where it was sent, since what the laser draws for it is
 unknown. `JobDecoder` records them in `DecodedJob.Probes`,
 `DecodedJob.Redefinitions` and `DecodedJob.StartsRelative`, and counts every
 header pair in `DecodedJob.Pens`.
+
+### Gray rows (3D mode)
+
+For experiment 23 (a gray ramp) and, later, the stamp test: `JobWriter.EngraveGray`
+sends a `GrayBitmap`, one level per pixel. Nothing in this form has been seen in
+a real job; it is built from the driver's code and the notes in
+`docs/superpowers/notes/2026-12-17-more-experiment-ideas.md` (section 7). A job
+with no `EngraveGray` call is unchanged, byte for byte (`CapturedJobTests`).
+
+| Part | What we write | Marker |
+|---|---|---|
+| Start of the rows | The raster start of section 6 with `ESC %D;` in place of `ESC %A;`. The driver sends `ESC %D;` for 3D and stamp mode when `3DSTAMP_LEVEL` is 200, the Mercury's value (`0x4111df`). | [code for the string, guess that the rest of the start is unchanged] [not run] |
+| One byte per pixel | Each pixel is one byte, its level, leftmost pixel first. | [code: `0x40f189`] [not run] |
+| Row framing | The same `ESC *b<n>W` with a 2-byte length, (count, value) pairs and `00 00` as section 6, the length now the pixel count. No multiple-of-8 rule. | [guess] [not run] |
+| Padding | The black-and-white run-up padding in bytes (section 6, with `RunUpScale`) times 8, as that many zero pixels on each side, so the head gets the same distance to speed up. | [guess] [not run] |
+| Move after a row | `PR<pixel count>,0;`, negative for a right-to-left row. A right-to-left row is the same bytes in reverse order, no bits flipped. | [guess] [not run] |
+| White | Level 0 is no burn: blank rows are skipped, rows are trimmed to their first and last non-zero pixel, and the padding is zeros. If the laser reads the scale the other way, the padding would burn too. | [guess: white is step 0 and the table's first entry is 0 in the driver] [not run] |
+| Levels | `MercuryMachine.GrayLevel(step, power)` gives the driver's byte for one of 16 steps: `ShoulderTable[step] x ((power x 199 + 50) / 100) / 100`, table 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100. Power 50 gives 0 to 100. Whether the laser reads a level as absolute power or relative to the pen's `FS` is open. | [code: `0x40b263`; the table is probably the INI's `[SHOULDER]` list] [not run] |
+| Mixing | A job holds gray rows or black-and-white rows, not both (`InvalidOperationException`). Whether a job can switch from `ESC %A;` to `ESC %D;` partway is open. Line work after gray rows starts with `ESC %E;` as usual. | [our choice] |
+
+`JobOptions` row forms (`OneDirection`, `RowStep`, `BottomUp`, `RunUpScale`)
+apply to gray rows the same way. Both decoders treat rows after `ESC %D;` as gray
+(`DecodedRow.Gray` in `JobDecoder`); `tools/render_job.py` lists them under
+"experimental" with the levels it saw and draws them in shades of gray, darker
+for a higher level. A print-to-file capture of a gray ramp from the old 32-bit
+PC would settle every guess above, and should come before experiment 23 runs.

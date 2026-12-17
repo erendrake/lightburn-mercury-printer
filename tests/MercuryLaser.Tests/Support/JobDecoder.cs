@@ -23,6 +23,12 @@ namespace MercuryLaser.Tests.Support;
 /// known, the next move must be an absolute PA. VS/FS pairs after the header are recorded
 /// as redefinitions, more than 16 header pairs are allowed, and a job whose first move is
 /// a PR (no PA before it) is marked as starting where the head is.
+///
+/// Rows after ESC %D; (3D mode) are gray: one byte per pixel, so the length in the row and
+/// the move after it count pixels, there is no multiple-of-8 rule, and a right-to-left row
+/// is the bytes in reverse order with no bits flipped. That form is a guess from the
+/// driver's code (docs/job-format.md, "Experimental forms"). ESC %A; goes back to
+/// black-and-white rows.
 /// </summary>
 internal static class JobDecoder
 {
@@ -33,7 +39,7 @@ internal static class JobDecoder
         DecodedJob decoded = new();
         int x = 0, y = 0, pen = 0, i = 0;
         int? pendingSpeed = null;
-        bool headerDone = false, inRedefinition = false, headKnown = true, moved = false;
+        bool headerDone = false, inRedefinition = false, headKnown = true, moved = false, gray = false;
 
         while (i < job.Length)
         {
@@ -43,19 +49,20 @@ internal static class JobDecoder
                 int rowStart = i;
                 byte[] payload = ReadRowPayload(job, ref i);
                 byte[] sent = job[rowStart..i];
-                byte[] pixels = Unpack(payload);
+                byte[] pixels = Unpack(payload, gray);
+                int pixelsPerByte = gray ? 1 : 8;
 
                 // A row must be followed by the move that carries the head across it.
                 string move = ReadCommand(job, ref i);
                 if (!move.StartsWith("PR") || !move.EndsWith(",0"))
                     throw new InvalidDataException($"Row at byte {rowStart} is followed by \"{move}\", not a horizontal PR.");
                 int travel = int.Parse(move[2..^2]);
-                if (Math.Abs(travel) != pixels.Length * 8)
-                    throw new InvalidDataException($"Row at byte {rowStart} is {pixels.Length * 8} px but the head moves {travel}.");
+                if (Math.Abs(travel) != pixels.Length * pixelsPerByte)
+                    throw new InvalidDataException($"Row at byte {rowStart} is {pixels.Length * pixelsPerByte} px but the head moves {travel}.");
 
                 bool leftToRight = travel > 0;
-                if (!leftToRight) pixels = Unmirror(pixels);
-                decoded.Rows.Add(new DecodedRow(leftToRight ? x : x + travel, y, pixels, pen, leftToRight, sent));
+                if (!leftToRight) pixels = gray ? [.. pixels.Reverse()] : Unmirror(pixels);
+                decoded.Rows.Add(new DecodedRow(leftToRight ? x : x + travel, y, pixels, pen, leftToRight, sent, gray));
                 x += travel;
                 continue;
             }
@@ -70,6 +77,8 @@ internal static class JobDecoder
 
             string command = ReadCommand(job, ref i);
             decoded.Commands.Add(command);
+            if (command == "ESC%D") gray = true;                        // 3D mode: gray rows follow
+            if (command == "ESC%A") gray = false;
             if (command.StartsWith("ESC")) continue;
 
             string op = command[..2], args = command[2..];
@@ -148,8 +157,11 @@ internal static class JobDecoder
         return payload;
     }
 
-    /// <summary>Expands a row: 2-byte big-endian length, (count, value) pairs, then 00 00.</summary>
-    private static byte[] Unpack(byte[] payload)
+    /// <summary>
+    /// Expands a row: 2-byte big-endian length, (count, value) pairs, then 00 00. Black-and-white
+    /// rows must be a multiple of 8 bytes; gray rows (one byte per pixel) need not be.
+    /// </summary>
+    private static byte[] Unpack(byte[] payload, bool gray)
     {
         int declared = (payload[0] << 8) | payload[1];
         List<byte> pixels = [];
@@ -168,7 +180,7 @@ internal static class JobDecoder
         }
         if (i != payload.Length) throw new InvalidDataException("An engraved row has bytes after its terminator.");
         if (pixels.Count != declared) throw new InvalidDataException($"An engraved row says {declared} bytes but holds {pixels.Count}.");
-        if (declared % 8 != 0) throw new InvalidDataException($"An engraved row is {declared} bytes, not a multiple of 8.");
+        if (!gray && declared % 8 != 0) throw new InvalidDataException($"An engraved row is {declared} bytes, not a multiple of 8.");
         return [.. pixels];
     }
 

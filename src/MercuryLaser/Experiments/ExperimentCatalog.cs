@@ -16,6 +16,7 @@ public static class ExperimentCatalog
         CutWidthExperiment.Create(),
         SameSpotTwiceExperiment.Create(),
         CornersExperiment.Create(),
+        GrayRampExperiment.Create(),
     };
 
     /// <summary>The experiment with this number.</summary>

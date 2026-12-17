@@ -22,6 +22,7 @@ public sealed class JobWriter
     private int _headX, _headY;        // head position, machine pixels
     private int _currentPen;
     private bool _rasterStarted, _vectorStarted, _finished;
+    private bool? _grayRows;                                            // null until the first fill call
 
     /// <param name="pens">Settings for pen 1, 2, ... Pens not listed are sent with zero power.</param>
     /// <param name="options">How to write the job. Null means <see cref="JobOptions.Default"/>.</param>
@@ -55,37 +56,62 @@ public sealed class JobWriter
     /// <see cref="JobOptions"/> can change that: rows in one direction only, every second
     /// or fourth row, bottom to top, or shorter run-up.
     /// </summary>
-    public void EngraveBitmap(int pen, int left, int top, MonoBitmap bitmap)
+    public void EngraveBitmap(int pen, int left, int top, MonoBitmap bitmap) =>
+        EngraveRows(pen, left, top, bitmap.Height, y => bitmap.Row(y).ToArray(), gray: false);
+
+    /// <summary>
+    /// Engrave a picture in 3D (stamp) mode: one level per pixel, 0 for no burn. The same
+    /// as <see cref="EngraveBitmap"/> with <see cref="JobOptions"/> applied the same way, except
+    /// that the raster start ends <c>ESC %D;</c> in place of <c>ESC %A;</c>, each row holds one
+    /// byte per pixel (so its length and the move after it are pixel counts, with no rounding
+    /// to a multiple of 8), the padding on each side is the black-and-white padding in bytes
+    /// times 8 pixels, and a right-to-left row is just the bytes in reverse order. All of that
+    /// is a guess from the driver's code: never captured, never run. A job holds either gray
+    /// rows or black-and-white rows, not both.
+    /// </summary>
+    public void EngraveGray(int pen, int left, int top, GrayBitmap bitmap) =>
+        EngraveRows(pen, left, top, bitmap.Height, y => bitmap.Row(y).ToArray(), gray: true);
+
+    /// <param name="rowAt">The picture's row y, as bytes: 8 pixels to a byte, or one byte per pixel when <paramref name="gray"/>.</param>
+    private void EngraveRows(int pen, int left, int top, int height, Func<int, byte[]> rowAt, bool gray)
     {
         if (_options.RelativeStart)
             throw new InvalidOperationException(
                 "A job that starts where the head is can only have line work, no fill: fill needs run-up room to the left.");
         if (_vectorStarted) throw new InvalidOperationException("Engraving must come before cuts.");
-        int pad = MercuryMachine.RasterPadBytes(SettingFor(pen).SpeedTenths, _dpi, _options.RunUpScale);
+        if (_grayRows is bool earlier && earlier != gray)
+            throw new InvalidOperationException("One job cannot hold both gray-level fill and plain fill.");
+        _grayRows = gray;
+
+        int pixelsPerByte = gray ? 1 : 8;
+        int padBytes = MercuryMachine.RasterPadBytes(SettingFor(pen).SpeedTenths, _dpi, _options.RunUpScale);
+        int pad = padBytes * 8 / pixelsPerByte;                         // padding in row bytes: 8 pixels per byte, or one
         int step = _options.RowStep;
-        int rowsSent = (bitmap.Height + step - 1) / step;               // rows 0, step, 2 * step, ...
+        int rowsSent = (height + step - 1) / step;                      // rows 0, step, 2 * step, ...
 
         for (int i = 0; i < rowsSent; i++)
         {
             int r = (_options.BottomUp ? rowsSent - 1 - i : i) * step;
-            ReadOnlySpan<byte> source = bitmap.Row(r);
-            int first = source.IndexOfAnyExcept((byte)0);
+            byte[] source = rowAt(r);
+            int first = source.AsSpan().IndexOfAnyExcept((byte)0);
             if (first < 0) continue;                                    // blank row: skip it
-            int last = source.LastIndexOfAnyExcept((byte)0);
+            int last = source.AsSpan().LastIndexOfAnyExcept((byte)0);
 
             int content = last - first + 1;
-            int length = (pad + content + pad + 7) / 8 * 8;             // rows are a multiple of 8 bytes
+            int length = gray
+                ? pad + content + pad                                   // guess: no multiple-of-8 rule for gray rows
+                : (pad + content + pad + 7) / 8 * 8;                    // rows are a multiple of 8 bytes
             byte[] row = new byte[length];
-            source.Slice(first, content).CopyTo(row.AsSpan(pad));
+            source.AsSpan(first, content).CopyTo(row.AsSpan(pad));
 
-            int rowLeft = left + first * 8 + _xOffset - pad * 8;
+            int rowLeft = left + first * pixelsPerByte + _xOffset - pad * pixelsPerByte;
             if (rowLeft - 1 < 0)
                 throw new InvalidOperationException(
                     "An engraved area is too close to the left edge for its run-up. Move the drawing right.");
-            int rowRight = rowLeft + length * 8;
+            int rowRight = rowLeft + length * pixelsPerByte;
             int y = top + r;
 
-            if (!_rasterStarted) StartRaster(pen, rowLeft, y);
+            if (!_rasterStarted) StartRaster(pen, rowLeft, y, gray);
             SelectPen(pen);
 
             // Start from whichever end of the row the head is closer to, unless every row
@@ -94,11 +120,19 @@ public sealed class JobWriter
                                Math.Abs(_headX - rowLeft) <= Math.Abs(_headX - rowRight);
             MoveHeadTo(leftToRight ? rowLeft : rowRight, y);
 
-            _out.Write(RasterRowEncoder.Encode(leftToRight ? row : RasterRowEncoder.Mirror(row)));
-            int travel = leftToRight ? length * 8 : -length * 8;
+            byte[] sent = leftToRight ? row : gray ? Reversed(row) : RasterRowEncoder.Mirror(row);
+            _out.Write(RasterRowEncoder.Encode(sent));
+            int travel = leftToRight ? length * pixelsPerByte : -length * pixelsPerByte;
             Ascii($"PR{travel},0;");
             _headX += travel;
         }
+    }
+
+    private static byte[] Reversed(byte[] row)
+    {
+        byte[] reversed = [.. row];
+        Array.Reverse(reversed);
+        return reversed;
     }
 
     /// <summary>Cut along a path. Coordinates are page pixels. Repeated points are ignored.</summary>
@@ -216,11 +250,11 @@ public sealed class JobWriter
         Ascii($"RS{_options.AirMask};PIAuto;IP0,0,2032,2032;SC0,{_dpi},0,{_dpi};");
     }
 
-    private void StartRaster(int pen, int rowLeft, int y)
+    private void StartRaster(int pen, int rowLeft, int y, bool gray)
     {
         Ascii($"PA{rowLeft - 1},{y};SP{pen};PR1,0;");
         DeviceSetup();
-        Ascii($"{Esc}%A;");
+        Ascii(gray ? $"{Esc}%D;" : $"{Esc}%A;");                       // %D: 3D mode, a guess for gray rows
         _headX = rowLeft;
         _headY = y;
         _currentPen = pen;
