@@ -238,10 +238,10 @@ internal sealed class ExperimentsForm : Form
             {
                 LaserSettings settings = LaserSettings.Load(null);
                 _state.ApplyTo(settings);       // where the laser is and the bed size, if set on the Settings page
-                LaserJob job = step.Build(new ExperimentContext(settings, _overrides.ValuesFor(experiment)));
+                LaserJob job = step.BuildJob(new ExperimentContext(settings, _overrides.ValuesFor(experiment)));
                 _settings = settings;
                 _job = job;
-                _picture.ShowPicture(job.Picture is JobPicture picture ? PenPalette.FillIn(picture) : null);
+                _picture.ShowPicture(PenPalette.FillIn(job.Picture));      // no picture: the empty table
                 _pictureHolder.Visible = true;
 
                 string? refusal = ExperimentSendCheck.LimitRefusal(job, _overrides.Limits);
@@ -258,7 +258,11 @@ internal sealed class ExperimentsForm : Form
             // The window stays usable: pick another step.
             _job = null;
             _pictureHolder.Visible = false;
-            ShowStatus(e is InvalidOperationException ? e.Message : "Something went wrong building this step. Tell Chris.", MessageKind.Error);
+            bool ours = e is InvalidOperationException or NotSupportedException or InvalidDataException;
+            string fallback = step.Build is null
+                ? "Something went wrong showing this step. Tell Chris."
+                : "Something went wrong building this step. Tell Chris.";
+            ShowStatus(ours ? e.Message : fallback, MessageKind.Error);
         }
 
         UpdateButtons();
@@ -338,10 +342,15 @@ internal sealed class ExperimentsForm : Form
         if (decision.Kind == SendDecisionKind.Refuse)
         {
             ShowStatus(decision.Message, MessageKind.Error);
+            KeepFocusOffSend();
             return;
         }
 
-        if (decision.Kind == SendDecisionKind.Ask && !SendQuestion.Ask(this, decision.Message)) return;
+        if (decision.Kind == SendDecisionKind.Ask && !SendQuestion.Ask(this, decision.Message))
+        {
+            KeepFocusOffSend();
+            return;
+        }
 
         _sending = true;
         UpdateButtons();

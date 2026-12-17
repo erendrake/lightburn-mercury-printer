@@ -30,10 +30,16 @@ public class PenPaletteTests
         ])
         { Origin = new OriginMark(new Point2(0, 410), "front left", true, true) };
 
-        JobPicture filled = PenPalette.FillIn(picture);
+        JobPicture filled = PenPalette.FillIn(picture)!;
 
         Assert.Equal([PenPalette.For(1), red, PenPalette.For(3)], filled.Shapes.Select(s => s.Color!.Value));
         Assert.Equal(picture.Origin, filled.Origin);
         Assert.Equal(597, filled.TableWidthMm);
+    }
+
+    [Fact]
+    public void A_job_with_no_picture_stays_without_one()
+    {
+        Assert.Null(PenPalette.FillIn(null));
     }
 }

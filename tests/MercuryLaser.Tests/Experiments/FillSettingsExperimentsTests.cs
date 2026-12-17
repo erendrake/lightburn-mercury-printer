@@ -356,8 +356,10 @@ public class FillSettingsExperimentsTests
             Assert.Contains($"write \"{i + 1}\"", setUp);
             Assert.Contains("back right corner", setUp);
             if (i > 0 && number != 14) Assert.Contains("new piece", setUp);
-            Assert.True(setUp.IndexOf("Send the job", StringComparison.Ordinal) > setUp.IndexOf("pencil", StringComparison.Ordinal));
-            Assert.Contains("press Start on the laser", setUp);
+            // The window adds the send line after the whole setup, so numbering the piece comes first.
+            Assert.DoesNotContain("press Start", setUp);
+            IReadOnlyList<StepSection> sections = StepSheet.Sections(e.Steps[i]);
+            Assert.True(sections.ToList().FindIndex(s => s.Lines.Contains(StepSheet.SendLine)) > sections.ToList().FindIndex(s => s.Heading == "Set up"));
         }
     }
 

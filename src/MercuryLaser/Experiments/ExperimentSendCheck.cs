@@ -11,11 +11,18 @@ namespace MercuryLaser.Experiments;
 /// </summary>
 public static class ExperimentSendCheck
 {
-    /// <summary>The status line refusing a job past the limits, or null when it is within them.</summary>
+    private const string TellChris = "Tell Chris.";
+
+    /// <summary>
+    /// The status line refusing a job past the limits, or null when it is within them. It ends
+    /// with "Tell Chris." once, whether or not the check's own sentences already say it.
+    /// </summary>
     public static string? LimitRefusal(LaserJob job, ExperimentLimits limits)
     {
         IReadOnlyList<string> warnings = JobLimitCheck.Warnings(job, limits);
-        return warnings.Count == 0 ? null : string.Join(" ", warnings) + " Tell Chris.";
+        if (warnings.Count == 0) return null;
+        IEnumerable<string> plain = warnings.Select(w => w.EndsWith(" " + TellChris, StringComparison.Ordinal) ? w[..^(TellChris.Length + 1)] : w);
+        return string.Join(" ", plain) + " " + TellChris;
     }
 
     /// <param name="job">The step's job.</param>

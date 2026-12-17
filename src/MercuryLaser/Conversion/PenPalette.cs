@@ -31,8 +31,11 @@ public static class PenPalette
     /// <summary>The color for a pen, from 1. Past the sixteenth the colors repeat.</summary>
     public static Rgb For(int pen) => Colors[((pen - 1) % Colors.Length + Colors.Length) % Colors.Length];
 
-    /// <summary>The same picture, with every shape that has no color given its pen's color.</summary>
-    public static JobPicture FillIn(JobPicture picture) => picture with
+    /// <summary>
+    /// The same picture, with every shape that has no color given its pen's color. Null stays
+    /// null: some jobs are written without a picture, and the window then shows the empty table.
+    /// </summary>
+    public static JobPicture? FillIn(JobPicture? picture) => picture is null ? null : picture with
     {
         Shapes = picture.Shapes.Select(shape => shape.Color is null ? shape with { Color = For(shape.Pen) } : shape).ToList(),
     };

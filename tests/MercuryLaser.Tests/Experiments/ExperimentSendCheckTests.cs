@@ -19,7 +19,7 @@ public sealed class ExperimentSendCheckTests : IDisposable
     {
         Experiment experiment = ExperimentCatalog.Get(number);
         ExperimentContext context = new(new LaserSettings(), ExperimentValues.Defaults(experiment));
-        return experiment.Steps.First(s => s.Build is not null).Build!(context);
+        return experiment.Steps.First(s => s.Build is not null).BuildJob(context);
     }
 
     [Fact]
@@ -42,7 +42,26 @@ public sealed class ExperimentSendCheckTests : IDisposable
         Assert.Equal(SendDecisionKind.Refuse, decision.Kind);
         Assert.StartsWith("This step runs at ", decision.Message);
         Assert.EndsWith(" in experiments.json. Tell Chris.", decision.Message);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(decision.Message, "Tell Chris"));
         Assert.Equal(decision.Message, ExperimentSendCheck.LimitRefusal(job, new ExperimentLimits(MaxPower: 1, MaxSpeed: 1)));
+    }
+
+    [Fact]
+    public void A_check_sentence_that_already_says_Tell_Chris_is_not_followed_by_a_second_one()
+    {
+        string? refusal = ExperimentSendCheck.LimitRefusal(Job(), new ExperimentLimits(MaxPower: 100, MaxSpeed: double.NaN));
+
+        Assert.Equal("The limits in experiments.json cannot be used to check this step. Tell Chris.", refusal);
+    }
+
+    [Fact]
+    public void Both_kinds_together_say_Tell_Chris_once_at_the_end()
+    {
+        string refusal = ExperimentSendCheck.LimitRefusal(Job(), new ExperimentLimits(MaxPower: 1, MaxSpeed: double.NaN))!;
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(refusal, "Tell Chris"));
+        Assert.EndsWith(" in experiments.json. Tell Chris.", refusal);
+        Assert.StartsWith("The limits in experiments.json cannot be used to check this step. This step runs at power ", refusal);
     }
 
     [Fact]
@@ -101,7 +120,7 @@ public sealed class ExperimentSendCheckTests : IDisposable
             {
                 ExperimentStep step = experiment.Steps[i];
                 if (step.Build is null) continue;
-                byte[] bytes = step.Build(context).Bytes;
+                byte[] bytes = step.BuildJob(context).Bytes;
                 bool same = previous is not null && previous.AsSpan().SequenceEqual(bytes);
                 bool warned = step.SetUp.Any(line => line.Contains("send the same job again") && line.Contains("Click Yes"));
                 Assert.True(same == warned, $"Experiment {experiment.Number}, step {i + 1}: repeat {same}, setup warns {warned}.");

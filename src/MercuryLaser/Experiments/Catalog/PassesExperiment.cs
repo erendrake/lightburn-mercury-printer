@@ -26,7 +26,6 @@ public static class PassesExperiment
                 "A piece of plain wood, flat and held down",
                 [
                     "Put the wood on the table at the front left.",
-                    "Send the job and press Start on the laser.",
                 ],
                 [
                     "The squares are gone over different numbers of times. Chris has the list, left to right.",

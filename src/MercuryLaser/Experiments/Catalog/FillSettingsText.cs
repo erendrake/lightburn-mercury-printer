@@ -8,7 +8,7 @@ internal static class FillSettingsText
     /// send, start. Steps after the first ask for a new piece so no step burns over another.
     /// </summary>
     /// <param name="number">The step number, counted from 1.</param>
-    /// <param name="timed">True to add a timer line after Start.</param>
+    /// <param name="timed">True to add a timer line, last, just before the window's send line.</param>
     /// <param name="untried">True to add the warning for a form that has not run on the laser yet, before the job is sent.</param>
     public static IReadOnlyList<string> SetUp(int number, bool timed, bool untried = false)
     {
@@ -18,10 +18,9 @@ internal static class FillSettingsText
                 ? "Put a piece of wood on the table at the front left, flat and held down."
                 : "Put a new piece of wood on the table at the front left, flat and held down. Do not reuse an earlier piece.",
             $"With a pencil, write \"{number}\" on the wood in the back right corner, well away from where the laser will work.",
-            "Send the job and press Start on the laser.",
         ];
         if (untried) lines.Insert(2, UntriedText);
-        if (timed) lines.Add("Start a timer when the head starts moving.");
+        if (timed) lines.Add("Have a timer ready. Start it when the head starts moving.");
         return lines;
     }
 
