@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MercuryLaser.Machine;
 
 namespace MercuryLaser.Configuration;
@@ -25,6 +26,13 @@ public sealed class LaserSettings
     /// </summary>
     public int Dpi { get; set; } = 500;
     public bool ParkTopRight { get; set; } = true;
+
+    /// <summary>
+    /// Which way engraving works across the table: "backToFront" (the old driver's way) or
+    /// "frontToBack" (with the airflow, so smoke drifts over wood not yet engraved).
+    /// Front to back also does the engraved areas front first, whatever their layer.
+    /// </summary>
+    public EngraveOrder EngraveOrder { get; set; } = EngraveOrder.BackToFront;
 
     // ---- the test pattern ----
     public double OriginXmm { get; set; } = 30;
@@ -86,6 +94,7 @@ public sealed class LaserSettings
             PropertyNameCaseInsensitive = true,
             ReadCommentHandling = JsonCommentHandling.Skip,
             AllowTrailingCommas = true,
+            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
         };
         return JsonSerializer.Deserialize<LaserSettings>(json, options)
                ?? throw new InvalidOperationException($"{source} is empty.");

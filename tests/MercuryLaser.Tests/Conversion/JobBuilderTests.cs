@@ -217,4 +217,94 @@ public class JobBuilderTests
         Assert.Equal(410, picture.TableHeightMm);
         Assert.Throws<InvalidOperationException>(() => Build(tooBig, CutPen("a", left: 100, top: 9500, size: 100)));
     }
+
+    // ---- engrave order ----
+
+    private static LaserSettings FrontToBack() => new() { EngraveOrder = EngraveOrder.FrontToBack };
+
+    private static void AssertRowsNeverMoveForward(DecodedJob job) => JobAssert.SmokeNeverCrossesFinishedWork(job);
+
+    [Fact]
+    public void Back_to_front_engraves_in_pen_order_from_the_back()
+    {
+        DecodedJob job = JobDecoder.Decode(Build(FillPen("back", 100, 100, 10), FillPen("front", 100, 300, 10)).Bytes);
+
+        Assert.Equal(1, job.Rows[0].Pen);
+        Assert.Equal(100, job.Rows[0].Y);
+    }
+
+    [Fact]
+    public void Front_to_back_does_the_box_at_the_front_first_even_on_a_later_pen()
+    {
+        PenWork back = FillPen("back", 100, 100, 10);
+        PenWork front = FillPen("front", 100, 300, 10);
+
+        DecodedJob job = JobDecoder.Decode(Build(FrontToBack(), back, front).Bytes);
+
+        Assert.Equal(2, job.Rows[0].Pen);
+        AssertRowsNeverMoveForward(job);
+        DecodedJob usual = JobDecoder.Decode(Build(back, front).Bytes);
+        Assert.Equal(usual.BurnedPixels(1), job.BurnedPixels(1));
+        Assert.Equal(usual.BurnedPixels(2), job.BurnedPixels(2));
+    }
+
+    [Fact]
+    public void Front_to_back_works_through_a_grid_of_boxes_on_different_pens_front_row_first()
+    {
+        // Two rows of three boxes, each box its own pen, like the test pattern.
+        PenWork[] pens = [.. Enumerable.Range(0, 6).Select(i => FillPen($"p{i}", 100 + i % 3 * 40, 100 + i / 3 * 40, 20))];
+
+        DecodedJob job = JobDecoder.Decode(Build(FrontToBack(), pens).Bytes);
+
+        Assert.Equal([4, 5, 6, 1, 2, 3], job.PenSelections.Distinct());
+        AssertRowsNeverMoveForward(job);
+    }
+
+    [Fact]
+    public void Front_to_back_does_one_pens_boxes_front_first()
+    {
+        PenWork pen = FillPen("a", 100, 100, 10);
+        pen.Fills.Add(new FillRegion([Square(100, 200, 10)], EvenOdd: true));
+
+        DecodedJob job = JobDecoder.Decode(Build(FrontToBack(), pen).Bytes);
+
+        Assert.Equal(job.EngravedBounds(1).Bottom, job.Rows[0].Y);
+        AssertRowsNeverMoveForward(job);
+        Assert.Equal(JobDecoder.Decode(Build(pen).Bytes).BurnedPixels(1), job.BurnedPixels(1));
+    }
+
+    [Fact]
+    public void Front_to_back_repeats_each_box_for_its_passes_before_moving_back()
+    {
+        PenWork pen = new() { Name = "a", Detail = "Fill", Power = 50, Speed = 50, Passes = 2 };
+        pen.Fills.Add(new FillRegion([Square(100, 100, 10)], EvenOdd: true));
+        pen.Fills.Add(new FillRegion([Square(100, 200, 10)], EvenOdd: true));
+
+        DecodedJob job = JobDecoder.Decode(Build(FrontToBack(), pen).Bytes);
+
+        // A new run of rows starts wherever the head does not just step back one row.
+        List<int> runStarts = [.. job.Rows.Where((r, i) => i == 0 || r.Y != job.Rows[i - 1].Y - 1).Select(r => r.Y)];
+        int front = job.EngravedBounds(1).Bottom;
+        Assert.Equal([front, front, front - 100, front - 100], runStarts);
+    }
+
+    [Fact]
+    public void Front_to_back_keeps_the_report_the_same()
+    {
+        PenWork back = FillPen("back", 100, 100, 10);
+        PenWork front = FillPen("front", 100, 300, 10);
+
+        Assert.Equal(Build(back, front).Report, Build(FrontToBack(), back, front).Report);
+    }
+
+    [Fact]
+    public void Back_to_front_burns_in_front_of_finished_work_which_is_why_front_to_back_exists()
+    {
+        PenWork pen = FillPen("a", 100, 100, 10);
+        pen.Fills.Add(new FillRegion([Square(100, 200, 10)], EvenOdd: true));
+
+        DecodedJob job = JobDecoder.Decode(Build(pen).Bytes);
+
+        Assert.ThrowsAny<Exception>(() => JobAssert.SmokeNeverCrossesFinishedWork(job));
+    }
 }

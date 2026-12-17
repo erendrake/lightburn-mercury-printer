@@ -7,7 +7,8 @@ namespace MercuryLaser.Conversion;
 
 /// <summary>
 /// The shared back end: takes the work for each pen and produces the job and its report.
-/// All engraving is done first (in pen order), then all cuts (in pen order).
+/// All engraving is done first, then all cuts (in pen order). Engraving goes in pen order,
+/// or with <see cref="EngraveOrder.FrontToBack"/> front of the table first, whatever the pen.
 /// </summary>
 public static class JobBuilder
 {
@@ -47,13 +48,22 @@ public static class JobBuilder
         }
 
         List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();
-        JobWriter job = new(settings.Dpi, name, penTable);
+        JobWriter job = new(settings.Dpi, name, penTable, settings.EngraveOrder);
         List<List<string>> workDone = pens.Select(_ => new List<string>()).ToList();
 
+        List<EngraveArea> areas = [];
         for (int i = 0; i < pens.Count; i++)
         {
             if (pens[i].Fills.Count == 0) continue;
-            workDone[i].Add(Engrave(job, i + 1, pens[i], shift, mmPerPixel, distance));
+            EngraveArea area = Rasterize(i + 1, pens[i], shift);
+            areas.Add(area);
+            workDone[i].Add($"engrave {distance.Size(area.Bitmap.Width * mmPerPixel, area.Bitmap.Height * mmPerPixel)}");
+        }
+        if (settings.EngraveOrder == EngraveOrder.FrontToBack) areas = FrontFirst(areas);
+        foreach (EngraveArea area in areas)
+        {
+            for (int pass = 0; pass < pens[area.Pen - 1].Passes; pass++)
+                job.EngraveBitmap(area.Pen, area.Left, area.Top, area.Bitmap);
         }
         for (int i = 0; i < pens.Count; i++)
         {
@@ -154,9 +164,8 @@ public static class JobBuilder
         return new Point2(xMm * settings.Dpi / 25.4 - topLeft.X, yMm * settings.Dpi / 25.4 - topLeft.Y);
     }
 
-    /// <summary>Draws all of a pen's fills into one bitmap and engraves it, once per pass.</summary>
-    private static string Engrave(JobWriter job, int penNumber, PenWork pen, Point2 shift, double mmPerPixel,
-                                  DistanceUnit distance)
+    /// <summary>Draws all of a pen's fills into one bitmap, placed on the page.</summary>
+    private static EngraveArea Rasterize(int penNumber, PenWork pen, Point2 shift)
     {
         List<FillRegion> placed = pen.Fills
             .Select(f => new FillRegion(f.Rings.Select(ring => Place(ring, shift)).ToList(), f.EvenOdd)).ToList();
@@ -170,11 +179,20 @@ public static class JobBuilder
         MonoBitmap bitmap = new(width, height);
         foreach (FillRegion region in placed)
             PolygonRasterizer.Fill(bitmap, left, top, region.Rings, region.EvenOdd);
-
-        for (int pass = 0; pass < pen.Passes; pass++)
-            job.EngraveBitmap(penNumber, left, top, bitmap);
-        return $"engrave {distance.Size(width * mmPerPixel, height * mmPerPixel)}";
+        return new EngraveArea(penNumber, left, top, bitmap);
     }
+
+    /// <summary>
+    /// Splits every pen's picture at its blank rows and puts the pieces front edge first,
+    /// so a box at the front is done before a box behind it even when they are different
+    /// pens. Pieces whose front edges line up go in pen order.
+    /// </summary>
+    private static List<EngraveArea> FrontFirst(List<EngraveArea> areas) =>
+        areas.SelectMany(area => area.Bitmap.InkedBands().Select(band =>
+                 new EngraveArea(area.Pen, area.Left, area.Top + band.First, area.Bitmap.Rows(band))))
+             .OrderByDescending(area => area.Top + area.Bitmap.Height)
+             .ThenBy(area => area.Pen)
+             .ToList();
 
     /// <summary>Rounds a pen's cut paths to whole pixels and cuts them, once per pass.</summary>
     private static string Cut(JobWriter job, int penNumber, PenWork pen, Point2 shift)

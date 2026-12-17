@@ -32,6 +32,11 @@
   // After the job, move the head up and to the right of the work.
   "parkTopRight": true,
 
+  // Which way engraving goes: "backToFront" (the old driver's way) or "frontToBack"
+  // (with the airflow, so smoke drifts over wood not yet engraved). Front to back is
+  // not yet tried on the laser. --front-to-back on make or convert does the same.
+  "engraveOrder": "backToFront",
+
   // ---- Used by "convert" (drawings printed to the XPS writer) ----
   // Each pen is a drawing color. Outlines in that color are cut if "cut" is true;
   // filled shapes in that color are engraved if "engrave" is true.

@@ -815,3 +815,34 @@ front left), exported it from the Devices window, and it is in the repo as
   local API that Follow LightBurn uses. If Follow LightBurn does not connect
   on a PC set up from this bundle, look there first.
 Not verified: nobody has imported this file into another LightBurn yet.
+
+### D59. Engraving can go from the front of the table to the back (Chris and dad)
+The laser's air blows from the front to the back. Our jobs, like the old
+driver's, engrave from the back edge forward, so the smoke from each row blows
+back over rows already done and stains them. Dad's instinct was to run fills
+with the airflow; Chris added that a set of filled boxes should go front to
+back as a whole too. This is the usual advice for a laser with its exhaust at
+the back (Trotec calls it bottom-up engraving).
+- **Setting:** `engraveOrder` in `pattern.json`, `backToFront` (default) or
+  `frontToBack`. `mercury make` and `mercury convert` take `--front-to-back`
+  to build the other way without touching the file. Not on the Settings page:
+  once it is proven, it becomes the default and dad never sees it.
+- **Inside a fill:** `JobWriter` sends the rows bottom up, stepping `PR0,-1;`.
+  Rows still start from the end nearer the head.
+- **Across fills:** `JobBuilder` cuts each pen's picture at its blank rows and
+  engraves the pieces front edge first, whatever their layer, then in pen
+  order where front edges line up. A grid of boxes on different layers goes
+  front row first, left to right. Each piece gets all its passes before the
+  next. The test pattern sorts its squares the same way.
+- **What it guarantees:** nothing is burned in front of finished work in the
+  same columns (`JobAssert.SmokeNeverCrossesFinishedWork`). Two boxes side by
+  side are done one after the other, not row by row across both: the smoke
+  from the second goes behind it, not over the first, and it saves a pen change
+  on every row. Shapes of different layers that overlap front to back (lettering
+  of one layer inside a box of another) are not interleaved row by row; the one
+  whose piece reaches further forward goes first.
+- **Same job otherwise:** the same pixels, the same cuts, the same report.
+  With the default the bytes are unchanged (`CapturedJobTests`).
+Not verified: the laser has never been sent a backward Y step inside raster
+mode. It may take it, refuse the job, or show backlash as rows out of line.
+Cut `mercury make` both ways on scrap and compare before changing the default.

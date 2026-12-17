@@ -130,6 +130,12 @@ Bitmap rules:
   in each byte reversed, followed by a negative `PR`.
 - Blank bands are skipped with one combined move, for example `PR120,501;` in
   place of `PR0,1;`, which also shifts X to the next band's row start.
+- Rows go from the back of the table to the front: Y grows by one each row.
+  That is all the old driver does. With `engraveOrder` set to `frontToBack`
+  we send the rows bottom up instead, stepping `PR0,-1;` (and a negative Y
+  across blank bands), so smoke blown to the back drifts over wood still to be
+  engraved. [code, not run on the laser: a backward Y step inside raster mode
+  has never been seen in a real job]
 - A row is as wide as its own content plus padding. In the capture that gives
   five widths (576, 832, 1600, 1792 and 1856 px), one per band of the drawing.
 
@@ -246,6 +252,7 @@ drawing:
 |---|---|---|
 | Several engrave pens | `SP<n>;` between rows, one pen's area after another | driver code. Ran on the laser 2026-12-08: 6 and then 15 engrave pens in one job, and the squares differed |
 | Passes on engraving | the same area is sent again, row by row | our choice. Not run on the laser |
+| Rows from the front edge back (`frontToBack`) | `PR0,-1;` between rows; areas of all pens sorted front edge first, each one finished before the next | our choice (D59). Not run on the laser |
 | A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code. Not run on the laser |
 | Pen settings other than speed 50, power 50 | `VS` = speed x 10, `FS` = power | driver UI defaults only. Ran on the laser 2026-12-08 with speeds 1 to 100 and powers 10 to 100: harder settings burned harder. That the units are exactly 0.1% and 1% is not measured |
 
