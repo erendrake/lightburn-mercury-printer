@@ -11,6 +11,11 @@ public static class ExperimentCatalog
         MaterialSettingsExperiment.Create(),
         FaintestMarkExperiment.Create(),
         ShowWhereExperiment.Create(),
+        ResolutionExperiment.Create(),
+        CuttingThroughExperiment.Create(),
+        CutWidthExperiment.Create(),
+        SameSpotTwiceExperiment.Create(),
+        CornersExperiment.Create(),
     };
 
     /// <summary>The experiment with this number.</summary>

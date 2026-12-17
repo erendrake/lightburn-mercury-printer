@@ -236,4 +236,15 @@ public class JobBuilderTests
         Assert.Equal(410, picture.TableHeightMm);
         Assert.Throws<InvalidOperationException>(() => Build(tooBig, CutPen("a", left: 100, top: 9500, size: 100)));
     }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 4)]
+    public void KeepEveryPoint_keeps_collinear_points_and_a_normal_pen_merges_them(bool keep, int segments)
+    {
+        PenWork pen = new() { Name = "Line", Detail = "Line", Power = 50, Speed = 50, KeepEveryPoint = keep };
+        pen.Cuts.Add([new(100, 100), new(200, 100), new(300, 100), new(400, 100), new(500, 100)]);
+        DecodedJob job = JobDecoder.Decode(Build(pen).Bytes);
+        Assert.Equal(segments, job.CutsFor(1).Count());
+    }
 }

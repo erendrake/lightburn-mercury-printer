@@ -199,7 +199,7 @@ public static class JobBuilder
             {
                 IEnumerable<PixelPoint> pixels = Place(path, shift).Select(p => new PixelPoint(
                     Math.Max(0, (int)Math.Round(p.X)), Math.Max(0, (int)Math.Round(p.Y))));
-                job.CutPath(penNumber, PathSimplifier.Simplify(pixels));
+                job.CutPath(penNumber, pen.KeepEveryPoint ? pixels.ToList() : PathSimplifier.Simplify(pixels));
             }
         }
         return $"cut {pen.Cuts.Count} path(s)";
