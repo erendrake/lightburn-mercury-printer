@@ -39,7 +39,10 @@ public static class CornersExperiment
         [
             PanelRampSteps,
             $"Set the power ramp to {state}.",
-            "Put the cardboard on the table at the front left.",
+            number == 1
+                ? "Put a piece of cardboard on the table at the front left."
+                : "Put a new piece of cardboard on the table at the front left. Do not reuse the first piece.",
+            $"With a pencil, write \"{number}\" in a corner of the cardboard.",
             "Send the job and press Start on the laser.",
         ],
         [
@@ -68,7 +71,7 @@ public static class CornersExperiment
         }
 
         PenWork sharp = new() { Name = "Few points", Detail = "Line", Power = power, Speed = speed };
-        PenWork split = new() { Name = "Many pieces", Detail = "Line", Power = power, Speed = speed };
+        PenWork split = new() { Name = "Many pieces", Detail = "Line", Power = power, Speed = speed, KeepEveryPoint = true };
         double firstX = corner.X + halfWidth, secondX = firstX + 2 * halfWidth + GapMm, centerY = corner.Y + radius;
         sharp.Cuts.Add(Outline(context.Settings, points, firstX, centerY, splitEdges: false));
         split.Cuts.Add(Outline(context.Settings, points, secondX, centerY, splitEdges: true));

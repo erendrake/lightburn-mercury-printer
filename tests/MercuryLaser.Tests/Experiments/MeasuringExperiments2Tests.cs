@@ -155,7 +155,10 @@ public class MeasuringExperiments2Tests
         Assert.Equal(2, e.Steps.Count);
         DecodedJob job = JobDecoder.Decode(BuildStep(e, 0).Bytes);
         Assert.Equal(10, job.CutsFor(1).Count());
-        Assert.True(job.CutsFor(2).Count() > 100);
+        // Each of the 10 edges is 21.79 mm long and is cut as 22 pieces of about 0.99 mm: 220 in all.
+        Assert.Equal(220, job.CutsFor(2).Count());
+        double longest = job.CutsFor(2).Max(c => Math.Sqrt(Math.Pow(c.To.X - c.From.X, 2) + Math.Pow(c.To.Y - c.From.Y, 2)));
+        Assert.InRange(Mm((int)Math.Round(longest), 500), 0.8, 1.2);
         Assert.Empty(job.Rows);
         AssertCutBox(job, [1, 2]);
     }
@@ -185,6 +188,44 @@ public class MeasuringExperiments2Tests
             Assert.All(p.Default, v => Assert.InRange(v, p.Min, Math.Min(p.Max, max)));
             if (p.Unit == ParameterUnit.Speed) Assert.True(p.Max <= 90);
             Assert.InRange(p.Default.Count, p.MinCount, p.MaxCount);
+        }
+    }
+
+    [Fact]
+    public void Experiments_9_and_10_start_with_staying_at_the_laser_and_name_the_fire_placeholder()
+    {
+        foreach (Experiment e in new[] { CuttingThroughExperiment.Create(), CutWidthExperiment.Create() })
+        {
+            Assert.Equal(CuttingThroughExperiment.SafetyLine, e.Steps[0].SetUp[0]);
+            Assert.Contains(CuttingThroughExperiment.FireResponse, string.Join(" ", e.Steps[0].IfSomethingGoesWrong!));
+            Assert.Contains("FireResponse", e.ForChris);
+            Assert.All(e.Parameters.Where(p => p.Unit == ParameterUnit.Speed), p => Assert.Equal(0.5, p.Min));
+        }
+        Assert.Contains("experiment 9", string.Join(" ", CutWidthExperiment.Create().Steps[0].SetUp));
+    }
+
+    [Fact]
+    public void Experiment_11_reads_in_the_order_dad_acts()
+    {
+        Experiment e = SameSpotTwiceExperiment.Create();
+        IReadOnlyList<string> second = e.Steps[1].SetUp;
+        Assert.Contains("Send the job", second[1]);
+        Assert.Contains("Click Yes", second[1]);
+        Assert.Contains("Press Start", second[2]);
+        Assert.EndsWith("Do not touch the cardboard. Go to the next step.", e.Steps[0].WatchFor[^1]);
+    }
+
+    [Fact]
+    public void Experiments_8_and_12_use_a_new_marked_piece_for_each_step()
+    {
+        foreach (Experiment e in new[] { ResolutionExperiment.Create(), CornersExperiment.Create() })
+        {
+            for (int i = 0; i < e.Steps.Count; i++)
+            {
+                string setUp = string.Join(" ", e.Steps[i].SetUp);
+                Assert.Contains($"write \"{i + 1}\"", setUp);
+                Assert.Equal(i > 0, setUp.Contains("new piece"));
+            }
         }
     }
 }

@@ -27,6 +27,12 @@ public sealed class PenWork
 
     public int Passes { get; init; } = 1;
 
+    /// <summary>
+    /// True to cut every point of every path as given. Normally runs of points on one straight line are merged
+    /// into a single move. An experiment that tests many tiny moves needs them kept.
+    /// </summary>
+    public bool KeepEveryPoint { get; init; }
+
     /// <summary>Whether the air assist runs while this pen engraves. On unless an experiment turns it off.</summary>
     public bool AirWhileEngraving { get; init; } = true;
 

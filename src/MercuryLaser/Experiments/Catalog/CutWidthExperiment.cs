@@ -14,17 +14,19 @@ public static class CutWidthExperiment
     public static Experiment Create() => new(
         10, ExperimentGroup.MeasuringTheMachine, "How wide is the cut?",
         "The 50 mm square is cut first (pen 1), then a 70 mm square around it (pen 2) frees the frame. The piece is smaller than 50 mm and the hole larger " +
-        "by the cut width on each side, so (hole - piece) / 2 is the cut width. Use settings that cut the material through (experiment 9).",
+        "by the cut width on each side, so (hole - piece) / 2 is the cut width. Chris must write the wording of CuttingThroughExperiment.FireResponse before dad runs it, and set the speed from experiment 9. Use settings that cut the material through (experiment 9).",
         false,
         [
             new ExperimentParameter("power", "Power of both squares", ParameterUnit.Power, [100], 1, 100),
-            new ExperimentParameter("speed", "Speed of both squares", ParameterUnit.Speed, [1.5], 0.1, 20),
+            new ExperimentParameter("speed", "Speed of both squares", ParameterUnit.Speed, [1.5], 0.5, 20),
         ],
         [
             new ExperimentStep(
                 "Cut a square out",
                 "The plywood or acrylic you cut with, flat and held down",
                 [
+                    CuttingThroughExperiment.SafetyLine,
+                    "Do this after the cutting-through test (experiment 9). Use the speed that cut all the way through; Chris will give you the number.",
                     "Put the material on the table at the front left, with room under it so the pieces can drop out.",
                     "Send the job and press Start on the laser.",
                 ],
@@ -34,7 +36,7 @@ public static class CutWidthExperiment
                     "Measure the piece across and the hole across with calipers. Tell Chris both numbers.",
                 ],
                 Build,
-                ["If the material catches fire, press Stop on the laser and tell Chris."],
+                ["If the material catches fire, press Stop on the laser. " + CuttingThroughExperiment.FireResponse],
                 "Cut width = (hole - piece) / 2. If the piece does not fall out, the settings do not cut through; repeat experiment 9."),
         ]);
 

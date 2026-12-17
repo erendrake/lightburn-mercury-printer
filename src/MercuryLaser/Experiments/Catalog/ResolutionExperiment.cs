@@ -34,7 +34,10 @@ public static class ResolutionExperiment
         $"{title} engraving",
         "A piece of plain wood, flat and held down",
         [
-            "Put the wood on the table at the front left.",
+            number == 1
+                ? "Put a piece of wood on the table at the front left."
+                : "Put a new piece of wood on the table at the front left. Do not reuse the earlier piece.",
+            $"With a pencil, write \"{number}\" in a corner of the wood.",
             $"Send the job and press Start on the laser. Start a timer when the head starts moving ({how} engraving).",
         ],
         [

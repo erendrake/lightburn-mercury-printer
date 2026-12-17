@@ -22,20 +22,32 @@ public static class SameSpotTwiceExperiment
             new ExperimentParameter("speed", "Speed of the lines", ParameterUnit.Speed, [10], 1, 90),
         ],
         [
-            Step("First time", "Put the cardboard on the table at the front left, flat and held down.", "Send the job and press Start on the laser."),
-            Step("Second time", "Leave the cardboard exactly where it is. Do not touch it or the table.",
-                "The window will ask whether you meant to send the same job again. Click Yes.",
-                "Send the job and press Start on the laser."),
+            Step("First time",
+                [
+                    "Put a piece of cardboard on the table at the front left, flat and held down.",
+                    "Send the job and press Start on the laser.",
+                ],
+                [
+                    "A square and a cross are drawn.",
+                    "Do not touch the cardboard. Go to the next step.",
+                ]),
+            Step("Second time",
+                [
+                    "Leave the cardboard exactly where it is. Do not touch it or the table.",
+                    "Send the job. The window will ask whether you meant to send the same job again. Click Yes.",
+                    "Press Start on the laser.",
+                ],
+                [
+                    "The square and the cross are drawn again, on top of the first ones.",
+                    "When it is done, look closely at the lines. Tell Chris whether each line looks like one line or two lines side by side.",
+                ]),
         ]);
 
-    private static ExperimentStep Step(string title, params string[] setUp) => new(
+    private static ExperimentStep Step(string title, string[] setUp, string[] watchFor) => new(
         title,
         "A piece of cardboard, flat and held down",
         setUp,
-        [
-            "A square and a cross are drawn.",
-            "After the second time, look closely at the lines. Tell Chris whether each line looks like one line or two lines side by side.",
-        ],
+        watchFor,
         Build,
         ["If the cardboard smokes a lot or catches fire, press Stop on the laser and tell Chris."],
         "Look at the lines under a magnifier: one line means the job lands on itself exactly, two means it drifts.");

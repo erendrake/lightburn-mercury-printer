@@ -6,6 +6,12 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 9: outlined squares at slower and slower speeds, full power, to see which cut all the way through.</summary>
 public static class CuttingThroughExperiment
 {
+    /// <summary>The first line of setup: dad stays at the laser.</summary>
+    public const string SafetyLine = "Stay at the laser and watch the whole time it runs.";
+
+    /// <summary>What to do if a flame keeps burning after Stop. A placeholder until Chris writes the wording.</summary>
+    public const string FireResponse = "If a flame keeps burning after you press Stop: (Chris will tell you what to do)";
+
     private const double GapMm = 5;
     private static readonly Lazy<Experiment> Self = new(Create);
 
@@ -13,10 +19,10 @@ public static class CuttingThroughExperiment
     public static Experiment Create() => new(
         9, ExperimentGroup.MeasuringTheMachine, "Cutting through",
         "Outlined squares, one pen each, at full power and speeds 3, 2, 1.5, 1 and 0.8 from left to right (set with the speeds list, up to 16). " +
-        "Line work only. Tells which speed cuts 1/8 inch plywood through. The speed Max of 20 is far above anything that cuts plywood.",
+        "Line work only. Chris must write the wording of FireResponse (what to do if a flame keeps burning after Stop) before dad runs it. Tells which speed cuts 1/8 inch plywood through. The speed Max of 20 is far above anything that cuts plywood.",
         false,
         [
-            new ExperimentParameter("speeds", "Speed of each square, left to right", ParameterUnit.Speed, [3, 2, 1.5, 1, 0.8], 0.1, 20, 1, 16),
+            new ExperimentParameter("speeds", "Speed of each square, left to right", ParameterUnit.Speed, [3, 2, 1.5, 1, 0.8], 0.5, 20, 1, 16),
             new ExperimentParameter("power", "Power of every square", ParameterUnit.Power, [100], 1, 100),
             new ExperimentParameter("squareMm", "Side of each square", ParameterUnit.Millimetres, [25], 5, 50),
         ],
@@ -25,6 +31,7 @@ public static class CuttingThroughExperiment
                 "Cut squares in plywood",
                 "A piece of 1/8 inch plywood, flat and held down",
                 [
+                    SafetyLine,
                     "Put the plywood on the table at the front left, with room under it so a piece can drop out.",
                     "Send the job and press Start on the laser.",
                 ],
@@ -33,7 +40,7 @@ public static class CuttingThroughExperiment
                     "When it is done, lift the plywood gently. Count from the left which squares fall out. Tell Chris the number of the first square that fell out.",
                 ],
                 Build,
-                ["If the plywood catches fire, press Stop on the laser and tell Chris."],
+                ["If the plywood catches fire, press Stop on the laser. " + FireResponse],
                 "Squares to the right of the first one that falls out should all fall out too. If one does not, the plywood varies; try again elsewhere."),
         ]);
 
