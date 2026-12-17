@@ -13,6 +13,10 @@ namespace MercuryLaser.Tests.Support;
 /// It follows the head through the job the way the laser would, and throws
 /// <see cref="InvalidDataException"/> on anything malformed: an unknown byte, a row whose
 /// run-length data does not add up, or a row not followed by a matching head move.
+///
+/// Only the PR straight after a row belongs to the row. Any other relative move is travel
+/// with the laser off, so the experimental forms read the same way as the old driver's:
+/// PR0,n between rows, PR0,-n going up, and PR-w,n going back and down in one move.
 /// </summary>
 internal static class JobDecoder
 {

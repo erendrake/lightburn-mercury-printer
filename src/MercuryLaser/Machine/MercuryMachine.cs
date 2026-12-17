@@ -57,4 +57,12 @@ public static class MercuryMachine
         int px = (mm * dpi * 1000 / 2540 + 5) / 10;
         return (px + 7) >> 3;
     }
+
+    /// <summary>
+    /// <see cref="RasterPadBytes(int, int)"/> multiplied by <paramref name="scale"/>, rounded
+    /// (halves to even, as <see cref="Math.Round(double)"/> does), and never below one byte.
+    /// A scale of 1.0 gives the driver's padding exactly. For the shorter run-up experiment.
+    /// </summary>
+    public static int RasterPadBytes(int speedTenths, int dpi, double scale) =>
+        Math.Max(1, (int)Math.Round(RasterPadBytes(speedTenths, dpi) * scale));
 }

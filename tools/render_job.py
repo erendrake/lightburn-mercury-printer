@@ -9,6 +9,11 @@ this independent reader, and look at the picture. It also validates every
 engraved row (length, run-length coding, terminator, matching head move).
 "bad 0" in the summary means every row checked out.
 
+Between rows any relative move is travel with the laser off: PR0,1; (down a row),
+PR0,<n>; (every n-th row), PR0,-1; (bottom up), and PR-<w>,<n>; (back to the left
+and down in one move, for rows that all run left to right). Only the PR straight
+after a row has to match the row.
+
 Format notes: docs/job-format.md
 """
 import re

@@ -265,3 +265,31 @@ drawing:
 5. The vector-only start sequence (section 7, second form).
 6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
 7. DPIs other than 500.
+
+## 12. Experimental forms
+
+Row forms for the fill experiments, chosen with `JobOptions` (in
+`src/MercuryLaser/Machine`). Each one defaults to the old driver's form, so a job
+written with default options is the same, byte for byte, as before
+(`CapturedJobTests`). They only change engraved areas, never cuts.
+
+Markers used only in this table:
+
+- **[verified form]** every command it writes is a form seen in the capture
+- **[code-shaped]** built from forms in the capture, in an order the capture does not show
+- **[code formula]** the driver's own formula with one factor added
+- **[guess]** a natural form; how the driver does it is not traced
+- **[not run]** no job using it has run on the laser
+
+| Option | Default | What changes | Marker |
+|---|---|---|---|
+| `OneDirection` | off | Every row runs left to right. After a row's `PR<w>,0;` the head comes back and down in one move, laser off, `PR-<w>,<step>;` for rows of the same width (in general `PR<next row start - x>,<dy>;`). After an area's last row there is no return move: the head stays at that row's right end. | [code-shaped: the combined move `PR120,501;` is verified in the capture] [not run] |
+| `RowStep` | 1 | 2 or 4 sends rows 0, step, 2 x step, ... of the picture, each at full detail along X, with `PR0,<step>;` between them. Anything else is refused. | [verified form: moves of more than one row are the capture's blank-band skip] [not run] |
+| `BottomUp` | off | The same rows as top down (with the same `RowStep`), sent last to first, with `PR0,-<step>;` between them. The driver's INI lists `DIR_BU`, but how it writes it is not traced. If the laser refuses a negative row step the area may come out squashed. | [guess] [not run] |
+| `RunUpScale` | 1.0 | Padding bytes on each side of a row = `max(1, round(bytes x scale))`, with `bytes` from the run-up formula in section 6. Halves round to even (.NET `Math.Round`): 18 bytes at 0.25 gives 4. 0.25 to 1.0; anything else is refused. The row's burning pixels stay where they were; only the blank margin shrinks, and the X offset keeps the full 24 mm, so rows stay on the table. | [code formula] [not run] |
+
+Options combine. With `OneDirection` and `BottomUp` the return is `PR-<w>,-<step>;`.
+
+Both decoders (`tests/MercuryLaser.Tests/Support/JobDecoder.cs` and
+`tools/render_job.py`) read these forms without special cases: only the `PR`
+straight after a row belongs to the row, and every other relative move is travel.

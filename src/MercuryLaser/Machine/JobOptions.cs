@@ -14,4 +14,33 @@ public sealed record JobOptions
     /// 65535 is all 16 pens on, as the old driver writes it.
     /// </summary>
     public int AirMask { get; init; } = 65535;
+
+    /// <summary>
+    /// Every engraved row runs left to right. After a row the head comes back and down in
+    /// one combined move, laser off, the form the capture uses to skip blank bands. After an
+    /// area's last row the head stays at that row's right end. False: each row starts from
+    /// the end nearer the head, as the old driver does.
+    /// </summary>
+    public bool OneDirection { get; init; }
+
+    /// <summary>
+    /// Send every row (1), every second row (2) or every fourth row (4) of a picture, at
+    /// full detail along X. The head moves down this many rows between rows sent. Any
+    /// other value is refused by <see cref="JobWriter"/>.
+    /// </summary>
+    public int RowStep { get; init; } = 1;
+
+    /// <summary>
+    /// Send a picture's rows from the last to the first, moving up between rows. The rows
+    /// sent are the same as top down. How the old driver writes bottom up is not known;
+    /// this form is a guess.
+    /// </summary>
+    public bool BottomUp { get; init; }
+
+    /// <summary>
+    /// Multiplies the run-up padding on each side of an engraved row, 0.25 to 1.0. The
+    /// result is rounded and never below one byte. Values outside the range are refused
+    /// by <see cref="JobWriter"/>.
+    /// </summary>
+    public double RunUpScale { get; init; } = 1.0;
 }
