@@ -15,7 +15,7 @@ public static class GrayRampExperiment
     /// <summary>
     /// The lowest power that still gives ten different levels. Band n is 11 x n x top / 100
     /// (whole numbers), so the steps stay apart while 11 x top / 100 is at least 1, that is
-    /// top at least 10. top = (power x 199 + 50) / 100 is 10 at power 5 and 9 at power 4.
+    /// top at least 10. top = (power x 199 + 50) / 100 is 10 at power 5 and 8 at power 4.
     /// </summary>
     public const int MinPower = 5;
 
@@ -42,7 +42,9 @@ public static class GrayRampExperiment
         "the same ESC*b<n>W run-length framing, with the 2-byte length a pixel count; padding of the black-and-white padding in bytes times 8 pixels; " +
         "the move after a row equal to the pixel count; a right-to-left row as the bytes reversed. " +
         "white = 0 is a guess: band 1 (level 0) is sent as blank and the run-up margins are level 0 too. " +
-        "If the dark end comes out light, the scale is inverted: band 1 and the margins would then burn hardest, so dad is told to press Stop if the first band or anything outside the bands burns. " +
+        "Dad is told to press Stop if the first band or anything outside the bands burns. A burning first band has two causes, told apart under a loupe even on a stopped strip. " +
+        "(1) The scale is inverted (the dark end comes out light): the run-up margins either side of the bands burn too, and band 1 is solid. " +
+        "(2) Mirrored right-to-left rows (cause (b) below): the margins stay clean, band 1 burns on every second row only, and the far right band is light on every second row. " +
         "Outcomes: deeper toward the right = the premise holds. A jumbled pattern = the row layout guess is wrong. An error on the panel = ESC %D refused in this form. " +
         "All one depth has two causes. (a) The levels are read as on or off: every row is the same under a loupe. " +
         "(b) The laser does not want right-to-left rows reversed, so every second row is mirrored and band n alternates between 11n and 11(9-n): " +

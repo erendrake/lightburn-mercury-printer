@@ -100,6 +100,10 @@ public class ChrisAsksExperimentsTests
         Assert.Contains("inverted", e.ForChris);
         Assert.Contains("ESC %D", e.ForChris);
         Assert.Contains("loupe", e.ForChris);
+        // A burning first band: both readings, and how to tell them apart.
+        Assert.Contains("A burning first band has two causes", e.ForChris);
+        Assert.Contains("margins either side of the bands burn too, and band 1 is solid", e.ForChris);
+        Assert.Contains("the margins stay clean, band 1 burns on every second row only, and the far right band is light on every second row", e.ForChris);
         Assert.Contains("11(9-n)", e.ForChris);
         Assert.Contains("absolute", e.ForChris);
         Assert.Contains("never the gray levels", e.ForChris);
@@ -168,10 +172,12 @@ public class ChrisAsksExperimentsTests
         }
 
         // The picture agrees with the job: the burned pixels span the same box.
-        (int left, _, int right, _) = JobDecoder.Decode(job.Bytes).EngravedBounds(1);
+        (int left, int top, int right, int bottom) = JobDecoder.Decode(job.Bytes).EngravedBounds(1);
         int xOffset = MercuryMachine.XOffset(500);
         Assert.InRange(Mm(left - xOffset, 500), 34.9, 35.1);
         Assert.InRange(Mm(right + 1 - xOffset, 500), 79.9, 80.1);
+        Assert.InRange(Mm(top, 500), 369.9, 370.1);
+        Assert.InRange(Mm(bottom + 1, 500), 389.9, 390.1);
     }
 
     [Fact]
