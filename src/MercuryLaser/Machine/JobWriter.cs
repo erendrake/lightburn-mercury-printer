@@ -17,13 +17,15 @@ public sealed class JobWriter
     private readonly IReadOnlyList<PenSetting> _pens;
     private readonly int _dpi;
     private readonly int _xOffset;
+    private readonly JobOptions _options;
 
     private int _headX, _headY;        // head position, machine pixels
     private int _currentPen;
     private bool _rasterStarted, _vectorStarted, _finished;
 
     /// <param name="pens">Settings for pen 1, 2, ... Pens not listed are sent with zero power.</param>
-    public JobWriter(int dpi, string name, IReadOnlyList<PenSetting> pens)
+    /// <param name="options">How to write the job. Null means <see cref="JobOptions.Default"/>.</param>
+    public JobWriter(int dpi, string name, IReadOnlyList<PenSetting> pens, JobOptions? options = null)
     {
         if (!MercuryMachine.DpiChoices.Contains(dpi))
             throw new ArgumentException($"DPI must be one of {string.Join(", ", MercuryMachine.DpiChoices)}.");
@@ -32,6 +34,7 @@ public sealed class JobWriter
 
         _dpi = dpi;
         _pens = pens;
+        _options = options ?? JobOptions.Default;
         _xOffset = MercuryMachine.XOffset(dpi);
         WriteHeader(name);
     }
@@ -127,7 +130,7 @@ public sealed class JobWriter
             PenSetting pen = i < _pens.Count ? _pens[i] : PenSetting.Unused;
             Ascii($"VS{pen.SpeedTenths};FS{pen.PowerPercent};");
         }
-        Ascii($"RS65535;PIAuto;IP0,0,2032,2032;SC0,{_dpi},0,{_dpi};");
+        Ascii($"RS{_options.AirMask};PIAuto;IP0,0,2032,2032;SC0,{_dpi},0,{_dpi};");
     }
 
     private void StartRaster(int pen, int rowLeft, int y)

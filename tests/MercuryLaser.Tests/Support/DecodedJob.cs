@@ -17,6 +17,9 @@ internal sealed class DecodedJob
     /// </summary>
     public List<string> Commands { get; } = [];
 
+    /// <summary>The <c>RS</c> value from the header.</summary>
+    public int AirMask { get; set; }
+
     public List<DecodedRow> Rows { get; } = [];
     public List<CutSegment> Cuts { get; } = [];
 

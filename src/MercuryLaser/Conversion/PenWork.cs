@@ -27,6 +27,9 @@ public sealed class PenWork
 
     public int Passes { get; init; } = 1;
 
+    /// <summary>Whether the air assist runs while this pen engraves. On unless an experiment turns it off.</summary>
+    public bool AirWhileEngraving { get; init; } = true;
+
     /// <summary>The layer's or pen's color, shown next to it in the window. Null if unknown.</summary>
     public Rgb? Color { get; init; }
 

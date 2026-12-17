@@ -61,8 +61,10 @@ ESC%NUntitled-1 ESC IN; VS500;FS50; (x16) RS65535;PIAuto;IP0,0,2032,2032;SC0,500
 - `VS` = speed, `FS` = power. Driver UI speed 50.0 gives `VS500`, power 50 gives
   `FS50`, so speed is in 0.1% steps and power in whole percent. [verified for the
   default values only]
-- `RS65535` with default settings. It is a per-pen bit mask; most likely the "air
-  assist (raster)" checkbox. [inferred]
+- `RS65535` with default settings. It is the sum of `2^(pen-1)` over the pens with
+  "air while engraving" on [code, from the driver's header writer at 0x410c5f].
+  Ours writes it from `PenWork.AirWhileEngraving` (default all on). Whether the
+  laser obeys it is open until experiment 7.
 - `PIAuto;` when PPI is on Auto. `PI<number>;` for a PPI between 30 and 1500.
   [code for the numeric form]
 
@@ -238,7 +240,7 @@ drawing:
 | Unused pens in the header | defaults, `VS500;FS50;` | `VS500;FS0;` (zero power) |
 | End-of-job park | to the page's right edge, top (`PR4001,-248;` in the capture) | 10 mm right of the work, top, if `parkTopRight` is on |
 | PPI | Auto or a number | always `PIAuto;` |
-| `RS` | from checkboxes | always `RS65535;` |
+| `RS` | from checkboxes | from `PenWork.AirWhileEngraving`, default all on (`RS65535;`) |
 
 **What the capture cannot tell us**, because it does not contain it:
 
@@ -259,7 +261,7 @@ drawing:
    with different settings came out different, and the order was as expected.
 3. `VS` / `FS` values other than the defaults: they work (item 2). Whether the
    units are exactly 0.1% and 1% has not been measured.
-4. Meaning of `RS`.
+4. Whether the laser obeys `RS` (the mask is known from the driver code; experiment 7 tests it).
 5. The vector-only start sequence (section 7, second form).
 6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
 7. DPIs other than 500.

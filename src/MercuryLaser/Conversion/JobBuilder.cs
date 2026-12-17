@@ -20,9 +20,13 @@ public static class JobBuilder
     /// <param name="allowMove">Whether the moveTopLeftTo settings may reposition the drawing.</param>
     /// <param name="readAs">One line on how the file was read. In the report, but not a warning.</param>
     /// <param name="units">The units to write speeds and sizes in. Null means mm/s and mm. The job is the same either way.</param>
+    /// <param name="options">
+    /// How to write the job. Null means <see cref="JobOptions.Default"/>. When any pen has air off,
+    /// the air mask comes from the pens and <see cref="JobOptions.AirMask"/> is not used.
+    /// </param>
     public static LaserJob Build(LaserSettings settings, string name, IReadOnlyList<PenWork> pens,
                                  IReadOnlyList<string> notes, bool allowMove, string? readAs = null,
-                                 DisplayUnits? units = null)
+                                 DisplayUnits? units = null, JobOptions? options = null)
     {
         DisplayUnits shown = units ?? DisplayUnits.Default;
         DistanceUnit distance = shown.Distance;
@@ -47,7 +51,17 @@ public static class JobBuilder
         }
 
         List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();
-        JobWriter job = new(settings.Dpi, name, penTable);
+        JobOptions written = options ?? JobOptions.Default;
+        if (pens.Any(p => !p.AirWhileEngraving))
+        {
+            int mask = 65535;
+            for (int i = 0; i < pens.Count; i++)
+            {
+                if (!pens[i].AirWhileEngraving) mask &= ~(1 << i);
+            }
+            written = written with { AirMask = mask };
+        }
+        JobWriter job = new(settings.Dpi, name, penTable, written);
         List<List<string>> workDone = pens.Select(_ => new List<string>()).ToList();
 
         for (int i = 0; i < pens.Count; i++)

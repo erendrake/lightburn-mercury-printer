@@ -83,7 +83,10 @@ internal static class JobDecoder
                     x += dx;
                     y += dy;
                     break;
-                case "PR" or "PU" or "PD" or "IN" or "RS" or "PI" or "IP" or "SC" or "PG":
+                case "RS":
+                    decoded.AirMask = int.Parse(args);
+                    break;
+                case "PR" or "PU" or "PD" or "IN" or "PI" or "IP" or "SC" or "PG":
                     break;
                 default:
                     throw new InvalidDataException($"Unknown command \"{command}\".");
