@@ -8,7 +8,7 @@ namespace MercuryLaser.Cli;
 /// `mercury experiment`: lists the experiments or writes the job files of one. It only
 /// ever writes .prn files; sending is done from the Experiments window.
 /// </summary>
-internal static class ExperimentCommand
+public static class ExperimentCommand
 {
     /// <summary>Lists every experiment with its settings.</summary>
     public static int List(ExperimentOverrides overrides)
@@ -29,12 +29,18 @@ internal static class ExperimentCommand
         return 0;
     }
 
-    /// <summary>Writes the job file of one step, or of every step that sends something.</summary>
-    public static int Write(LaserSettings settings, ExperimentOverrides overrides, string numberText, string? stepText, string? outputPath)
+    /// <summary>Writes the job file of one step, or of every step that sends something. Files go in <paramref name="folder"/>.</summary>
+    public static int Write(LaserSettings settings, ExperimentOverrides overrides, string numberText, string? stepText, string? outputPath, string folder = ".")
     {
-        PrintProblems(overrides);
         if (!int.TryParse(numberText, out int number)) throw new InvalidOperationException($"\"{numberText}\" is not an experiment number. Use `mercury experiment list` to see them.");
-        Experiment experiment = ExperimentCatalog.Get(number);
+        PrintProblems(overrides);
+        return Write(settings, overrides, ExperimentCatalog.Get(number), stepText, outputPath, folder);
+    }
+
+    /// <summary>The same for an experiment already in hand (the catalog's, or one built for a test).</summary>
+    public static int Write(LaserSettings settings, ExperimentOverrides overrides, Experiment experiment, string? stepText, string? outputPath, string folder = ".")
+    {
+        int number = experiment.Number;
         ExperimentValues values = overrides.ValuesFor(experiment);
         ExperimentContext context = new(settings, values);
 
@@ -74,10 +80,10 @@ internal static class ExperimentCommand
             }
 
             LaserJob job = step.Build(context);
-            foreach (string warning in JobLimitCheck.Warnings(job, overrides.Limits)) Console.WriteLine(warning);
-            string path = outputPath ?? $"E{number}S{s}.prn";
+            string path = outputPath ?? Path.Combine(folder, $"E{number}S{s}.prn");
             File.WriteAllBytes(path, job.Bytes);
             Console.WriteLine($"Step {s}: {step.Title}");
+            foreach (string warning in JobLimitCheck.Warnings(job, overrides.Limits)) Console.WriteLine(warning);
             Console.WriteLine(job.Report);
             if (step.ForChris.Length > 0) Console.WriteLine($"For Chris: {step.ForChris}");
             Console.WriteLine($"Wrote {path} ({job.Bytes.Length:N0} bytes).");

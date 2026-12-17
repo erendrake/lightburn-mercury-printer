@@ -1,6 +1,8 @@
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
+using MercuryLaser.Geometry;
+using MercuryLaser.Machine;
 
 namespace MercuryLaser.Tests.Experiments;
 
@@ -26,5 +28,54 @@ public sealed class JobLimitCheckTests
 
         Assert.Contains(warnings, w => w.StartsWith("This step runs at speed ") && w.EndsWith(", above the limit of 0.1 in experiments.json."));
         Assert.Contains(warnings, w => w.StartsWith("This step runs at power ") && w.EndsWith(", above the limit of 1 in experiments.json."));
+    }
+
+    // Pen 1 runs at speed 95 and power 90; pen 2 at speed 40, power 20. Unused header pens are speed 50, power 0.
+    private static LaserJob TwoPens(int speed1, int power1, bool selectPen1, bool fill = false)
+    {
+        JobWriter writer = new(250, "T", [new PenSetting(speed1, power1), new PenSetting(400, 20)]);
+        if (fill) writer.FillRect(2, 100, 100, 80, 80);
+        else writer.CutPath(2, [new PixelPoint(100, 100), new PixelPoint(300, 100)]);
+        if (selectPen1)
+        {
+            if (fill) writer.FillRect(1, 400, 100, 80, 80);
+            else writer.CutPath(1, [new PixelPoint(100, 200), new PixelPoint(300, 200)]);
+        }
+
+        return new LaserJob(writer.Finish(null), "");
+    }
+
+    [Fact]
+    public void A_pen_over_the_speed_limit_that_is_never_selected_is_ignored()
+    {
+        Assert.Empty(JobLimitCheck.Warnings(TwoPens(950, 10, selectPen1: false), new ExperimentLimits()));
+    }
+
+    [Fact]
+    public void A_selected_pen_over_the_speed_limit_is_named_exactly()
+    {
+        Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json."],
+            JobLimitCheck.Warnings(TwoPens(950, 10, selectPen1: true), new ExperimentLimits()));
+    }
+
+    [Fact]
+    public void A_pen_over_the_power_limit_that_is_never_selected_is_ignored()
+    {
+        Assert.Empty(JobLimitCheck.Warnings(TwoPens(500, 90, selectPen1: false), new ExperimentLimits(MaxPower: 50)));
+    }
+
+    [Fact]
+    public void A_selected_pen_over_the_power_limit_is_named_exactly()
+    {
+        Assert.Equal(["This step runs at power 90, above the limit of 50 in experiments.json."],
+            JobLimitCheck.Warnings(TwoPens(500, 90, selectPen1: true), new ExperimentLimits(MaxPower: 50)));
+    }
+
+    [Fact]
+    public void Engraved_rows_are_skipped_so_a_fill_job_is_read_correctly()
+    {
+        Assert.Empty(JobLimitCheck.Warnings(TwoPens(950, 10, selectPen1: false, fill: true), new ExperimentLimits()));
+        Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json."],
+            JobLimitCheck.Warnings(TwoPens(950, 10, selectPen1: true, fill: true), new ExperimentLimits()));
     }
 }

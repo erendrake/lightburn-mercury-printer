@@ -105,17 +105,16 @@ public static class Program
                     return 2;
                 }
 
-                string? first = args.Length > 1 && !args[1].StartsWith('-') ? args[1] : null;
-                if (first is null)
+                List<string> words = Positionals(args);
+                if (words.Count == 0 || words.Count > 2 || (words[0] == "list" && words.Count > 1))
                 {
                     Console.WriteLine(Usage);
                     return 2;
                 }
 
                 ExperimentOverrides overrides = ExperimentOverrides.Load(null);
-                if (first == "list") return ExperimentCommand.List(overrides);
-                string? step = args.Length > 2 && !args[2].StartsWith('-') ? args[2] : null;
-                return ExperimentCommand.Write(LoadSettings(args), overrides, first, step, outputPath);
+                if (words[0] == "list") return ExperimentCommand.List(overrides);
+                return ExperimentCommand.Write(LoadSettings(args), overrides, words[0], words.Count > 1 ? words[1] : null, outputPath);
             }
             case "lightburn":
                 ShowWhatLightBurnHasOpen(LoadSettings(args));
@@ -258,6 +257,19 @@ public static class Program
         LaserSettings settings = LaserSettings.Load(configPath);
         if (configPath is null) LocalState.Load().ApplyTo(settings);
         return settings;
+    }
+
+    /// <summary>The words after the command that are not options or option values, wherever they stand.</summary>
+    private static List<string> Positionals(string[] args)
+    {
+        List<string> words = new();
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] is "--config" or "-o") i++;
+            else if (!args[i].StartsWith('-')) words.Add(args[i]);
+        }
+
+        return words;
     }
 
     /// <summary>The value that follows a named option, or null if the option is not there.</summary>
