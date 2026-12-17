@@ -19,6 +19,12 @@ public static class GrayRampExperiment
     /// </summary>
     public const int MinPower = 5;
 
+    /// <summary>
+    /// The first setup line of every step in the guessed 3D mode form (here and in experiment 25's
+    /// step 2): nothing of it has run, so it waits for a capture from the old PC.
+    /// </summary>
+    public const string WaitForCapture = "Wait until Chris has the capture from the old PC and says to go ahead. Do not run this before then.";
+
     private const int Bands = 10;
     private const double BandMm = 5;
     private const double HeightMm = 20;
@@ -61,7 +67,7 @@ public static class GrayRampExperiment
                 "Ten shades on wood",
                 "A piece of scrap wood, flat and held down",
                 [
-                    "Wait until Chris has the capture from the old PC and says to go ahead. Do not run this before then.",
+                    WaitForCapture,
                     "Put the wood on the table at the front left.",
                 ],
                 [

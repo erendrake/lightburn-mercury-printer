@@ -3,6 +3,8 @@ using System.Windows.Forms;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
+using MercuryLaser.Experiments.Catalog;
+using MercuryLaser.Geometry;
 using MercuryLaser.Sending;
 
 namespace LaserSend;
@@ -18,7 +20,8 @@ namespace LaserSend;
 /// anything wrong with that file shows in an amber strip at the top.
 ///
 /// Before sending, the job is checked against the limits in experiments.json and refused if
-/// it goes past them. Sending the very same job twice in a row asks first, as the main
+/// it goes past them. The stamp test (experiment 25) shows its own boxes under the step's
+/// title (<see cref="StampFields"/>); changing one builds the step's job and picture again. Sending the very same job twice in a row asks first, as the main
 /// window does, also after the window was closed and opened again. Every send goes through
 /// <see cref="JobSendRunner"/> into the same logs.
 /// </summary>
@@ -32,6 +35,7 @@ internal sealed class ExperimentsForm : Form
     private const int WidestPicture = 560;
     private const int PictureShareOfWidthPercent = 38;
     private const int StepButtonWidth = 170;
+    private const string FontNotHere = "That font is not on this PC, so the standard one is used.";
 
     // ---- the bar across the top ----
     private readonly ComboBox _picker = new()
@@ -50,6 +54,7 @@ internal sealed class ExperimentsForm : Form
         Dock = DockStyle.Fill, ReadOnly = true, BorderStyle = BorderStyle.None, DetectUrls = false,
         ScrollBars = RichTextBoxScrollBars.Vertical, TabStop = false,
     };
+    private readonly StampFields _stampFields = new() { Visible = false };
 
     // ---- the picture ----
     private readonly JobPictureView _picture = new() { Dock = DockStyle.Top, Height = 280 };
@@ -121,6 +126,7 @@ internal sealed class ExperimentsForm : Form
         // edges in reverse order of adding.
         Panel stepArea = new() { Dock = DockStyle.Fill };
         stepArea.Controls.Add(_sheet);
+        stepArea.Controls.Add(_stampFields);
         stepArea.Controls.Add(_stepTitle);
         stepArea.Controls.Add(_heading);
 
@@ -161,6 +167,7 @@ internal sealed class ExperimentsForm : Form
         _back.Click += (_, _) => MoveTo(_stepIndex - 1);
         _next.Click += (_, _) => MoveTo(_stepIndex + 1);
         _send.Click += async (_, _) => await SendAsync();
+        _stampFields.Changed += (_, _) => ShowStep();
         Load += (_, _) =>
         {
             _picker.SelectedIndex = ExperimentMenu.Selectable(_entries, 0, -1);
@@ -222,6 +229,8 @@ internal sealed class ExperimentsForm : Form
         _settings = null;
         _canSend = false;
         _send.Text = step.Build is null ? "Nothing to send for this step" : $"Send step {_stepIndex + 1} to laser";
+        bool stamp = experiment.Number == StampExperiment.Number;
+        _stampFields.Visible = stamp;
 
         try
         {
@@ -238,7 +247,9 @@ internal sealed class ExperimentsForm : Form
             {
                 LaserSettings settings = LaserSettings.Load(null);
                 _state.ApplyTo(settings);       // where the laser is and the bed size, if set on the Settings page
-                LaserJob job = step.BuildJob(new ExperimentContext(settings, _overrides.ValuesFor(experiment)));
+                ExperimentValues values = _overrides.ValuesFor(experiment);
+                StampInput? stampInput = stamp ? StampFromFields(settings, values) : null;
+                LaserJob job = step.BuildJob(new ExperimentContext(settings, values, stampInput));
                 _settings = settings;
                 _job = job;
                 _picture.ShowPicture(PenPalette.FillIn(job.Picture));      // no picture: the empty table
@@ -246,9 +257,10 @@ internal sealed class ExperimentsForm : Form
 
                 string? refusal = ExperimentSendCheck.LimitRefusal(job, _overrides.Limits);
                 string? notReady = SendReadiness.NotReadyStatus(settings);
-                if (refusal is not null) ShowStatus(refusal, MessageKind.Error);
-                else if (notReady is not null) ShowStatus(notReady + " Close this window first.", MessageKind.Warning);
-                else ShowStatus($"Ready. Do the setup, then click Send step {_stepIndex + 1} to laser.", MessageKind.Ready);
+                string fontNote = stamp && !StampDrawing.IsInstalled(_stampFields.FontName) ? FontNotHere + " " : "";
+                if (refusal is not null) ShowStatus(fontNote + refusal, MessageKind.Error);
+                else if (notReady is not null) ShowStatus(fontNote + notReady + " Close this window first.", MessageKind.Warning);
+                else ShowStatus($"{fontNote}Ready. Do the setup, then click Send step {_stepIndex + 1} to laser.", MessageKind.Ready);
                 _canSend = refusal is null && notReady is null;
             }
         }
@@ -267,6 +279,17 @@ internal sealed class ExperimentsForm : Form
 
         UpdateButtons();
         KeepFocusOffSend();
+    }
+
+    /// <summary>
+    /// The stamp from the boxes, drawn at the job's resolution with the margin and ring from the
+    /// experiment's values. Empty text is refused here, before anything is drawn.
+    /// </summary>
+    private StampInput StampFromFields(LaserSettings settings, ExperimentValues values)
+    {
+        if (_stampFields.StampText.Length == 0) throw new InvalidOperationException(StampArtwork.EmptyTextMessage);
+        MonoBitmap standing = StampDrawing.Draw(_stampFields.StampText, _stampFields.FontName, settings.Dpi, values.One("marginMm"), values.One("ringMm"));
+        return new StampInput(standing, _stampFields.AngleDegrees, _stampFields.DepthMm, _stampFields.Mirror);
     }
 
     /// <summary>
@@ -376,6 +399,7 @@ internal sealed class ExperimentsForm : Form
     {
         int steps = _experiment?.Steps.Count ?? 0;
         _picker.Enabled = !_sending;
+        _stampFields.Enabled = !_sending;
         _back.Enabled = !_sending && _stepIndex > 0;
         _next.Enabled = !_sending && _stepIndex < steps - 1;
 

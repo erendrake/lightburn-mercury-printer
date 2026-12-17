@@ -26,6 +26,7 @@ public static class ExperimentCatalog
         RowSpacingExperiment.Create(),
         BottomUpExperiment.Create(),
         GrayRampExperiment.Create(),
+        StampExperiment.Create(),
     };
 
     /// <summary>The experiment with this number.</summary>
