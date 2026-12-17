@@ -530,3 +530,27 @@ Content:
   - `dotnet test tests/MercuryLaser.Tests`: all pass; note the count
   - In `$TMPDIR`: `mercury make`, `mercury convert lightburnTestFiles/SimpleShaleTestFile.lbrn2`, and `mercury experiment <n>` for every n; `python tools/render_job.py` on every `.prn`: every summary `bad 0`
 - [ ] **Step 3: Commit** `Docs: the experiments window`
+
+---
+
+## Stage 5: pictures (Chris, 2026-12-17: at the end of this build)
+
+### Task 18: Picture experiments
+
+**Precondition:** the picture-engraving work (branch `worktree-bitmap-engraving-handoff`: `Imaging/GrayImage`, `Imaging/PngDecoder`, `Imaging/ImageRasterizer`, `DitherMethod`, `Conversion/PlacedImage`, `PenWork.Images`) is merged into `main`. If it is not, stop before this task and report; do not copy code from that branch.
+
+**Files:**
+- Merge `main` into this branch (`git merge main`), resolving conflicts in favor of both sides' intent.
+- Create: `src/MercuryLaser/Experiments/Catalog/PictureDotsExperiment.cs` (26)
+- Modify: `ResolutionExperiment.cs` (8), `RowDirectionExperiment.cs` (13)
+- Test: `tests/MercuryLaser.Tests/Experiments/PictureExperimentsTests.cs`
+
+Content (from `docs/superpowers/notes/2026-12-17-picture-engraving-for-experiments.md`):
+- **26 A picture as dots.** Group `FillSettings`. `power` [40], `speed` [50]. A gray ramp (10 steps, white to black) plus a simple face made in code, about 40 x 30 mm, four times side by side, one pen each, dithered Stucki, Jarvis, Atkinson, Ordered, at 250 DPI. Step 2: `method` parameter (default Stucki; 0 to 3 index into those four) at 500 DPI.
+- **8** gains a 50 x 10 mm Stucki ramp (10 steps) in each DPI job. Watch for: the first step that looks fully dark.
+- **13** gains a 15 x 15 mm mid-gray (128) Stucki patch beside the bars in both steps. Watch for: faint double image or vertical streaks in the both-ways patch.
+
+- [ ] **Step 1: Write the failing tests:** `Experiment_26_has_four_patches_on_four_pens_at_250`, `Experiment_26_step_2_runs_at_500`, `Experiment_8_jobs_include_a_ramp`, `Experiment_13_jobs_include_a_gray_patch`.
+- [ ] **Step 2: Run, expect failure.** - [ ] **Step 3: Implement.** - [ ] **Step 4: Run all tests; render 26 with `render_job.py ... 1`, `bad 0`.**
+- [ ] **Step 5: Docs:** add 26 and the additions to `docs/testing.md`'s experiments table and the spec's catalog.
+- [ ] **Step 6: Commit** `Experiments: pictures as dots (26), ramps in 8 and 13`
