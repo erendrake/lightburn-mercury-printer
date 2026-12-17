@@ -42,6 +42,7 @@ Two things shape everything below:
 
 ## Non-goals
 
+- A focus experiment and a rotary experiment (Chris: no rotary attachment, focus not needed).
 - Recording results (Chris is on the phone).
 - Defining new *kinds* of experiment without a build. Numbers yes, kinds no.
 - PPI values (the `ESC *U` / `ESC *M` numbers for a set PPI are not traced).
@@ -92,7 +93,7 @@ Two things shape everything below:
   cannot produce use `JobWriter`'s experiment options (next section) and build
   their own `JobPicture`.
 - Job names: `E<n>S<m>` plus a short word (`E8S2AirOff`), so the panel shows
-  something dad can read out. Experiment 22 deliberately uses long names.
+  something dad can read out. Experiment 21 deliberately uses long names.
 - Placement: work sits near the front-left corner (dad's LightBurn origin, D53)
   unless the experiment is about position. Setup always says where, and the
   picture shows it.
@@ -128,10 +129,10 @@ approximately and flagged in the summary as experimental, not as faults.
 ### Changing numbers without a new build
 
 Each experiment declares its numbers as named parameters with defaults in code
-(e.g. experiment 12: `speeds`, `power`, `lineLengthMm`). An optional
+(e.g. experiment 10: `speeds`, `power`). An optional
 `experiments.json` beside `pattern.json` overrides them:
 
-    { "12": { "speeds": [2, 1.5, 1, 0.8], "power": 100 } }
+    { "10": { "speeds": [2, 1.5, 1, 0.8], "power": 100 } }
 
 - Chris copies it to dad's 64-bit PC over remote access (rule 2 allows remote
   access to that PC only). Dad closes and reopens the Experiments window.
@@ -174,7 +175,7 @@ Modal, same theme and text size as the main window.
 - Steps with no job show "Nothing to send for this step" where Send would be.
 - Send is disabled, with the main window's "Not ready to send ... Click
   Settings" wording, when the settings cannot reach the laser.
-- A step that repeats a send on purpose (experiment 15) says in its setup that
+- A step that repeats a send on purpose (experiment 12) says in its setup that
   the window will ask "send again?" and to click Yes.
 
 ### Sharing the send path
@@ -243,33 +244,30 @@ Risk is to the machine and material, not the person.
 11. **How wide is the cut?** The plywood or acrylic dad uses. A 50 mm square
     and a 50 mm hole. Measure the piece and the hole with calipers, or try the
     fit.
-12. **Where is the focus sharpest?** A long board propped at a slant (a
-    pencil under one end). One long scored line. Watch for: the thinnest point;
-    measure its distance from the raised end.
-13. **Same spot twice.** Cardboard. The same small job sent twice without
+12. **Same spot twice.** Cardboard. The same small job sent twice without
     moving anything. Single lines mean it lands exactly.
-14. **Corners.** Cardboard. A sharp star as few segments and as many tiny
+13. **Corners.** Cardboard. A sharp star as few segments and as many tiny
     segments. Steps 1 and 2: both stars, panel power ramp off, then on (the step
     spells out the panel menu; Chris fills the exact path from the manual before
     the build). Watch for: dark dots at corners; rounder corners with the ramp.
 
 **Group 3. Faster and cleaner engraving** (low risk, new row forms)
 
-15. **Rows one way vs both ways.** Wood. Thin engraved bars at three high
+14. **Rows one way vs both ways.** Wood. Thin engraved bars at three high
     speeds, both ways and one way only. Look at the edges with a magnifier for a
     sawtooth.
-16. **Shorter run-up.** Wood. Four squares at the fastest planned speed with
+15. **Shorter run-up.** Wood. Four squares at the fastest planned speed with
     run-up padding x 1.0, 0.75, 0.5, 0.25. Watch for darker or rounded edges.
-17. **Every other row.** Wood. Three squares, row step 1, 2, 4. Dad times each.
+16. **Every other row.** Wood. Three squares, row step 1, 2, 4. Dad times each.
     Lighter and faster, stripes at 4.
-18. **Bottom-up.** Wood. The same square top-down and bottom-up. Same picture,
+17. **Bottom-up.** Wood. The same square top-down and bottom-up. Same picture,
     not mirrored? Compare the haze. If squashed or on one line, the form is
     wrong.
 
 **Group 4. Only when Chris asks** (unknown commands, or the bed check cannot
 protect)
 
-19. **Start where the head is.** Scrap wood with a pencil cross. Dad moves the
+18. **Start where the head is.** Scrap wood with a pencil cross. Dad moves the
     head with the panel arrows until the red dot is on the cross. A tiny
     cut-only job with a relative start (`PU;PR`): a 20 mm outlined square whose
     corner is 30 mm right of and 30 mm in front of the head. No engraving, since
@@ -279,30 +277,23 @@ protect)
     the laser homes first, it lands 30 mm in from the home corner. The setup puts
     the cross at least 60 mm in from every edge of the material. Does it land on
     the cross, or near the home corner?
-20. **Change a setting partway through a job.** Cardboard. Two jobs: one pair
+19. **Change a setting partway through a job.** Cardboard. Two jobs: one pair
     re-sent mid-job, then a full block of 16. Square A faint, B or C dark tells
     which works.
-21. **A 17th setting.** Cardboard. 17 pairs in the header, a square on pen 17
+20. **A 17th setting.** Cardboard. 17 pairs in the header, a square on pen 17
     and one on pen 1.
-22. **Jobs kept in the laser's memory, and the name on the panel.** Cardboard.
+21. **Jobs kept in the laser's memory, and the name on the panel.** Cardboard.
     Send two small jobs with long names of known length without pressing Start.
     Are both listed? How much of each name shows? Run them from the panel, one
     twice.
-23. **Does the laser know arcs?** Cardboard, low power. A normal square, then
+22. **Does the laser know arcs?** Cardboard, low power. A normal square, then
     `CI` and `AR` probes, then the same arc as segments. Last in the job so a
     stop still leaves the square. If the panel shows an error: switch off and
     on.
-24. **3D mode gray ramp.** Wood. 10 bands at byte levels 0 to 100, pen FS50.
+23. **3D mode gray ramp.** Wood. 10 bands at byte levels 0 to 100, pen FS50.
     Marked: run only after Chris has a print-to-file capture of a gray ramp from
     the old VM, which may change the job before the build.
-25. **Rotary attachment.** Locked until Chris sets `diameterMm` for it in
-    `experiments.json` (there is no default), so it cannot run unless Chris knows
-    the attachment is there. Step 1, no send: is the attachment fitted and was
-    the laser switched on after fitting it (the table drops)? Step 2: a line the
-    full circumference and a 100 mm line along the cylinder. Page 440 mm by
-    diameter x pi; its own size rule (diameter 5 to 180 mm, as the driver
-    allows) in place of the table check.
-26. **A very large job.** Cardboard, no burn (`FS0`). About 20 MB of rows that
+24. **A very large job.** Cardboard, no burn (`FS0`). About 20 MB of rows that
     do not compress. Does the head sweep to the end? Last in the list.
 
 ### Command line
@@ -315,9 +306,8 @@ experiment's parameters and their current values.
 ### Tests
 
 - Every step of every experiment builds at the default settings, fits the
-  table (except 19, checked for size and for having no engraving or park
-  move, and 25, checked against its own rule), uses at most 16 pens (except
-  21), and decodes with `JobDecoder` with no faults.
+  table (except 18, checked for size and for having no engraving or park
+  move), uses at most 16 pens (except 20), and decodes with `JobDecoder` with no faults.
 - With `JobOptions` at defaults, every existing test and `CapturedJobTests` pass
   unchanged.
 - Each option decodes to what it promised (mask values, row order, row step,
@@ -346,9 +336,9 @@ experiment's parameters and their current values.
 
 One build ships, but the work is done in this order so each part is tested
 before the next leans on it: (1) shared send path, catalog types, window, and
-the override file, with experiments 1 to 14 (ordinary commands, plus the air
-mask); (2) `JobOptions` row forms and their decoder support, experiments 15 to
-18; (3) the Group 4 additions, experiments 19 to 26.
+the override file, with experiments 1 to 13 (ordinary commands, plus the air
+mask); (2) `JobOptions` row forms and their decoder support, experiments 14 to
+17; (3) the Group 4 additions, experiments 18 to 24.
 
 ## Left to the builder
 
@@ -357,7 +347,7 @@ names and spacing; class names for the shared send path and the options.
 
 ## Before the build ships
 
-- Experiment 14 needs the panel menu path for the power ramp from the Mercury
+- Experiment 13 needs the panel menu path for the power ramp from the Mercury
   manual (Chris).
-- Experiment 24 should wait for the VM capture; until then it ships with the
+- Experiment 23 should wait for the VM capture; until then it ships with the
   guessed form and its warning.
