@@ -15,10 +15,38 @@ public sealed class LbrnProject
     /// <summary>
     /// The names of the pages in the file, in order. LightBurn 2.2 files can hold several
     /// pages (the tabs along the bottom of its window). Files from before pages existed
-    /// have none listed, which means one page. The shapes of every page are read into the
-    /// layers together, so a project with more than one page must not be sent as it is.
+    /// have none listed, which means one page. Only the shapes of <see cref="Page"/> are
+    /// read into the layers.
     /// </summary>
     public IReadOnlyList<string> PageNames { get; init; } = [];
+
+    /// <summary>The page whose shapes were read, counting from 0.</summary>
+    public int Page { get; init; }
+
+    /// <summary>
+    /// The page that was showing in LightBurn when the file was saved, counting from 0. It is
+    /// the page read when none is asked for, and the only page the file's thumbnail shows.
+    /// </summary>
+    public int SavedPage { get; init; }
+
+    /// <summary>
+    /// False when the file lists pages in a way not seen in a real file, so it is not known
+    /// which shapes are on which page. All shapes are then read together, and a file with
+    /// more than one page must not be sent.
+    /// </summary>
+    public bool PageShapesKnown { get; init; } = true;
+
+    /// <summary>
+    /// LightBurn's Optimization Settings, "Cut inner shapes first". True when the file does
+    /// not say, which is LightBurn's default.
+    /// </summary>
+    public bool InnerShapesFirst { get; init; } = true;
+
+    /// <summary>
+    /// LightBurn's Optimization Settings, "Order by Layer". While it is on, inner shapes are only
+    /// put first inside each layer. True when the file does not say, which is LightBurn's default.
+    /// </summary>
+    public bool OrderByLayer { get; init; } = true;
 
     public bool MirrorX { get; init; }
     public bool MirrorY { get; init; }

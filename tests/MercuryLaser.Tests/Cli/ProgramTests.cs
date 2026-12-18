@@ -105,6 +105,33 @@ public sealed class ProgramTests : IDisposable
     }
 
     [Fact]
+    public void Page_chooses_which_page_of_a_LightBurn_file_is_converted()
+    {
+        string pageOne = InFolder("one.prn"), saved = InFolder("saved.prn");
+        string drawing = TestFiles.PathTo(TestFiles.ThreePageLightBurnProject);
+
+        Assert.Equal(0, Program.Main(["convert", drawing, "--page", "1", "-o", pageOne]));
+        Assert.Contains("page 1 of 3, \"Page 1\" only", _out.ToString());
+        Assert.Equal(0, Program.Main(["convert", drawing, "-o", saved]));
+        Assert.Contains("page 3 of 3, \"Hi Claude, here is a 3rd page\" only", _out.ToString());
+
+        Assert.NotEqual(File.ReadAllBytes(pageOne), File.ReadAllBytes(saved));
+    }
+
+    [Theory]
+    [InlineData("0", "Error: --page needs a page number, 1 for the first page. \"0\" is not one.")]
+    [InlineData("back", "Error: --page needs a page number, 1 for the first page. \"back\" is not one.")]
+    [InlineData("4", "Error: This LightBurn file has 3 pages (Page 1, Page 2, Hi Claude, here is a 3rd page). There is no page 4.")]
+    public void A_page_that_is_not_there_is_an_error_message(string page, string message)
+    {
+        string drawing = TestFiles.PathTo(TestFiles.ThreePageLightBurnProject);
+
+        Assert.Equal(1, Program.Main(["convert", drawing, "--page", page, "-o", InFolder("x.prn")]));
+        Assert.Equal(message, _error.ToString().Trim());
+        Assert.False(File.Exists(InFolder("x.prn")));
+    }
+
+    [Fact]
     public void A_file_we_cannot_read_is_an_error_message_and_exit_code_1_not_a_crash()
     {
         Assert.Equal(1, Program.Main(["convert", InFolder("drawing.svg")]));
@@ -307,5 +334,19 @@ public sealed class ProgramTests : IDisposable
 
         Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, null, null, _folder));
         Assert.Equal(["E900S2.prn"], Directory.GetFiles(_folder, "*.prn").Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Make_with_front_to_back_starts_at_the_front_of_the_pattern()
+    {
+        string usual = InFolder("usual.prn"), reversed = InFolder("reversed.prn");
+
+        Assert.Equal(0, Program.Main(["make", "-o", usual]));
+        Assert.Equal(0, Program.Main(["make", "--front-to-back", "-o", reversed]));
+
+        List<DecodedRow> usualRows = JobDecoder.Decode(File.ReadAllBytes(usual)).Rows;
+        List<DecodedRow> reversedRows = JobDecoder.Decode(File.ReadAllBytes(reversed)).Rows;
+        Assert.True(reversedRows[0].Y > usualRows[0].Y);
+        Assert.Equal(usualRows.Max(r => r.Y), reversedRows[0].Y);
     }
 }

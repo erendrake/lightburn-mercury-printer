@@ -28,7 +28,10 @@ public sealed class JobWriter
     private bool? _grayRows;                                            // null until the first fill call; then fixed, even if that call sent nothing
 
     /// <param name="pens">Settings for pen 1, 2, ... Pens not listed are sent with zero power.</param>
-    /// <param name="options">How to write the job. Null means <see cref="JobOptions.Default"/>.</param>
+    /// <param name="options">
+    /// How to write the job. Null means <see cref="JobOptions.Default"/>. Front-to-back engraving
+    /// (<see cref="EngraveOrder.FrontToBack"/>) is <see cref="JobOptions.BottomUp"/>; see <see cref="JobOptions.For"/>.
+    /// </param>
     public JobWriter(int dpi, string name, IReadOnlyList<PenSetting> pens, JobOptions? options = null)
     {
         if (!MercuryMachine.DpiChoices.Contains(dpi))
@@ -56,8 +59,8 @@ public sealed class JobWriter
     /// Engrave a 1-bit picture with its top-left corner at (left, top) in page pixels.
     /// Blank rows are skipped. Each row is sent only from its first to its last
     /// non-blank byte, plus run-up padding, in whichever direction is nearer for the head.
-    /// <see cref="JobOptions"/> can change that: rows in one direction only, every second
-    /// or fourth row, bottom to top, or shorter run-up.
+    /// Rows go top to bottom (back to front) by default. <see cref="JobOptions"/> can change that:
+    /// rows in one direction only, every second or fourth row, bottom to top (front to back), or shorter run-up.
     /// </summary>
     public void EngraveBitmap(int pen, int left, int top, MonoBitmap bitmap) =>
         EngraveRows(pen, left, top, bitmap.Height, y => bitmap.Row(y).ToArray(), gray: false);

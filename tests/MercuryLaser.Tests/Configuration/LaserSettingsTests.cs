@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MercuryLaser.Configuration;
+using MercuryLaser.Machine;
 
 namespace MercuryLaser.Tests.Configuration;
 
@@ -140,5 +141,12 @@ public class LaserSettingsTests
         Assert.Equal(
             builtIn.Pens.Select(p => p.Color).Order().ToList(),
             fromFile.Pens.Select(p => p.Color).Order().ToList());
+    }
+
+    [Fact]
+    public void Engrave_order_is_back_to_front_unless_the_file_says_otherwise()
+    {
+        Assert.Equal(EngraveOrder.BackToFront, new LaserSettings().EngraveOrder);
+        Assert.Equal(EngraveOrder.FrontToBack, LaserSettings.Parse("""{ "engraveOrder": "frontToBack" }""").EngraveOrder);
     }
 }

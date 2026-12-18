@@ -9,6 +9,13 @@ public sealed record JobOptions
     /// <summary>The job's default options.</summary>
     public static readonly JobOptions Default = new();
 
+    /// <summary>The default options with rows sent in this engrave order: front to back is <see cref="BottomUp"/>.</summary>
+    public static JobOptions For(EngraveOrder order) => Default.With(order);
+
+    /// <summary>These options with rows sent in this engrave order, on top of any other choices.</summary>
+    public JobOptions With(EngraveOrder order) =>
+        order == EngraveOrder.FrontToBack ? this with { BottomUp = true } : this;
+
     /// <summary>
     /// The <c>RS</c> value: bit (pen - 1) is set when that pen runs with air while engraving.
     /// 65535 is all 16 pens on, as the old driver writes it.

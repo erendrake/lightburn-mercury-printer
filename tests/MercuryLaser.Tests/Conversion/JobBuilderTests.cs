@@ -247,4 +247,182 @@ public class JobBuilderTests
         DecodedJob job = JobDecoder.Decode(Build(pen).Bytes);
         Assert.Equal(segments, job.CutsFor(1).Count());
     }
+
+    // ---- engrave order ----
+
+    private static LaserSettings FrontToBack() => new() { EngraveOrder = EngraveOrder.FrontToBack };
+
+    private static void AssertRowsNeverMoveForward(DecodedJob job) => JobAssert.SmokeNeverCrossesFinishedWork(job);
+
+    [Fact]
+    public void Back_to_front_engraves_in_pen_order_from_the_back()
+    {
+        DecodedJob job = JobDecoder.Decode(Build(FillPen("back", 100, 100, 10), FillPen("front", 100, 300, 10)).Bytes);
+
+        Assert.Equal(1, job.Rows[0].Pen);
+        Assert.Equal(100, job.Rows[0].Y);
+    }
+
+    [Fact]
+    public void Front_to_back_does_the_box_at_the_front_first_even_on_a_later_pen()
+    {
+        PenWork back = FillPen("back", 100, 100, 10);
+        PenWork front = FillPen("front", 100, 300, 10);
+
+        DecodedJob job = JobDecoder.Decode(Build(FrontToBack(), back, front).Bytes);
+
+        Assert.Equal(2, job.Rows[0].Pen);
+        AssertRowsNeverMoveForward(job);
+        DecodedJob usual = JobDecoder.Decode(Build(back, front).Bytes);
+        Assert.Equal(usual.BurnedPixels(1), job.BurnedPixels(1));
+        Assert.Equal(usual.BurnedPixels(2), job.BurnedPixels(2));
+    }
+
+    [Fact]
+    public void Front_to_back_works_through_a_grid_of_boxes_on_different_pens_front_row_first()
+    {
+        // Two rows of three boxes, each box its own pen, like the test pattern.
+        PenWork[] pens = [.. Enumerable.Range(0, 6).Select(i => FillPen($"p{i}", 100 + i % 3 * 40, 100 + i / 3 * 40, 20))];
+
+        DecodedJob job = JobDecoder.Decode(Build(FrontToBack(), pens).Bytes);
+
+        Assert.Equal([4, 5, 6, 1, 2, 3], job.PenSelections.Distinct());
+        AssertRowsNeverMoveForward(job);
+    }
+
+    [Fact]
+    public void Front_to_back_does_one_pens_boxes_front_first()
+    {
+        PenWork pen = FillPen("a", 100, 100, 10);
+        pen.Fills.Add(new FillRegion([Square(100, 200, 10)], EvenOdd: true));
+
+        DecodedJob job = JobDecoder.Decode(Build(FrontToBack(), pen).Bytes);
+
+        Assert.Equal(job.EngravedBounds(1).Bottom, job.Rows[0].Y);
+        AssertRowsNeverMoveForward(job);
+        Assert.Equal(JobDecoder.Decode(Build(pen).Bytes).BurnedPixels(1), job.BurnedPixels(1));
+    }
+
+    [Fact]
+    public void Front_to_back_repeats_each_box_for_its_passes_before_moving_back()
+    {
+        PenWork pen = new() { Name = "a", Detail = "Fill", Power = 50, Speed = 50, Passes = 2 };
+        pen.Fills.Add(new FillRegion([Square(100, 100, 10)], EvenOdd: true));
+        pen.Fills.Add(new FillRegion([Square(100, 200, 10)], EvenOdd: true));
+
+        DecodedJob job = JobDecoder.Decode(Build(FrontToBack(), pen).Bytes);
+
+        // A new run of rows starts wherever the head does not just step back one row.
+        List<int> runStarts = [.. job.Rows.Where((r, i) => i == 0 || r.Y != job.Rows[i - 1].Y - 1).Select(r => r.Y)];
+        int front = job.EngravedBounds(1).Bottom;
+        Assert.Equal([front, front, front - 100, front - 100], runStarts);
+    }
+
+    [Fact]
+    public void Front_to_back_keeps_the_report_the_same()
+    {
+        PenWork back = FillPen("back", 100, 100, 10);
+        PenWork front = FillPen("front", 100, 300, 10);
+
+        Assert.Equal(Build(back, front).Report, Build(FrontToBack(), back, front).Report);
+    }
+
+    [Fact]
+    public void Back_to_front_burns_in_front_of_finished_work_which_is_why_front_to_back_exists()
+    {
+        PenWork pen = FillPen("a", 100, 100, 10);
+        pen.Fills.Add(new FillRegion([Square(100, 200, 10)], EvenOdd: true));
+
+        DecodedJob job = JobDecoder.Decode(Build(pen).Bytes);
+
+        Assert.ThrowsAny<Exception>(() => JobAssert.SmokeNeverCrossesFinishedWork(job));
+    }
+
+    // ---- cut order ----
+
+    private static LaserJob BuildCuts(CutOrder order, params PenWork[] pens) =>
+        JobBuilder.Build(new LaserSettings(), "Job", pens, notes: [], allowMove: false, cutOrder: order);
+
+    /// <summary>The top-left corner of each cut path, in the order they are cut.</summary>
+    private static List<PixelPoint> CutStarts(LaserJob job)
+    {
+        List<CutSegment> cuts = JobDecoder.Decode(job.Bytes).Cuts;
+        return [.. cuts.Where((c, i) => i == 0 || cuts[i - 1].To != c.From).Select(c => c.From)];
+    }
+
+    private static PixelPoint At(int x, int y) => new(x + XOffset, y);
+
+    [Fact]
+    public void A_hole_drawn_after_its_outline_is_still_cut_first()
+    {
+        PenWork pen = CutPen("cut", 100, 100, 100);
+        pen.Cuts.Add(Square(140, 140, 10));
+
+        LaserJob job = BuildCuts(CutOrder.InnerFirstInEachLayer, pen);
+
+        Assert.Equal([At(140, 140), At(100, 100)], CutStarts(job));
+        Assert.Empty(job.Warnings);
+    }
+
+    [Fact]
+    public void Nested_parts_are_cut_from_the_inside_out()
+    {
+        PenWork pen = CutPen("cut", 100, 100, 200);
+        pen.Cuts.Add(Square(120, 120, 100));
+        pen.Cuts.Add(Square(150, 150, 10));
+        pen.Cuts.Add(Square(400, 100, 10));                 // off to the side: keeps its place among the outermost
+
+        Assert.Equal([At(150, 150), At(120, 120), At(100, 100), At(400, 100)],
+                     CutStarts(BuildCuts(CutOrder.InnerFirstInEachLayer, pen)));
+    }
+
+    [Fact]
+    public void Layer_order_wins_by_default_and_an_outline_cut_too_early_is_flagged()
+    {
+        PenWork outline = CutPen("Cut", 100, 100, 100);
+        PenWork score = CutPen("Score", 140, 140, 10);
+
+        LaserJob job = BuildCuts(CutOrder.InnerFirstInEachLayer, outline, score);
+
+        Assert.Equal([At(100, 100), At(140, 140)], CutStarts(job));
+        string warning = Assert.Single(job.Warnings);
+        Assert.Contains("Layer Cut cuts around lines of layer Score", warning);
+        Assert.Contains("drag Score above Cut", warning);
+    }
+
+    [Fact]
+    public void Inner_first_across_layers_cuts_the_inner_layer_first_with_its_passes()
+    {
+        PenWork outline = CutPen("Cut", 100, 100, 100);
+        PenWork score = CutPen("Score", 140, 140, 10, passes: 2);
+
+        LaserJob job = BuildCuts(CutOrder.InnerFirst, outline, score);
+
+        // Both passes of the score square (4 sides each), then the outline.
+        Assert.Equal([.. Enumerable.Repeat(2, 8), .. Enumerable.Repeat(1, 4)], JobDecoder.Decode(job.Bytes).Cuts.Select(c => c.Pen));
+        Assert.Empty(job.Warnings);
+    }
+
+    [Fact]
+    public void With_inner_shapes_first_off_the_drawing_order_is_kept_and_flagged()
+    {
+        PenWork pen = CutPen("cut", 100, 100, 100);
+        pen.Cuts.Add(Square(140, 140, 10));
+
+        LaserJob job = BuildCuts(CutOrder.AsListed, pen);
+
+        Assert.Equal([At(100, 100), At(140, 140)], CutStarts(job));
+        Assert.Contains("turn on Cut inner shapes first", Assert.Single(job.Warnings));
+    }
+
+    [Fact]
+    public void Cuts_side_by_side_keep_their_order_and_raise_nothing()
+    {
+        PenWork a = CutPen("a", 300, 100, 10), b = CutPen("b", 100, 100, 10);
+
+        LaserJob job = BuildCuts(CutOrder.InnerFirst, a, b);
+
+        Assert.Equal([At(300, 100), At(100, 100)], CutStarts(job));
+        Assert.Empty(job.Warnings);
+    }
 }
