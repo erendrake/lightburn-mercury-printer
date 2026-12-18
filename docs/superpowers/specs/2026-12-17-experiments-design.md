@@ -429,7 +429,7 @@ experiment's parameters and their current values.
 
 ### Docs
 
-- `docs/decisions.md`: D60 (the picture-engraving work takes a later decision number), for the
+- `docs/decisions.md`: D62 (the picture-engraving work takes a later decision number), for the
   experiments window, approach A with overrides.
 - `docs/job-format.md`: every `JobOptions` addition with its marker.
 - `docs/testing.md`: a section mapping each experiment to what it will answer;

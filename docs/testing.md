@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1094 pass under real xUnit on a Mac, 2026-12-17, with the page choice (D59) and the experiments (D60). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before both; neither has been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1125 pass under real xUnit on a Mac, 2026-12-17, with the page choice (D59), front-to-back engraving and inner cuts first (D60, D61) and the experiments (D62). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before all of them; none of those has been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -25,8 +25,10 @@ row and add the date.
 | Cuts-only job (no engraving first) | **Not tested** | Start sequence is from driver code only |
 | Gray rows, 3D mode (`JobWriter.EngraveGray`, `ESC %D;`) | **Not run, never captured.** Checked on a desk only: both decoders read them back with `bad 0` | Every part of the form is a guess from the driver's code (job-format.md, "Gray rows (3D mode)"). A print-to-file capture of a gray ramp from the old 32-bit PC should come first |
 | Experiment 23, gray ramp (ten bands, levels 0 to 99 at power 50) | **Not run** | Only when Chris asks, after that capture. Decoded and rendered on a desk: nine rising shades and a blank first band |
+| Cuts inside an outline before it, from LightBurn's Optimization Settings (D61) | **Not run on the laser.** Decoded with `bad 0` on a made-up file (hole cut before its outline, the warning for another layer inside it). Reading `Optimize_ByLayer` as a place in a list is inferred, and LightBurn's Preview has not been compared on a nested file | Save a file in LightBurn with a part, a hole and a score line inside it, compare Preview's order with the job |
+| Engraving front to back (`engraveOrder: frontToBack`, D60) | **Not run on the laser.** Decodes with `bad 0` and the same picture as back to front for the test pattern and two LightBurn files | Build `mercury make` and `mercury make --front-to-back`, cut both on scrap, and compare how clean they are and whether the rows line up |
 | Stamp shoulder (experiment 25, step 2) | **Not run, never captured.** Rendered on a desk only | A guess built on the gray rows guess (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
-| Experiments window (D60) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-17. **Never seen running** | See "Experiments" below for what to look at first |
+| Experiments window (D62) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-17. **Never seen running** | See "Experiments" below for what to look at first |
 | Experiment jobs on the laser (1 to 25) | **None sent, none run.** Every step that sends builds at the default settings and decodes with `bad 0` in both decoders (2026-12-17) | `CatalogTests`; the smoke run in "Experiments" below |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. Experiments 13, 15, 16, 17 |
@@ -126,7 +128,7 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there). The latest run, 2026-12-17, passed all 1094 cases on a
+does not build there). The latest run, 2026-12-17, passed all 1125 cases on a
 Mac. CI ran them on Windows up to 706 cases (2026-12-16); the experiments'
 tests have not run on Windows yet.
 
@@ -293,7 +295,7 @@ Not seen running by its author, so look for:
 - Switching Windows between light and dark while the window is open. If it
   does not follow until restarted, that is a limit of Windows Forms.
 
-## Experiments (D60)
+## Experiments (D62)
 
 Nothing in this section has run on the laser. The Experiments window has been
 compiled, never seen running, and no experiment job has been sent. On
@@ -325,7 +327,7 @@ date. "Only when Chris asks" experiments (18 to 24) say so in the window.
 | 14 | Filling with lines at an angle | Angled fill and cross-hatch as line work: evenness, time | None yet; decides whether LightBurn's Scan Angle is worth following |
 | 15 | Less room before each row | Shorter run-up at full speed | "Row forms"; the run-up gap under "Known gaps in the code" |
 | 16 | Rows spaced apart | Row step 2 and 4 at full detail along rows | "Row forms", "DPI other than 500" |
-| 17 | Filling the other way | Bottom-up rows | "Row forms" |
+| 17 | Filling the other way | Bottom-up rows. Step 2's rows are the form `engraveOrder: frontToBack` (D60) sends inside a fill, so it also answers what D60 leaves open: whether the laser takes a backward row step, whether rows line up, and whether running with the airflow leaves less stain. D60's order of fills across layers is not tested here | "Row forms", "Engraving front to back" |
 | 18 | Can a job start where the head is? | Relative start, or whether the laser homes first | "Probe forms" |
 | 19 | Can a setting change partway through a job? | Settings sent again partway: one pair, then a block of 16 | "Probe forms" |
 | 20 | Does a 17th setting work? | A 17th pair in the header | "Probe forms" |

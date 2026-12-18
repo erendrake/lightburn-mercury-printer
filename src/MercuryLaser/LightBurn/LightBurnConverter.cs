@@ -122,7 +122,10 @@ public static class LightBurnConverter
                         $"speeds in {unit.Label} where {unit.Write(MercuryMachine.TopSpeedMmPerSecond)} is the laser's 100%. " +
                         $"Resolution {resolution.Description}";
 
-        LaserJob job = JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown);
+        CutOrder cutOrder = !project.InnerShapesFirst ? CutOrder.AsListed
+                          : project.OrderByLayer ? CutOrder.InnerFirstInEachLayer
+                          : CutOrder.InnerFirst;
+        LaserJob job = JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown, cutOrder: cutOrder);
         return job with
         {
             Pages = pages,

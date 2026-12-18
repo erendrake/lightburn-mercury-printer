@@ -7,7 +7,7 @@ Nothing here has run on the laser.
 The code is in the bitmap-engraving-handoff worktree (branch
 `worktree-bitmap-engraving-handoff`). It was NOT committed when this was written.
 It reads pictures from LightBurn files and engraves them as dots. It takes
-decision D59, so the experiments window takes the next free number (D60).
+decision D59, so the experiments window takes the next free number (D62, as it turned out: D59 to D61 went to other work, and the picture work takes a later number).
 
 ## What now exists that the experiments can use
 

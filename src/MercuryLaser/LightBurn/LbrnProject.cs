@@ -36,6 +36,18 @@ public sealed class LbrnProject
     /// </summary>
     public bool PageShapesKnown { get; init; } = true;
 
+    /// <summary>
+    /// LightBurn's Optimization Settings, "Cut inner shapes first". True when the file does
+    /// not say, which is LightBurn's default.
+    /// </summary>
+    public bool InnerShapesFirst { get; init; } = true;
+
+    /// <summary>
+    /// LightBurn's Optimization Settings, "Order by Layer". While it is on, inner shapes are only
+    /// put first inside each layer. True when the file does not say, which is LightBurn's default.
+    /// </summary>
+    public bool OrderByLayer { get; init; } = true;
+
     public bool MirrorX { get; init; }
     public bool MirrorY { get; init; }
 

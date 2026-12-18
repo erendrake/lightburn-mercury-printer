@@ -139,7 +139,7 @@ Comments and trailing commas are allowed. Example, from the design:
       "9": { "speeds": [2, 1.5, 1, 0.8], "power": 100 } }
 
 - `limits` caps power and speed for every experiment: 100 and 90 by default
-  (D60). Every job is checked against them before it is sent, defaults
+  (D62). Every job is checked against them before it is sent, defaults
   included.
 - Each other key is an experiment number. `mercury experiment list` prints
   every number's name, meaning and current value, and marks the changed ones.

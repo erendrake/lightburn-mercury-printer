@@ -819,4 +819,47 @@ public class LightBurnConverterTests
         Assert.Contains("The laser can hold 16 in one job", error.Message);
     }
 
+    // ---- cut order, from LightBurn's Optimization Settings ----
+
+    /// <summary>A layer's outline drawn first, with a hole inside it on the same layer.</summary>
+    private static readonly string[] PartWithHole =
+    [
+        LbrnXml.Layer(0),
+        LbrnXml.Square(0, left: 100, bottom: 50, size: 40),
+        LbrnXml.Square(0, left: 115, bottom: 65, size: 10),
+    ];
+
+    /// <summary>Page x where the first cut starts, in pixels.</summary>
+    private static int FirstCutX(params string[] elements) => Decoded(elements).Cuts[0].From.X - XOffset;
+
+    [Fact]
+    public void A_hole_is_cut_before_its_outline_when_the_file_says_inner_shapes_first()
+    {
+        Assert.Equal(Px(115), FirstCutX([.. PartWithHole, LbrnXml.OptimizationSettings(innerToOuter: true)]));
+        Assert.Equal(Px(115), FirstCutX(PartWithHole));                 // a file that does not say: LightBurn's default
+    }
+
+    [Fact]
+    public void With_inner_shapes_first_off_the_outline_goes_first_and_is_flagged()
+    {
+        LaserJob job = Convert([.. PartWithHole, LbrnXml.OptimizationSettings(innerToOuter: false)]);
+
+        Assert.Equal(Px(100), JobDecoder.Decode(job.Bytes).Cuts[0].From.X - XOffset);
+        Assert.Contains(job.Warnings, w => w.Contains("Cut inner shapes first"));
+    }
+
+    [Fact]
+    public void With_order_by_layer_off_an_inner_layer_is_cut_before_the_outline_layer()
+    {
+        string[] twoLayers =
+        [
+            LbrnXml.Layer(0, name: "Cut"), LbrnXml.Layer(1, name: "Score", priority: 1),
+            LbrnXml.Square(0, left: 100, bottom: 50, size: 40),
+            LbrnXml.Square(1, left: 115, bottom: 65, size: 10),
+        ];
+
+        Assert.Equal(Px(100), FirstCutX([.. twoLayers, LbrnXml.OptimizationSettings(byLayer: 0)]));
+        Assert.Equal(Px(115), FirstCutX([.. twoLayers, LbrnXml.OptimizationSettings(byLayer: -1)]));
+        Assert.Contains(Convert(twoLayers).Warnings, w => w.Contains("drag Score above Cut"));
+    }
 }

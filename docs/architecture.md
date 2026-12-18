@@ -28,7 +28,7 @@ the namespace.
 picks the left-hand side by file extension and returns a `LaserJob`: the bytes
 and a text report.
 
-Experiments (D60) skip the readers: each step makes its own `PenWork` for
+Experiments (D62) skip the readers: each step makes its own `PenWork` for
 `JobBuilder`, or, for forms `JobBuilder` cannot write, calls `JobWriter`
 directly. Either way the result is a `LaserJob` that goes through
 `JobLimitCheck` and then the same sender.
@@ -42,9 +42,10 @@ directly. Either way the result is a `LaserJob` that goes through
 | `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula (and a scaled form for experiment 15), and the 3D mode levels (`ShoulderTable`, `GrayLevel`, `GrayTop`, from the driver's code) |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
-| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Experiments only: `EngraveGray` (3D mode rows), `RedefinePens` (settings sent again partway), `Probe` (an HP-GL shape command) |
-| `JobOptions` | How a job is written apart from the drawing: the air mask (`RS`), rows in one direction, row step, bottom up, run-up scale, relative start, extra header pens. Every default is the old driver's form, so a default job is unchanged byte for byte. Only experiments set anything else (job-format.md section 12) |
+| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder`. Experiments only: `EngraveGray` (3D mode rows), `RedefinePens` (settings sent again partway), `Probe` (an HP-GL shape command) |
+| `JobOptions` | How a job is written apart from the drawing: the air mask (`RS`), rows in one direction, row step, bottom up, run-up scale, relative start, extra header pens. Every default is the old driver's form, so a default job is unchanged byte for byte. `For(EngraveOrder)` and `With(EngraveOrder)` turn front to back (D60) into `BottomUp`; ordinary jobs set nothing else, only experiments do (job-format.md section 12) |
 | `ShapeProbe` | The HP-GL shape command a probe sends: circle, arcs, rectangles, wedge, curves (experiment 22) |
+| `EngraveOrder` | Back to front (the old driver's way) or front to back (with the airflow, D60) |
 
 ### `Geometry`: shapes and pixels
 
@@ -55,11 +56,14 @@ directly. Either way the result is a `LaserJob` that goes through
 | `Affine` | A 2D transform in the six-number form both file formats use |
 | `Rgb` | A plain color: a shape's color in a printout, or a LightBurn layer's color |
 | `Subpath` | One outline, flattened to straight segments, open or closed |
-| `MonoBitmap` | A 1-bit picture in the laser's row layout |
+| `MonoBitmap` | A 1-bit picture in the laser's row layout. Finds its inked bands and copies rows out |
+| `RowRange` | A run of whole rows of a bitmap |
 | `GrayBitmap` | One level per pixel, for 3D mode rows (`JobWriter.EngraveGray`, a guessed form) |
 | `Hatch` | Parallel lines at an angle clipped to a convex outline, zigzagging; angled fill and cross-hatch as line work (experiment 14) |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
+| `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
+| `BoundingBox` | The upright box around some points |
 
 ### `LightBurn`: reading `.lbrn2`
 
@@ -111,7 +115,10 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 |---|---|
 | `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes. Two flags only experiments change: `AirWhileEngraving` (default on) and `KeepEveryPoint` (skip `PathSimplifier`) |
 | `FillRegion` | Outlines filled together, with their fill rule |
-| `JobBuilder` | Validates, checks the table bounds, engraves all fills, cuts all paths, writes the report, parks the head. Passes `JobOptions` through to the writer. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared with experiments that write with `JobWriter` directly |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared with experiments that write with `JobWriter` directly |
+| `CutOrder` | How cuts are ordered: as listed, inner first in each layer (LightBurn's default), or inner first across layers |
+| `CutItem` | One placed cut path with its pen and nesting depth |
+| `EngraveArea` | One pen's picture placed on the page, or a band of it when engraving front to back |
 | `BedInUse` | Internal: the bed the table check uses, in mm (the Settings bed, never bigger than the table) |
 | `PenPalette` | A color per pen, filled into a picture whose shapes have none (the Experiments window's pictures) |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
@@ -144,7 +151,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `RawTcpClient` | Connect, write, close |
 | `TcpConnection` | Connects with an 8 second limit. A failure names the address and says what it means in plain words; the system's error text goes to the log |
 
-### `Experiments`: the guided experiments (D60)
+### `Experiments`: the guided experiments (D62)
 
 | Type | Role |
 |---|---|
@@ -223,7 +230,7 @@ when `--config` names a file.
   sets the few colors that are ours and runs again when Windows changes its
   colors. An Experiments... button after Settings opens `ExperimentsForm`; it
   is off while the main window sends.
-- `LaserSend/ExperimentsForm` (D60): opened by the Experiments... button after
+- `LaserSend/ExperimentsForm` (D62): opened by the Experiments... button after
   Settings, modal. The dropdown of experiments, the big "EXPERIMENT n - STEP m
   OF k" heading, the step's text and the "For Chris" line, the job on the
   table, Back / Send / Next, and a status line. Builds each step when it is

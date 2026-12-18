@@ -335,4 +335,18 @@ public sealed class ProgramTests : IDisposable
         Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, null, null, _folder));
         Assert.Equal(["E900S2.prn"], Directory.GetFiles(_folder, "*.prn").Select(Path.GetFileName));
     }
+
+    [Fact]
+    public void Make_with_front_to_back_starts_at_the_front_of_the_pattern()
+    {
+        string usual = InFolder("usual.prn"), reversed = InFolder("reversed.prn");
+
+        Assert.Equal(0, Program.Main(["make", "-o", usual]));
+        Assert.Equal(0, Program.Main(["make", "--front-to-back", "-o", reversed]));
+
+        List<DecodedRow> usualRows = JobDecoder.Decode(File.ReadAllBytes(usual)).Rows;
+        List<DecodedRow> reversedRows = JobDecoder.Decode(File.ReadAllBytes(reversed)).Rows;
+        Assert.True(reversedRows[0].Y > usualRows[0].Y);
+        Assert.Equal(usualRows.Max(r => r.Y), reversedRows[0].Y);
+    }
 }

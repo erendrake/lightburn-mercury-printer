@@ -62,4 +62,35 @@ public class MonoBitmapTests
     {
         Assert.Throws<ArgumentException>(() => new MonoBitmap(0, 5));
     }
+
+    [Fact]
+    public void Inked_bands_are_the_runs_of_rows_with_something_to_burn()
+    {
+        MonoBitmap bitmap = new(10, 8);
+        bitmap.Set(3, 1);
+        bitmap.Set(4, 2);
+        bitmap.Set(9, 5);
+        bitmap.Set(0, 7);
+
+        Assert.Equal([new RowRange(1, 2), new RowRange(5, 1), new RowRange(7, 1)], bitmap.InkedBands());
+    }
+
+    [Fact]
+    public void A_blank_bitmap_has_no_bands()
+    {
+        Assert.Empty(new MonoBitmap(10, 3).InkedBands());
+    }
+
+    [Fact]
+    public void Rows_copies_part_of_the_bitmap_at_full_width()
+    {
+        MonoBitmap bitmap = new(10, 4);
+        bitmap.Set(9, 2);
+
+        MonoBitmap part = bitmap.Rows(new RowRange(2, 2));
+
+        Assert.Equal((10, 2), (part.Width, part.Height));
+        Assert.True(part[9, 0]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitmap.Rows(new RowRange(3, 2)));
+    }
 }

@@ -51,7 +51,7 @@ format, the LightBurn file format, architecture, and testing.
       Conversion/                PenWork, JobBuilder (shared back end), DrawingConverter (entry point)
       Sending/                   JobSender, LprClient, RawTcpClient
       Calibration/               TestPattern
-      Experiments/               the guided experiments (D60): catalog, overrides, limit check, stamp
+      Experiments/               the guided experiments (D62): catalog, overrides, limit check, stamp
       Configuration/             LaserSettings and its parts
     src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send
     src/LaserSend/               Windows Forms window for dad, and its Experiments window
@@ -187,15 +187,23 @@ units, read from its API (D49; pairing asks for `project` and `state`). A
 LightBurn file's DPI comes from its Fill layers' line interval (default 0.1 mm,
 so 250 DPI); a DPI the laser lacks, layers that disagree, and PPI or frequency
 switched on are flagged (D50). The LightBurn device dad imports is in the repo
-(`lightburn/Mercury.lbzip`, D58). An Experiments window (D60) opens from the
+(`lightburn/Mercury.lbzip`, D58). Engraving can run front to back, with the laser's airflow (D60,
+`engraveOrder` or `--front-to-back`): rows step back toward home and fills go
+front edge first across layers. The default stays back to front until both have
+been cut on scrap; a backward step in raster mode has never run on the laser.
+Cuts inside a closed outline go before it, following the file's LightBurn
+Optimization Settings (D61: inner shapes first, inside each layer while Order
+by Layer is on), and an outline cut before another layer's lines inside it is
+flagged; not run on the laser.
+An Experiments window (D62) opens from the
 main window: 25 guided experiments for dad, numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
 each job before it is sent. It is compiled, not run on Windows, and nothing
 from it has been sent to the laser; its new job forms are guesses or driver
-code, none run (job-format.md section 12). About 1094 unit tests pass under
+code, none run (job-format.md section 12). About 1125 unit tests pass under
 `dotnet test` on a Mac (point it at the test project, since the window only
 builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
-choice and the experiments. Not done yet: the window has not sent to the laser or been seen with
+choice and everything after it. Not done yet: the window has not sent to the laser or been seen with
 the origin mark, the bed size, the Page list or the Experiments window, no file saved by dad's LightBurn has been cut,
 and a LightBurn text object has not been tried. See `docs/testing.md`.

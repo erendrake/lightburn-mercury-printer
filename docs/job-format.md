@@ -132,6 +132,12 @@ Bitmap rules:
   in each byte reversed, followed by a negative `PR`.
 - Blank bands are skipped with one combined move, for example `PR120,501;` in
   place of `PR0,1;`, which also shifts X to the next band's row start.
+- Rows go from the back of the table to the front: Y grows by one each row.
+  That is all the old driver does. With `engraveOrder` set to `frontToBack`
+  we send the rows bottom up instead, stepping `PR0,-1;` (and a negative Y
+  across blank bands), so smoke blown to the back drifts over wood still to be
+  engraved. [code, not run on the laser: a backward Y step inside raster mode
+  has never been seen in a real job]
 - A row is as wide as its own content plus padding. In the capture that gives
   five widths (576, 832, 1600, 1792 and 1856 px), one per band of the drawing.
 
@@ -249,6 +255,7 @@ drawing:
 |---|---|---|
 | Several engrave pens | `SP<n>;` between rows, one pen's area after another | driver code. Ran on the laser 2026-12-08: 6 and then 15 engrave pens in one job, and the squares differed |
 | Passes on engraving | the same area is sent again, row by row | our choice. Not run on the laser |
+| Rows from the front edge back (`frontToBack`) | `PR0,-1;` between rows; areas of all pens sorted front edge first, each one finished before the next | our choice (D60). Not run on the laser |
 | A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code. Not run on the laser |
 | Pen settings other than speed 50, power 50 | `VS` = speed x 10, `FS` = power | driver UI defaults only. Ran on the laser 2026-12-08 with speeds 1 to 100 and powers 10 to 100: harder settings burned harder. That the units are exactly 0.1% and 1% is not measured |
 
@@ -286,7 +293,7 @@ Markers used only in this table:
 |---|---|---|---|
 | `OneDirection` | off | Every row runs left to right. After a row's `PR<w>,0;` the head comes back and down in one move, laser off, `PR-<w>,<step>;` for rows of the same width (in general `PR<next row start - x>,<dy>;`). After an area's last row there is no return move: the head stays at that row's right end. | [code-shaped: the combined move `PR120,501;` is verified in the capture] [not run] |
 | `RowStep` | 1 | 2 or 4 sends rows 0, step, 2 x step, ... of the picture, each at full detail along X, with `PR0,<step>;` between them. Anything else is refused. | [verified form: moves of more than one row are the capture's blank-band skip] [not run] |
-| `BottomUp` | off | The same rows as top down (with the same `RowStep`), sent last to first, with `PR0,-<step>;` between them. The driver's INI lists `DIR_BU`, but how it writes it is not traced. If the laser refuses a negative row step the area may come out squashed. | [guess] [not run] |
+| `BottomUp` | off | The same rows as top down (with the same `RowStep`), sent last to first, with `PR0,-<step>;` between them. The driver's INI lists `DIR_BU`, but how it writes it is not traced. If the laser refuses a negative row step the area may come out squashed. This is also the form `frontToBack` (D60) sends inside each fill, through `JobOptions.For(EngraveOrder)`; experiment 17 tries it. | [guess] [not run] |
 | `AirMask` | 65535 | The `RS` value in the header, from each pen's `PenWork.AirWhileEngraving` (the sum of `2^(pen-1)` over pens with air on; unused pens keep their bit). Experiment 7 sends 0, 65535 and 65533. Only the header changes. | [code: the driver's header writer at `0x410c5f`] [not run: whether the laser obeys it is what experiment 7 asks] |
 | `RunUpScale` | 1.0 | Padding bytes on each side of a row = `max(1, round(bytes x scale))`, with `bytes` from the run-up formula in section 6. Halves round to even (.NET `Math.Round`): 18 bytes at 0.25 gives 4. 0.25 to 1.0; anything else is refused. The row's burning pixels stay where they were; only the blank margin shrinks, and the X offset keeps the full 24 mm, so rows stay on the table. | [code formula] [not run] |
 

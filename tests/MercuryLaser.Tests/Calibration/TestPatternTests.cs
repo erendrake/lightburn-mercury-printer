@@ -249,4 +249,17 @@ public class TestPatternTests
 
         Assert.Throws<InvalidOperationException>(() => TestPattern.Build(settings));
     }
+
+    [Fact]
+    public void Front_to_back_does_the_front_row_of_squares_first()
+    {
+        LaserSettings settings = new() { EngraveOrder = EngraveOrder.FrontToBack };
+        DecodedJob job = JobDecoder.Decode(TestPattern.Build(settings).Bytes);
+
+        Assert.Equal([4, 5, 6, 1, 2, 3], job.Rows.Select(r => r.Pen).Distinct());
+        JobAssert.SmokeNeverCrossesFinishedWork(job);
+        for (int pen = 1; pen <= 6; pen++)
+            Assert.Equal(Job.BurnedPixels(pen), job.BurnedPixels(pen));
+        Assert.Equal(Job.Cuts, job.Cuts);
+    }
 }

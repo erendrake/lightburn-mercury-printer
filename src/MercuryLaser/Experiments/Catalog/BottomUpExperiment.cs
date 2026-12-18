@@ -20,7 +20,10 @@ public static class BottomUpExperiment
         17, ExperimentGroup.FillSettings, "Filling the other way",
         "Step 1 is the old driver's order, top to bottom. Step 2 sets BottomUp: the same rows, last to first, with negative row steps. " +
         "The square is 25 mm with an L shaped hole, 31 mm further back than usual in both steps (its front edge 51 mm from the front of a 410 mm bed) in case the laser drops the sign of the negative row step, so a mirror or a flip would show. Both burn the same pixels. " +
-        "How the old driver writes bottom up is a guess; if the laser refuses a negative step the area may come out squashed or on one line. Compare the brown haze the smoke leaves on the wood around the fill. Not run on the laser.",
+        "How the old driver writes bottom up is a guess; if the laser refuses a negative step the area may come out squashed or on one line. Compare the brown haze the smoke leaves on the wood around the fill. Not run on the laser. " +
+        "Step 2's rows are the form engraveOrder frontToBack sends inside each fill (D60, through JobOptions.For), so this also answers what D60 leaves open: " +
+        "whether the laser takes a backward row step, whether the rows line up, and whether running with the airflow really leaves less stain. " +
+        "D60's ordering of fills across layers is not tested here: this job has one fill.",
         false,
         [
             new ExperimentParameter("power", "Power of the fill", ParameterUnit.Power, [30], 1, 100),

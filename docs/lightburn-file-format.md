@@ -72,8 +72,14 @@ XML. One root element, then settings, layers, and shapes as siblings.
   file was saved: a PNG (256 x 256 in Chris's file), base64-coded in the
   `Source` attribute. LaserSend shows it. It includes every layer, whether or
   not that layer is sent to the laser.
-- `VariableText` and `UIPrefs` (LightBurn's optimization settings) are ignored.
-  We do our own ordering.
+- `VariableText` is ignored.
+- `UIPrefs` holds LightBurn's Optimization Settings as `<Optimize_Name Value="..."/>`.
+  We read two (D61). `Optimize_InnerToOuter` is 1 for "Cut inner shapes first".
+  `Optimize_ByLayer` is the place of "Order by Layer" in the list of orderings,
+  -1 when it is off. That reading is inferred: every sample has `ByLayer 0`,
+  `ByPriority 1`, `ByGroup -1`, which matches LightBurn's documented default of
+  by layer, then by priority. A file without them gets LightBurn's defaults
+  (both on). The rest (travel, direction, groups, shape priority) are ignored.
 
 ## Layers: `<CutSetting>`
 
