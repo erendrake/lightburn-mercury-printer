@@ -28,7 +28,10 @@ public static class JobBuilder
     /// <param name="options">
     /// How to write the job. Null means <see cref="JobOptions.Default"/>. When any pen has air off,
     /// the air mask comes from the pens and <see cref="JobOptions.AirMask"/> is not used.
-    /// <see cref="LaserSettings.EngraveOrder"/> front to back also turns on <see cref="JobOptions.BottomUp"/>.
+    /// When null, <see cref="LaserSettings.EngraveOrder"/> applies: front to back turns on
+    /// <see cref="JobOptions.BottomUp"/> and sends fills front edge first. Options passed in are
+    /// used exactly as given and the engrave order setting is not applied, so an experiment step
+    /// that sets its own row form gets that form whatever the settings say.
     /// </param>
     /// <param name="cutOrder">How to order the cuts. LightBurn files say; the default is LightBurn's own default.</param>
     public static LaserJob Build(LaserSettings settings, string name, IReadOnlyList<PenWork> pens,
@@ -51,7 +54,8 @@ public static class JobBuilder
         double bedWidthMm = bed.WidthMm, bedDepthMm = bed.DepthMm;
 
         List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();
-        JobOptions written = (options ?? JobOptions.Default).With(settings.EngraveOrder);
+        EngraveOrder order = options is null ? settings.EngraveOrder : EngraveOrder.BackToFront;
+        JobOptions written = options ?? JobOptions.For(order);
         if (pens.Any(p => !p.AirWhileEngraving))
         {
             int mask = 65535;
@@ -72,7 +76,7 @@ public static class JobBuilder
             areas.Add(area);
             workDone[i].Add($"engrave {distance.Size(area.Bitmap.Width * mmPerPixel, area.Bitmap.Height * mmPerPixel)}");
         }
-        if (settings.EngraveOrder == EngraveOrder.FrontToBack) areas = FrontFirst(areas);
+        if (order == EngraveOrder.FrontToBack) areas = FrontFirst(areas);
         foreach (EngraveArea area in areas)
         {
             for (int pass = 0; pass < pens[area.Pen - 1].Passes; pass++)

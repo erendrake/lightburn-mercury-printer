@@ -29,7 +29,7 @@ row and add the date.
 | Engraving front to back (`engraveOrder: frontToBack`, D60) | **Not run on the laser.** Decodes with `bad 0` and the same picture as back to front for the test pattern and two LightBurn files | Build `mercury make` and `mercury make --front-to-back`, cut both on scrap, and compare how clean they are and whether the rows line up |
 | Stamp shoulder (experiment 25, step 2) | **Not run, never captured.** Rendered on a desk only | A guess built on the gray rows guess (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
 | Experiments window (D62) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-17. **Never seen running** | See "Experiments" below for what to look at first |
-| Experiment jobs on the laser (1 to 25) | **None sent, none run.** In the unit tests every step that sends builds at the default settings, except experiment 24 at `heightMm` 10, and decodes with `JobDecoder` (`CatalogTests`; 24's full size is only estimated there). Every step was also written by `mercury experiment` and decoded by `tools/render_job.py` with `bad 0`, 24 at full size included, on bac066f (2026-12-17) | `CatalogTests`; the smoke run in "Experiments" below |
+| Experiment jobs on the laser (1 to 25) | **None sent, none run.** In the unit tests every step that sends builds at the default settings, except experiment 24 at `heightMm` 10, and decodes with `JobDecoder` (`CatalogTests`; 24's full size is only estimated there). Every step was also written by `mercury experiment` and decoded by `tools/render_job.py` with `bad 0`, 24 at full size included, on d908d53 after the PR #7 merge (2026-12-17: 55 files, the test pattern, SimpleShaleTestFile and the 53 experiment jobs, all `bad 0`) | `CatalogTests`; the smoke run in "Experiments" below |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
 | Probe forms: relative start, settings sent partway, a 17th pen, HP-GL shapes | **Not run** | All guesses but the relative start's `PU;PR`. Decoded on a desk only. Experiments 18 to 22, only when Chris asks |
@@ -301,13 +301,15 @@ Nothing in this section has run on the laser. The Experiments window has been
 compiled, never seen running, and no experiment job has been sent. On
 2026-12-17 every step that sends was written with `mercury experiment <n>` and
 decoded with `tools/render_job.py`: 53 jobs over the 25 experiments, all
-`bad 0` (experiment 24 at full size too, 20.6 MB, 15,748 rows). That proves the
+`bad 0` (experiment 24 at full size too, 20.6 MB, 15,748 rows). Last run on
+d908d53, after the PR #7 merge, together with the test pattern and
+SimpleShaleTestFile: 55 files, all `bad 0`. That proves the
 jobs are well formed by our own readers, nothing more.
 
 ### What each experiment answers
 
 When an experiment has been run, update the status row named here and add the
-date. "Only when Chris asks" experiments (18 to 24) say so in the window.
+date. "Only when Chris asks" experiments (9, 10 and 18 to 24) say so in the window.
 
 | # | Dad's title | What it answers | Status row it updates |
 |---|---|---|---|
@@ -343,7 +345,11 @@ date. "Only when Chris asks" experiments (18 to 24) say so in the window.
   manual. It is a placeholder today (`CornersExperiment.PanelRampSteps`).
 - **Experiments 9 and 10:** what dad should do if a flame keeps burning after
   Stop. A placeholder today (`CuttingThroughExperiment.FireResponse`); no fire
-  procedure was invented.
+  procedure was invented. Until Chris writes it, both are "only when Chris
+  asks" and start by saying so; when it is written, set `OnlyWhenChrisAsks`
+  back to false on both and drop that first line. `CatalogTests` fails if any
+  experiment dad may run alone still shows "(Chris will tell you"; experiment
+  12's panel steps are the one exception, since Chris is on the phone for it.
 - **Experiments 23 and 25 (step 2):** ideally a print-to-file capture of the old
   driver's gray rows from the 32-bit VM first. Both steps tell dad to wait for
   Chris (`GrayRampExperiment.WaitForCapture`).
@@ -359,7 +365,7 @@ Not seen running by anyone. On Windows, without sending anything:
 - Experiments... sits after Settings and is gray while the main window sends.
   The window opens modal with focus on the dropdown.
 - The dropdown, in dark and light mode: group headings bold and gray and not
-  selectable, experiments indented, "(only when Chris asks)" on 18 to 24.
+  selectable, experiments indented, "(only when Chris asks)" on 9, 10 and 18 to 24.
 - "EXPERIMENT n - STEP m OF k" big and readable. Numbered lines in the step
   text wrap with a hanging indent. Nothing cut off at 125% and 150% scaling.
 - Tab order: dropdown, Back, Send, Next. After changing step or sending, Send

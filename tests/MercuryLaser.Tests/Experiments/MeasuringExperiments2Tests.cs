@@ -196,7 +196,9 @@ public class MeasuringExperiments2Tests
     {
         foreach (Experiment e in new[] { CuttingThroughExperiment.Create(), CutWidthExperiment.Create() })
         {
-            Assert.Equal(CuttingThroughExperiment.SafetyLine, e.Steps[0].SetUp[0]);
+            Assert.True(e.OnlyWhenChrisAsks, $"Experiment {e.Number} stays Chris-only until FireResponse is written");
+            Assert.Equal(ChrisAsksText.OnlyWhenAsked, e.Steps[0].SetUp[0]);
+            Assert.Equal(CuttingThroughExperiment.SafetyLine, e.Steps[0].SetUp[1]);
             Assert.Contains(CuttingThroughExperiment.FireResponse, string.Join(" ", e.Steps[0].IfSomethingGoesWrong!));
             Assert.Contains("FireResponse", e.ForChris);
             Assert.All(e.Parameters.Where(p => p.Unit == ParameterUnit.Speed), p => Assert.Equal(0.5, p.Min));

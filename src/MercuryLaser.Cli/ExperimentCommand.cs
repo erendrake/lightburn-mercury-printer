@@ -1,3 +1,4 @@
+using System.Globalization;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
@@ -32,7 +33,7 @@ public static class ExperimentCommand
     /// <summary>Writes the job file of one step, or of every step that sends something. Files go in <paramref name="folder"/>.</summary>
     public static int Write(LaserSettings settings, ExperimentOverrides overrides, string numberText, string? stepText, string? outputPath, string folder = ".")
     {
-        if (!int.TryParse(numberText, out int number)) throw new InvalidOperationException($"\"{numberText}\" is not an experiment number. Use `mercury experiment list` to see them.");
+        if (!int.TryParse(numberText, NumberStyles.None, CultureInfo.InvariantCulture, out int number)) throw new InvalidOperationException($"\"{numberText}\" is not an experiment number. Use `mercury experiment list` to see them.");
         PrintProblems(overrides);
         return Write(settings, overrides, ExperimentCatalog.Get(number), stepText, outputPath, folder);
     }
@@ -54,7 +55,7 @@ public static class ExperimentCommand
         }
         else
         {
-            if (!int.TryParse(stepText, out int step) || step < 1 || step > experiment.Steps.Count)
+            if (!int.TryParse(stepText, NumberStyles.None, CultureInfo.InvariantCulture, out int step) || step < 1 || step > experiment.Steps.Count)
             {
                 throw new InvalidOperationException($"Experiment {number} has steps 1 to {experiment.Steps.Count}.");
             }

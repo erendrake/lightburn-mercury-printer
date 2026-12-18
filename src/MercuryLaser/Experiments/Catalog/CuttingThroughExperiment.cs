@@ -19,8 +19,10 @@ public static class CuttingThroughExperiment
     public static Experiment Create() => new(
         9, ExperimentGroup.MeasuringTheMachine, "Cutting through",
         "Outlined squares, one pen each, at full power and speeds 3, 2, 1.5, 1 and 0.8 from left to right (set with the speeds list, up to 16). " +
-        "Line work only. Chris must write the wording of FireResponse (what to do if a flame keeps burning after Stop) before dad runs it. Tells which speed cuts 1/8 inch plywood through. The speed Max of 20 is far above anything that cuts plywood.",
-        false,
+        "Line work only. Chris must write the wording of FireResponse (what to do if a flame keeps burning after Stop) before dad runs it. " +
+        "Until then this stays only-when-Chris-asks: Chris is with him for it and says what to do about a flame. " +
+        "Tells which speed cuts 1/8 inch plywood through. The speed Max of 20 is far above anything that cuts plywood.",
+        true,
         [
             new ExperimentParameter("speeds", "Speed of each square, left to right", ParameterUnit.Speed, [3, 2, 1.5, 1, 0.8], 0.5, 20, 1, 16),
             new ExperimentParameter("power", "Power of every square", ParameterUnit.Power, [100], 1, 100),
@@ -31,6 +33,7 @@ public static class CuttingThroughExperiment
                 "Cut squares in plywood",
                 "A piece of 1/8 inch plywood, flat and held down",
                 [
+                    ChrisAsksText.OnlyWhenAsked,
                     SafetyLine,
                     "Put the plywood on the table at the front left, with room under it so a piece can drop out.",
                 ],

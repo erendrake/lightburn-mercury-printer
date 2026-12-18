@@ -14,8 +14,9 @@ public static class CutWidthExperiment
     public static Experiment Create() => new(
         10, ExperimentGroup.MeasuringTheMachine, "How wide is the cut?",
         "The 50 mm square is cut first (pen 1), then a 70 mm square around it (pen 2) frees the frame. The piece is smaller than 50 mm and the hole larger " +
-        "by the cut width on each side, so (hole - piece) / 2 is the cut width. Chris must write the wording of CuttingThroughExperiment.FireResponse before dad runs it, and set the speed from experiment 9. Use settings that cut the material through (experiment 9).",
-        false,
+        "by the cut width on each side, so (hole - piece) / 2 is the cut width. Chris must write the wording of CuttingThroughExperiment.FireResponse before dad runs it, and set the speed from experiment 9. " +
+        "Until then this stays only-when-Chris-asks, as experiment 9 does. Use settings that cut the material through (experiment 9).",
+        true,
         [
             new ExperimentParameter("power", "Power of both squares", ParameterUnit.Power, [100], 1, 100),
             new ExperimentParameter("speed", "Speed of both squares", ParameterUnit.Speed, [1.5], 0.5, 20),
@@ -25,6 +26,7 @@ public static class CutWidthExperiment
                 "Cut a square out",
                 "The plywood or acrylic you cut with, flat and held down",
                 [
+                    ChrisAsksText.OnlyWhenAsked,
                     CuttingThroughExperiment.SafetyLine,
                     "Do this after the cutting-through test (experiment 9). Use the speed that cut all the way through; Chris will give you the number.",
                     "Put the material on the table at the front left, with room under it so the pieces can drop out.",

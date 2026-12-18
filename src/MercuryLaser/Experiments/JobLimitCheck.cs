@@ -17,8 +17,9 @@ namespace MercuryLaser.Experiments;
 /// selected before them, so they need nothing extra here.
 ///
 /// It fails closed: a speed or power it cannot read (missing, negative, not a number),
-/// a pen below 1 or with no setting, and limits that are not usable numbers each give a
-/// warning, so the window refuses the job. An unreadable pair still takes its place in
+/// a pen below 1 or with no setting, a row whose length cannot be read or runs past the end
+/// of the job (the check stops there, since it cannot tell where the row ends), and limits
+/// that are not usable numbers each give a warning, so the window refuses the job. An unreadable pair still takes its place in
 /// the pen table, so the pens after it stay where they are.
 /// </summary>
 public static class JobLimitCheck
@@ -27,6 +28,7 @@ public static class JobLimitCheck
 
     private const string Unreadable = "This step has a speed or power the check cannot read. Tell Chris.";
     private const string NoSetting = "This step uses a setting the check cannot find. Tell Chris.";
+    private const string UnreadableRow = "This step has a part the check cannot read. Tell Chris.";
 
     /// <summary>One plain sentence for each speed or power above the limits, for the pens the job uses.</summary>
     public static IReadOnlyList<string> Warnings(LaserJob job, ExperimentLimits limits)
@@ -40,7 +42,8 @@ public static class JobLimitCheck
         List<PenSetting?> pens = new();                                 // null: a pair the check cannot read
         List<PenSetting?> sentAgain = new();
         SortedSet<int> used = new();
-        bool unreadablePen = Scan(job.Bytes, pens, sentAgain, used);
+        bool unreadablePen = Scan(job.Bytes, pens, sentAgain, used, out bool unreadableRow);
+        if (unreadableRow) warnings.Add(UnreadableRow);
 
         List<PenSetting?> checkedSettings = new();
         foreach (int pen in used)
@@ -78,10 +81,13 @@ public static class JobLimitCheck
     /// <summary>
     /// Collects the header pairs, the pairs sent after <c>RS</c>, and the pens selected. A
     /// pair whose VS or FS cannot be read is added as null. Returns true when an SP cannot
-    /// be read.
+    /// be read. <paramref name="unreadableRow"/> is true when a row's length cannot be read or
+    /// runs past the end; the scan stops there.
     /// </summary>
-    private static bool Scan(byte[] job, List<PenSetting?> pens, List<PenSetting?> sentAgain, SortedSet<int> used)
+    private static bool Scan(byte[] job, List<PenSetting?> pens, List<PenSetting?> sentAgain, SortedSet<int> used,
+                             out bool unreadableRow)
     {
+        unreadableRow = false;
         int i = 0;
         bool haveSpeed = false;
         int? pendingSpeed = null;                                       // null with haveSpeed: unreadable VS
@@ -90,9 +96,15 @@ public static class JobLimitCheck
         {
             if (job[i] == Esc)
             {
-                if (IsRow(job, i, out int payloadStart, out int length))
+                if (IsRow(job, i, out int payloadStart, out int? length))
                 {
-                    i = payloadStart + length;
+                    if (length is not int bytes || bytes > job.Length - payloadStart)
+                    {
+                        unreadableRow = true;
+                        break;
+                    }
+
+                    i = payloadStart + bytes;
                 }
                 else if (i + 2 < job.Length && job[i + 1] == (byte)'%' && job[i + 2] == (byte)'N')
                 {
@@ -152,15 +164,21 @@ public static class JobLimitCheck
         return semicolon < 0 ? job.Length : semicolon + 1;
     }
 
-    private static bool IsRow(byte[] job, int i, out int payloadStart, out int length)
+    /// <summary>
+    /// True when an <c>ESC*b&lt;n&gt;W</c> row starts at <paramref name="i"/>. <paramref name="length"/>
+    /// is its byte count, or null when the digits do not read as a number (too many of them).
+    /// </summary>
+    private static bool IsRow(byte[] job, int i, out int payloadStart, out int? length)
     {
         payloadStart = 0;
-        length = 0;
+        length = null;
         if (i + 2 >= job.Length || job[i + 1] != (byte)'*' || job[i + 2] != (byte)'b') return false;
         int k = i + 3;
         while (k < job.Length && job[k] >= (byte)'0' && job[k] <= (byte)'9') k++;
         if (k == i + 3 || k >= job.Length || job[k] != (byte)'W') return false;
-        length = int.Parse(Encoding.Latin1.GetString(job, i + 3, k - i - 3), CultureInfo.InvariantCulture);
+        length = int.TryParse(Encoding.Latin1.GetString(job, i + 3, k - i - 3), NumberStyles.None, CultureInfo.InvariantCulture, out int count)
+            ? count
+            : null;
         payloadStart = k + 1;
         return true;
     }

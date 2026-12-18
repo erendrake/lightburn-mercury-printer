@@ -14,6 +14,12 @@ public static class MemoryExperiment
     /// <summary>Step 2's job name, with spaces and lower case.</summary>
     public const string CrossName = "E21S2 Mixed Case Name";
 
+    /// <summary>
+    /// For steps 1 to 3: jobs sent without Start stay in the laser if dad stops partway. How to
+    /// clear them on the panel is not known, so Chris tells him.
+    /// </summary>
+    public const string HeldJobs = "If you stop before the last step, the jobs you sent stay in the laser. Tell Chris, who will say how to clear them.";
+
     private const double ShapeMm = 20;
     private const double GapMm = 10;
 
@@ -23,7 +29,9 @@ public static class MemoryExperiment
         $"Two small line jobs sent without pressing Start: a square named {SquareName} (31 characters) and a cross named \"{CrossName}\" " +
         "(spaces and lower case). Are both kept and listed? How much of each name shows, and does the case survive? " +
         "Steps 3 and 4 send nothing: dad reads the panel, then runs each job from it, the square twice (one line or two tells whether a rerun lands on itself). " +
-        "Steps 1 and 2 set StartAfterSending false, so the window says not to press Start, before and after sending. The manual says the machine has 16 MB of memory.",
+        "Steps 1 and 2 set StartAfterSending false, so the window says not to press Start, before and after sending. The manual says the machine has 16 MB of memory. " +
+        "If dad stops after step 1, 2 or 3, the held jobs stay in the laser and a later Start may run them. How to clear them from the panel is not known: " +
+        "Chris must find it (manual or panel) and tell him; steps 1 to 3 say so in their If something goes wrong.",
         true,
         [
             new ExperimentParameter("power", "Power of the square and the cross", ParameterUnit.Power, [10], 1, 100),
@@ -43,7 +51,7 @@ public static class MemoryExperiment
                     "Look at the laser's panel and write down exactly what it shows, letter by letter.",
                 ],
                 context => Build(context, cross: false),
-                [ChrisAsksText.PanelError]) { StartAfterSending = false },
+                [ChrisAsksText.PanelError, HeldJobs]) { StartAfterSending = false },
             new ExperimentStep(
                 "Send a cross, do not start it",
                 "The same cardboard, still in place",
@@ -55,7 +63,7 @@ public static class MemoryExperiment
                     "Look at the laser's panel and write down exactly what it shows, letter by letter.",
                 ],
                 context => Build(context, cross: true),
-                [ChrisAsksText.PanelError]) { StartAfterSending = false },
+                [ChrisAsksText.PanelError, HeldJobs]) { StartAfterSending = false },
             new ExperimentStep(
                 "Read the jobs on the panel",
                 "Paper and a pencil",
@@ -68,7 +76,7 @@ public static class MemoryExperiment
                     "Write down every name it shows, exactly as shown, letter by letter, with any spaces and small or capital letters. Tell Chris.",
                 ],
                 null,
-                [ChrisAsksText.PanelError]),
+                [ChrisAsksText.PanelError, HeldJobs]),
             new ExperimentStep(
                 "Run the jobs from the panel",
                 "The same cardboard, still in place, and paper and a pencil",

@@ -427,6 +427,20 @@ public class ChrisAsksExperiments2Tests
         Assert.Equal(OffTable, error.Message);
     }
 
+    public static TheoryData<int, int> WriterSteps() => new() { { 23, 0 }, { 25, 0 }, { 25, 1 } };
+
+    [Theory]
+    [MemberData(nameof(WriterSteps))]
+    public void Gray_ramp_and_stamp_use_the_shared_table_check(int number, int step)
+    {
+        Experiment experiment = ExperimentCatalog.Get(number);
+        LaserSettings small = new() { WorkspaceWidthMm = 150, WorkspaceHeightMm = 30 };
+        ExperimentContext context = new(small, ExperimentValues.Defaults(experiment));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => experiment.Steps[step].BuildJob(context));
+        Assert.Equal(OffTable, error.Message);
+        Assert.True(error.InnerException?.Data.Contains(JobBuilder.OffBedKey));
+    }
+
     [Theory]
     [InlineData(19, 0)]
     [InlineData(19, 1)]
@@ -436,5 +450,14 @@ public class ChrisAsksExperiments2Tests
         Experiment experiment = All().Single(e => e.Number == number);
         IReadOnlyList<string> warnings = JobLimitCheck.Warnings(BuildStep(experiment, step), new ExperimentLimits(MaxPower: 50));
         Assert.Contains(warnings, w => w.Contains("power 90"));
+    }
+
+    [Fact]
+    public void Experiment_21_says_held_jobs_stay_if_dad_stops_partway()
+    {
+        Experiment experiment = MemoryExperiment.Create();
+        for (int step = 0; step < 3; step++) Assert.Contains(MemoryExperiment.HeldJobs, experiment.Steps[step].IfSomethingGoesWrong!);
+        Assert.Contains("clear them", experiment.ForChris);
+        Assert.Empty(DadText.Problems(experiment));
     }
 }
