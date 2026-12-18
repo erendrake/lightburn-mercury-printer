@@ -316,7 +316,11 @@ On a Windows PC that is not dad's, once there is a release:
 5. Close the window right after opening it, while the download is running. It must
    close at once, and the next time it looks again.
 6. Run `LaserSend.exe` from a build folder. No green line, nothing in the log.
-7. Uninstall it in Windows. `%LocalAppData%\LaserSend` must still be there.
+7. With an update ready, close the window and open it again at once. Either it opens, or
+   it says it is installing a newer version. It must not open and then vanish.
+8. Only when Chris has asked for a send: try to close the window while the job is being
+   sent. It must stay open and say to wait.
+9. Uninstall it in Windows. `%LocalAppData%\LaserSend` must still be there.
 
 ## Experiments (D62)
 

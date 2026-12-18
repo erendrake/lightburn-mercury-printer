@@ -21,6 +21,14 @@ internal static class Program
         // Follow Windows: dark title bar and dark controls when Windows is dark, light when it is light.
         Application.SetColorMode(SystemColorMode.System);
 
+        if (UpdateCheck.IsBeingInstalled())
+        {
+            // The updater closes every Laser Send it finds. Better to say so than to vanish.
+            MessageBox.Show("Laser Send is installing a newer version of itself. Open it again in a minute.",
+                "Laser Send", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
         Application.Run(new MainForm(args.FirstOrDefault()));
     }
 }

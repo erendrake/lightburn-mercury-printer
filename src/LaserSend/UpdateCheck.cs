@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using MercuryLaser.Release;
 using MercuryLaser.Sending;
@@ -67,6 +68,7 @@ internal sealed class UpdateCheck(ActivityLog activity)
                 activity.Write($"Laser Send {_ready.Version} not installed yet: another copy is open. It will be tried again next time.");
                 return;
             }
+            new InstallMarker(InstallMarker.DefaultPath).Write(_ready.Version.ToString());
             _manager.WaitExitThenApplyUpdates(_ready, silent: true, restart: false);
             activity.Write($"Installing Laser Send {_ready.Version}.");
         }
@@ -74,6 +76,35 @@ internal sealed class UpdateCheck(ActivityLog activity)
         {
             activity.Write($"Could not install Laser Send {_ready.Version}.", $"{e.GetType().Name}: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// Whether an install started by closing the last window is still going on. A window
+    /// opened now would be closed by it, so the program should step aside (InstallMarker).
+    /// </summary>
+    public static bool IsBeingInstalled() =>
+        new InstallMarker(InstallMarker.DefaultPath).MustWait(AppVersion.Of(typeof(UpdateCheck).Assembly), UpdaterIsRunning());
+
+    /// <summary>Looks for this install's own updater: Update.exe, one folder above the program.</summary>
+    private static bool UpdaterIsRunning()
+    {
+        string updater = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Update.exe"));
+        bool found = false;
+        foreach (Process process in Process.GetProcessesByName("Update"))
+        {
+            using (process)
+            {
+                try
+                {
+                    found |= string.Equals(process.MainModule?.FileName, updater, StringComparison.OrdinalIgnoreCase);
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+                {
+                    // Someone else's program, or it has just ended. Not our updater.
+                }
+            }
+        }
+        return found;
     }
 
     private static bool AnotherCopyIsRunning()

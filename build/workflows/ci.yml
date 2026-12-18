@@ -38,3 +38,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false   # a failed check says enough
+          GITLEAKS_VERSION: 8.30.1          # the action's own default is too old to read .gitleaks.toml's exceptions

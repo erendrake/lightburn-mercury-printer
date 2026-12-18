@@ -88,9 +88,10 @@ jobs:
           cp publish/mercury/mercury.{exe,dll,deps.json,runtimeconfig.json} publish/LaserSend/
 
       # The last release is needed to make the small "what changed" update. Without it (the
-      # first release, or GitHub hiccuping) the update is just the full download.
+      # first release, or GitHub hiccuping) the update is just the full download. A trial run
+      # goes without: its number may be out already, and vpk refuses to pack the same one twice.
       - name: Fetch the last release
-        if: steps.check.outputs.publish != 'false'
+        if: github.event_name == 'push' && steps.check.outputs.publish == 'true'
         continue-on-error: true
         run: |
           dotnet tool restore

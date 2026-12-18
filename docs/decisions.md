@@ -1005,7 +1005,9 @@ every build and updates that need nothing from dad.
 - **When it updates:** Laser Send looks once, when it opens, downloads quietly, and
   installs after the window has closed. It asks nothing. It does not install while
   another copy of Laser Send or `mercury` is running, because Velopack closes those,
-  maybe in the middle of a send. A failed check is a line in `activity.log` and
+  maybe in the middle of a send. For the same reason the window cannot be closed while
+  a job is being sent, and a Laser Send opened while an install is still going on says
+  so and steps aside (`InstallMarker`). A failed check is a line in `activity.log` and
   nothing else.
 - **Two things that must never change** (`ReleaseInfo`, pinned by a test). The package
   ID is `MercuryLaserSend`: Velopack deletes `%LocalAppData%\<package ID>` when it is

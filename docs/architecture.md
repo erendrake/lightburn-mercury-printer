@@ -156,6 +156,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | Type | What it is for |
 |---|---|
 | `AppVersion` | The version a person sees, without the commit the build adds after a `+` |
+| `InstallMarker` | Remembers that the updater is at work, so a window opened too soon steps aside instead of being closed by it |
 | `ReleaseInfo` | The package ID and this repo's address. Installed copies depend on both, so they never change |
 
 ### `Experiments`: the guided experiments (D62)

@@ -182,6 +182,9 @@ Comments and trailing commas are allowed. Example, from the design:
 | "Not sent: The print server refused the job ..." | Queue name wrong. Fix it under Settings. |
 | "Not sent: The print server's queue name has not been set yet. ..." | Type the queue name under Settings. |
 | "Sent at 3:42 PM. Press Start on the laser." | Done. |
+| "Wait until the job has gone to the laser, then close this window." | The window was being closed in the middle of sending. Wait for the line that says it was sent. |
+| Green "A newer Laser Send (...) is ready. It will be installed when you close this window." | Nothing to do. Close the window when finished, as always. |
+| "Laser Send is installing a newer version of itself. Open it again in a minute." | It was opened again right after closing. Wait a minute and open it. |
 | "LightBurn has unsaved changes to ... Save there to include them." | What would be sent is the last saved version. Save in LightBurn first. |
 | "LightBurn is not answering. ..." | LightBurn is closed, or older than 2.2. |
 | "The drawing in LightBurn has not been saved yet. ..." | Save it in LightBurn. |

@@ -240,12 +240,19 @@ internal sealed class MainForm : Form
             if (initialFile is not null) OpenByHand(initialFile);
             else if (_state.FollowLightBurn && _state.LightBurnSecret is not null) await StartFollowingAsync();
         };
-        FormClosed += (_, _) =>
+        FormClosing += (_, e) =>
+        {
+            if (!_sending) return;
+            e.Cancel = true;            // closing would cut the job off, and the laser could get half of it
+            ShowStatus("Wait until the job has gone to the laser, then close this window.", MessageKind.Warning);
+        };
+        FormClosed += (_, e) =>
         {
             _followTimer.Dispose();
             _lightBurnApi.Dispose();
             _thumbnail.Image?.Dispose();
-            _updates.ApplyAfterExit();
+            // Not when Windows is shutting down: it could stop the updater halfway. Next time, then.
+            if (e.CloseReason != CloseReason.WindowsShutDown) _updates.ApplyAfterExit();
         };
     }
 
