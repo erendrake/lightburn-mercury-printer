@@ -1,0 +1,14 @@
+# Rules for the secret scan on every pull request (.github/workflows/ci.yml), and for
+# running the same scan by hand: gitleaks git -v .
+# Everything Gitleaks knows about, minus the two made-up values the LightBurn tests use.
+# They are allowed by value, not by file, so a real secret pasted into a test is still caught.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up LightBurn pairing secret and the token the tests expect from it"
+regexTarget = "match"
+regexes = [
+    '''aB3dE7fG9hJ1kL5m''',
+    '''f7c9e5a0d68a985e547b4f8e4e4d8873da8c14694f21655c7b88edb3b8dc01a4''',
+]
