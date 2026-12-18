@@ -65,7 +65,7 @@ format, the LightBurn file format, architecture, and testing.
     pattern.json                 settings (print server, DPI, test pattern, workspace)
     docs/                        notes: read these before changing behavior
     GitVersion.yml               how the version is worked out from git (D63)
-    .config/dotnet-tools.json    GitVersion and vpk (Velopack). Keep vpk at the same version as the Velopack package
+    .config/dotnet-tools.json    GitVersion, and only that: "dotnet tool restore" mixes up two tools on a fresh machine
     .gitleaks.toml               rules for the secret scan
     .github/workflows/           ci.yml (pull requests), gate.yml (the checks), release.yml (every merge to main)
 

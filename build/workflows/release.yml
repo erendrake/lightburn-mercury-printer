@@ -1,0 +1,147 @@
+# Merging to main is releasing. Every merge that changes code runs the gate, gets the next
+# version from GitVersion, and is packed with Velopack, tagged vX.Y.Z and published on this
+# repo's Releases page. Installed copies of Laser Send pick it up from there by themselves,
+# so a merge reaches dad's PC the next time he opens and closes the window.
+#
+# To merge without releasing: put "=semver: none" in a commit inside the pull request.
+# To try the packing without releasing: Actions > Release > Run workflow. That run only
+# leaves the installer as a download on the run's page.
+#
+# Nothing here ever sends to the laser. See docs/decisions.md, D63.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'lightburnTestFiles/**'
+  workflow_dispatch:
+
+# One release at a time. If several merges pile up, GitHub keeps only the newest one
+# waiting; it contains the others.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DO_NOT_TRACK: 1   # GitVersion sends usage data unless told not to
+
+jobs:
+  gate:
+    uses: ./.github/workflows/gate.yml
+
+  release:
+    needs: gate
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # push the tag, create the release
+    env:
+      VERSION: ${{ needs.gate.outputs.semver }}
+      REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # A merge with "=semver: none", or a second run of a release that went through, gets a
+      # number that is already out. That is not an error; there is just nothing to do.
+      - name: Is this version already released?
+        id: check
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          # Only plain X.Y.Z may reach dad.
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$VERSION' is not a release version"; exit 1; }
+          state=$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case "$state" in
+            false) echo "::notice::$VERSION is already released. Nothing to do."; echo "publish=false" >> "$GITHUB_OUTPUT" ;;
+            true)  echo "Deleting the unfinished draft of an earlier try."; gh release delete "v$VERSION" --yes; echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            none)  echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      # Both programs go in one folder, but are published apart: they bring different copies
+      # of a few system files, and the window needs its own.
+      - name: Publish the programs
+        if: steps.check.outputs.publish != 'false'
+        run: |
+          set -euo pipefail
+          options=(-c Release -r win-x64 --self-contained -p:Version="$VERSION" -p:DebugType=none)
+          dotnet publish src/LaserSend "${options[@]}" -o publish/LaserSend
+          dotnet publish src/MercuryLaser.Cli "${options[@]}" -o publish/mercury
+          cp publish/mercury/mercury.{exe,dll,deps.json,runtimeconfig.json} publish/LaserSend/
+
+      # vpk must be the same version as the Velopack package inside Laser Send, so that is
+      # where the number comes from. It is not in .config/dotnet-tools.json with GitVersion,
+      # because "dotnet tool restore" mixes up two tools on a fresh machine (.NET bug).
+      - name: Get vpk
+        if: steps.check.outputs.publish != 'false'
+        run: |
+          set -euo pipefail
+          velopack=$(sed -n 's/.*Include="Velopack" Version="\([^"]*\)".*/\1/p' src/LaserSend/LaserSend.csproj)
+          [ -n "$velopack" ] || { echo "::error::No Velopack version in LaserSend.csproj"; exit 1; }
+          dotnet tool install vpk --version "$velopack" --tool-path .tools
+
+      # The last release is needed to make the small "what changed" update. Without it (the
+      # first release, or GitHub hiccuping) the update is just the full download. A trial run
+      # goes without: its number may be out already, and vpk refuses to pack the same one twice.
+      - name: Fetch the last release
+        if: github.event_name == 'push' && steps.check.outputs.publish == 'true'
+        continue-on-error: true
+        run: |
+          .tools/vpk download github --repoUrl "$REPO_URL" --token "$GH_TOKEN" --outputDir Releases
+
+      # The package ID is also in src/MercuryLaser/Release/ReleaseInfo.cs. Never change it.
+      - name: Pack
+        if: steps.check.outputs.publish != 'false'
+        run: |
+          set -euo pipefail
+          .tools/vpk pack --packId MercuryLaserSend --packVersion "$VERSION" \
+            --packDir publish/LaserSend --mainExe LaserSend.exe \
+            --packTitle "Laser Send" --icon src/LaserSend/LaserSend.ico --outputDir Releases
+
+      - name: Keep the installer (trial run only)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: LaserSend-${{ needs.gate.outputs.semver }}
+          path: Releases
+          retention-days: 14
+
+      # After packing, so a build that fails never leaves a tag behind.
+      - name: Tag
+        if: github.event_name == 'push' && steps.check.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          if tagged=$(git rev-parse -q --verify "refs/tags/v$VERSION^{commit}"); then
+            [ "$tagged" = "$GITHUB_SHA" ] || { echo "::error::v$VERSION is already on another commit, $tagged"; exit 1; }
+          else
+            git tag "v$VERSION" "$GITHUB_SHA"
+            git push origin "refs/tags/v$VERSION"
+          fi
+
+      # A draft until every file is up, so no installed copy ever sees half a release.
+      - name: Release
+        if: github.event_name == 'push' && steps.check.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          .tools/vpk upload github --repoUrl "$REPO_URL" --token "$GH_TOKEN" --outputDir Releases \
+            --tag "v$VERSION" --releaseName "Laser Send $VERSION"
+          gh release upload "v$VERSION" lightburn/Mercury.lbzip
+          gh release edit "v$VERSION" --draft=false --latest
