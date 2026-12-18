@@ -87,6 +87,17 @@ jobs:
           dotnet publish src/MercuryLaser.Cli "${options[@]}" -o publish/mercury
           cp publish/mercury/mercury.{exe,dll,deps.json,runtimeconfig.json} publish/LaserSend/
 
+      # vpk must be the same version as the Velopack package inside Laser Send, so that is
+      # where the number comes from. It is not in .config/dotnet-tools.json with GitVersion,
+      # because "dotnet tool restore" mixes up two tools on a fresh machine (.NET bug).
+      - name: Get vpk
+        if: steps.check.outputs.publish != 'false'
+        run: |
+          set -euo pipefail
+          velopack=$(sed -n 's/.*Include="Velopack" Version="\([^"]*\)".*/\1/p' src/LaserSend/LaserSend.csproj)
+          [ -n "$velopack" ] || { echo "::error::No Velopack version in LaserSend.csproj"; exit 1; }
+          dotnet tool install vpk --version "$velopack" --tool-path .tools
+
       # The last release is needed to make the small "what changed" update. Without it (the
       # first release, or GitHub hiccuping) the update is just the full download. A trial run
       # goes without: its number may be out already, and vpk refuses to pack the same one twice.
@@ -94,16 +105,14 @@ jobs:
         if: github.event_name == 'push' && steps.check.outputs.publish == 'true'
         continue-on-error: true
         run: |
-          dotnet tool restore
-          dotnet vpk download github --repoUrl "$REPO_URL" --token "$GH_TOKEN" --outputDir Releases
+          .tools/vpk download github --repoUrl "$REPO_URL" --token "$GH_TOKEN" --outputDir Releases
 
       # The package ID is also in src/MercuryLaser/Release/ReleaseInfo.cs. Never change it.
       - name: Pack
         if: steps.check.outputs.publish != 'false'
         run: |
           set -euo pipefail
-          dotnet tool restore
-          dotnet vpk pack --packId MercuryLaserSend --packVersion "$VERSION" \
+          .tools/vpk pack --packId MercuryLaserSend --packVersion "$VERSION" \
             --packDir publish/LaserSend --mainExe LaserSend.exe \
             --packTitle "Laser Send" --icon src/LaserSend/LaserSend.ico --outputDir Releases
 
@@ -132,7 +141,7 @@ jobs:
         if: github.event_name == 'push' && steps.check.outputs.publish == 'true'
         run: |
           set -euo pipefail
-          dotnet vpk upload github --repoUrl "$REPO_URL" --token "$GH_TOKEN" --outputDir Releases \
+          .tools/vpk upload github --repoUrl "$REPO_URL" --token "$GH_TOKEN" --outputDir Releases \
             --tag "v$VERSION" --releaseName "Laser Send $VERSION"
           gh release upload "v$VERSION" lightburn/Mercury.lbzip
           gh release edit "v$VERSION" --draft=false --latest
