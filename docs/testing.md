@@ -364,11 +364,13 @@ Not seen running by anyone. On Windows, without sending anything:
 
 - Experiments... sits after Settings and is gray while the main window sends.
   The window opens modal with focus on the dropdown.
+- It opens smaller than the main window, which stays in view around it. Close
+  experiments (top right) and Esc both close it, and neither does during a send.
 - The dropdown, in dark and light mode: group headings bold and gray and not
   selectable, experiments indented, "(only when Chris asks)" on 9, 10 and 18 to 24.
 - "EXPERIMENT n - STEP m OF k" big and readable. Numbered lines in the step
   text wrap with a hanging indent. Nothing cut off at 125% and 150% scaling.
-- Tab order: dropdown, Back, Send, Next. After changing step or sending, Send
+- Tab order: dropdown, Close experiments, Back, Send, Next. After changing step or sending, Send
   is never the focused button, so Enter cannot send.
 - With the placeholder queue name: Send gray, status "Not ready to send. ...
   Click Settings. Close this window first."
