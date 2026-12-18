@@ -41,7 +41,8 @@ namespace LaserSend;
 /// </summary>
 internal sealed class MainForm : Form
 {
-    private const string ApplicationName = "Laser Send";
+    /// <summary>The window's title, the name LightBurn shows when pairing, and the title of every question.</summary>
+    internal const string ApplicationName = "Laser Send";
 
     /// <summary>How often to ask LightBurn what it has open while following.</summary>
     private const int FollowIntervalMs = 2000;
@@ -257,11 +258,15 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>Gets a newer Laser Send if there is one, and says so. It is installed when the window closes.</summary>
-    private async Task LookForUpdateAsync()
+    private async Task<UpdateResult> LookForUpdateAsync()
     {
-        string? version = await _updates.DownloadNewerAsync();
-        if (version is null || IsDisposed) return;
-        _updateNote.ShowMessage($"A newer Laser Send ({version}) is ready. It will be installed when you close this window.", MessageKind.Good);
+        UpdateResult result = await _updates.DownloadNewerAsync();
+        if (result.State == UpdateState.Ready && !IsDisposed)
+        {
+            _updateNote.ShowMessage($"A newer Laser Send ({result.Version}) is ready. " +
+                                    "It will be installed when you close this window.", MessageKind.Good);
+        }
+        return result;
     }
 
     /// <summary>Lets the picture grow with the window: a share of the width, within limits.</summary>
@@ -519,7 +524,7 @@ internal sealed class MainForm : Form
             ShowStatus($"The settings file ({LaserSettings.FileName}) can't be read, so Settings can't be opened.", MessageKind.Error);
             return;
         }
-        using SettingsForm page = new(_state, fromFile);
+        using SettingsForm page = new(_state, fromFile, LookForUpdateAsync);
         if (page.ShowDialog(this) != DialogResult.OK) return;
 
         if (_path is null) ShowStatus("Settings saved.", MessageKind.Good);

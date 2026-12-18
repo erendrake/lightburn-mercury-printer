@@ -35,6 +35,7 @@ public static class MaterialSettingsExperiment
                 ],
                 [
                     "The left squares are filled in, the right ones are outlines, and a line goes around them all at the end.",
+                    "The line around them may go right through and set the piece loose; that is fine.",
                     "Pick the filled square and the outlined square you like best. Count the filled squares and the outlined squares separately, each from its own left side, and count rows from the back of the table. Tell Chris which ones.",
                 ],
                 Build,

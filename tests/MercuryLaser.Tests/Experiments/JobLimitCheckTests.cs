@@ -1,3 +1,4 @@
+using System.Text;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
@@ -232,5 +233,36 @@ public sealed class JobLimitCheckTests
     public void Limits_that_cannot_be_used_make_every_job_warn(double maxPower, double maxSpeed)
     {
         Assert.Contains(BadLimits, JobLimitCheck.Warnings(CutWith([Gentle], 1), new ExperimentLimits(maxPower, maxSpeed)));
+    }
+    // A row header ESC*b<n>W whose digits are swapped for these, in an otherwise good job.
+    private static LaserJob WithRowLength(string? digits)
+    {
+        JobWriter writer = new(250, "T", [Gentle]);
+        writer.FillRect(1, 100, 100, 16, 4);
+        byte[] bytes = writer.Finish(null);
+        if (digits is null) return new LaserJob(bytes, "");
+        byte[] rowStart = [0x1B, (byte)'*', (byte)'b'];
+        int at = bytes.AsSpan().IndexOf(rowStart);
+        Assert.True(at >= 0, "the job has a row");
+        int digitsEnd = Array.IndexOf(bytes, (byte)'W', at);
+        byte[] changed = [.. bytes[..(at + 3)], .. Encoding.ASCII.GetBytes(digits), .. bytes[digitsEnd..]];
+        return new LaserJob(changed, "");
+    }
+
+    [Fact]
+    public void A_good_row_reads()
+    {
+        Assert.Empty(JobLimitCheck.Warnings(WithRowLength(null), new ExperimentLimits()));
+    }
+
+    [Theory]
+    [InlineData("99999999999999999999999")]
+    [InlineData("2147483648")]
+    [InlineData("2147483647")]
+    public void A_row_length_that_cannot_be_read_fails_closed(string digits)
+    {
+        IReadOnlyList<string> warnings = JobLimitCheck.Warnings(WithRowLength(digits), new ExperimentLimits());
+
+        Assert.Contains("This step has a part the check cannot read. Tell Chris.", warnings);
     }
 }

@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1243 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D64) merged with the page choice, engrave order, inner cuts first, experiments and releases (D59 to D63). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before all of them | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1265 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D64) merged with the page choice, engrave order, inner cuts first, experiments and releases (D59 to D63). The tests as of commit 7aed392, with all of those in, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -29,7 +29,7 @@ row and add the date.
 | Engraving front to back (`engraveOrder: frontToBack`, D60) | **Not run on the laser.** Decodes with `bad 0` and the same picture as back to front for the test pattern and two LightBurn files | Build `mercury make` and `mercury make --front-to-back`, cut both on scrap, and compare how clean they are and whether the rows line up |
 | Stamp shoulder (experiment 25, step 2) | **Not run.** Rendered on a desk only | The row form is captured; the slope is ours and wider than the old driver's own (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
 | Experiments window (D62) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-17. **Never seen running** | See "Experiments" below for what to look at first |
-| Experiment jobs on the laser (1 to 25) | **None sent, none run.** In the unit tests every step that sends builds at the default settings, except experiment 24 at `heightMm` 10, and decodes with `JobDecoder` (`CatalogTests`; 24's full size is only estimated there). Every step was also written by `mercury experiment` and decoded by `tools/render_job.py` with `bad 0`, 24 at full size included, on bac066f (2026-12-17) | `CatalogTests`; the smoke run in "Experiments" below |
+| Experiment jobs on the laser (1 to 25) | **None sent, none run.** In the unit tests every step that sends builds at the default settings, except experiment 24 at `heightMm` 10, and decodes with `JobDecoder` (`CatalogTests`; 24's full size is only estimated there). Every step was also written by `mercury experiment` and decoded by `tools/render_job.py` with `bad 0`, 24 at full size included, on d908d53 after the PR #7 merge (2026-12-17: 55 files, the test pattern, SimpleShaleTestFile and the 53 experiment jobs, all `bad 0`) | `CatalogTests`; the smoke run in "Experiments" below |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
 | Probe forms: relative start, settings sent partway, a 17th pen, HP-GL shapes | **Not run** | All guesses but the relative start's `PU;PR`. Decoded on a desk only. Experiments 18 to 22, only when Chris asks |
@@ -55,7 +55,7 @@ row and add the date.
 | LaserSend window | Ran on Chris's PC in dark mode with margins, edged panels, bounded Send button, the machine check, the icon, the list's last column filling the width, and the first Settings page (screenshots, 2026-12-03 and 12-04). Not seen: light mode, the Send confirmation, 12 pt text, the growing picture, the rebuilt Settings page, "Not ready to send", the block on several LightBurn windows, and the guardrails of D46. The rebuilt Settings page, 12 pt text and the growing picture were seen on 2026-12-04 | Screenshots |
 | Library and console on .NET 10 | Built and run on Linux with the .NET 10 SDK, zero warnings. Built and run on macOS (arm64) on 2026-12-08: `make`, `convert` and `send` | Not yet on Windows. The whole solution does not build off Windows, because of the window |
 | Restructure changed no behavior | 24 jobs and 48 console outputs identical before and after | Byte comparison |
-| Release workflows (D63) | Not run. Checked by reading, and the scripts' syntax. Packing was done on a Mac with the same commands: installer 62 MB, update 151 KB | The first merge to `main` after they are in place is the first try |
+| Release workflows (D63) | Ran on GitHub on 2026-12-18: the merge of #10 published 0.1.0 with its installer. Not yet seen: a second release, with the small update file | Releases page. A trial update on a Mac was 151 KB |
 | Installing from `Setup.exe` | Not tried | |
 | Updating itself (D63) | Compiled, never seen running | See "First look at installing and updating" |
 | Version in the title, the log and `mercury --version` | The command has been run; the title and log line are compiled only | |
@@ -135,7 +135,7 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there). The latest run, 2026-12-17, passed all 1125 cases on a
+does not build there). The latest run, 2026-12-17, passed all 1143 cases on a
 Mac. CI ran them on Windows up to 706 cases (2026-12-16); the tests added
 since, for D59 to D61 and for the experiments, have not run on Windows yet.
 
@@ -323,7 +323,11 @@ On a Windows PC that is not dad's, once there is a release:
    it says it is installing a newer version. It must not open and then vanish.
 8. Only when Chris has asked for a send: try to close the window while the job is being
    sent. It must stay open and say to wait.
-9. Uninstall it in Windows. `%LocalAppData%\LaserSend` must still be there.
+9. On the Settings page, click Check for updates: with nothing newer, with a newer
+   release out, with the network off, and right after opening. Each answer must fit
+   beside the button, and Save and Cancel must still be on the screen (the page is one
+   row taller; look on the smallest screen, with Windows' scaling as dad has it).
+10. Uninstall it in Windows. `%LocalAppData%\LaserSend` must still be there.
 
 ## Experiments (D62)
 
@@ -331,13 +335,15 @@ Nothing in this section has run on the laser. The Experiments window has been
 compiled, never seen running, and no experiment job has been sent. On
 2026-12-17 every step that sends was written with `mercury experiment <n>` and
 decoded with `tools/render_job.py`: 53 jobs over the 25 experiments, all
-`bad 0` (experiment 24 at full size too, 20.6 MB, 15,748 rows). That proves the
+`bad 0` (experiment 24 at full size too, 20.6 MB, 15,748 rows). Last run on
+d908d53, after the PR #7 merge, together with the test pattern and
+SimpleShaleTestFile: 55 files, all `bad 0`. That proves the
 jobs are well formed by our own readers, nothing more.
 
 ### What each experiment answers
 
 When an experiment has been run, update the status row named here and add the
-date. "Only when Chris asks" experiments (18 to 24) say so in the window.
+date. "Only when Chris asks" experiments (9, 10 and 18 to 24) say so in the window.
 
 | # | Dad's title | What it answers | Status row it updates |
 |---|---|---|---|
@@ -373,7 +379,11 @@ date. "Only when Chris asks" experiments (18 to 24) say so in the window.
   manual. It is a placeholder today (`CornersExperiment.PanelRampSteps`).
 - **Experiments 9 and 10:** what dad should do if a flame keeps burning after
   Stop. A placeholder today (`CuttingThroughExperiment.FireResponse`); no fire
-  procedure was invented.
+  procedure was invented. Until Chris writes it, both are "only when Chris
+  asks" and start by saying so; when it is written, set `OnlyWhenChrisAsks`
+  back to false on both and drop that first line. `CatalogTests` fails if any
+  experiment dad may run alone still shows "(Chris will tell you"; experiment
+  12's panel steps are the one exception, since Chris is on the phone for it.
 - **Experiments 23 and 25 (step 2):** the capture they waited for is in (2026-12-18), and
   the rows now match it. Both steps still tell dad to wait for Chris
   (`GrayRampExperiment.WaitForChris`).
@@ -388,11 +398,13 @@ Not seen running by anyone. On Windows, without sending anything:
 
 - Experiments... sits after Settings and is gray while the main window sends.
   The window opens modal with focus on the dropdown.
+- It opens smaller than the main window, which stays in view around it. Close
+  experiments (top right) and Esc both close it, and neither does during a send.
 - The dropdown, in dark and light mode: group headings bold and gray and not
-  selectable, experiments indented, "(only when Chris asks)" on 18 to 24.
+  selectable, experiments indented, "(only when Chris asks)" on 9, 10 and 18 to 24.
 - "EXPERIMENT n - STEP m OF k" big and readable. Numbered lines in the step
   text wrap with a hanging indent. Nothing cut off at 125% and 150% scaling.
-- Tab order: dropdown, Back, Send, Next. After changing step or sending, Send
+- Tab order: dropdown, Close experiments, Back, Send, Next. After changing step or sending, Send
   is never the focused button, so Enter cannot send.
 - With the placeholder queue name: Send gray, status "Not ready to send. ...
   Click Settings. Close this window first."

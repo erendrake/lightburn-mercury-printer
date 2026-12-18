@@ -46,7 +46,11 @@ internal sealed class ExperimentsForm : Form
     private readonly ComboBox _picker = new()
     {
         DropDownStyle = ComboBoxStyle.DropDownList, DrawMode = DrawMode.OwnerDrawFixed, Width = 620,
-        MaxDropDownItems = 20, Margin = new Padding(8, 3, 0, 0),
+        MaxDropDownItems = 20, Margin = new Padding(8, 3, 0, 0), Anchor = AnchorStyles.Left | AnchorStyles.Right,
+    };
+    private readonly Button _close = new()
+    {
+        Text = "Close experiments", AutoSize = true, Padding = new Padding(10, 3, 10, 3), Margin = new Padding(16, 0, 0, 0),
     };
     private readonly Panel _barEdge = new() { Dock = DockStyle.Top, Height = 1 };
 
@@ -104,7 +108,7 @@ internal sealed class ExperimentsForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Text = "Laser Send: Experiments";
         Font = Theme.BodyFont;
-        ClientSize = new Size(1200, 820);
+        ClientSize = new Size(1040, 700);       // smaller than the main window, which stays in view around it
         MinimumSize = new Size(940, 660);
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
@@ -113,9 +117,14 @@ internal sealed class ExperimentsForm : Form
         _picker.Items.AddRange(_entries.Select(entry => (object)entry.Text).ToArray());
         _picker.ItemHeight = Theme.BodyFont.Height + 10;
         Label pickerLabel = new() { Text = "Experiment:", AutoSize = true, Margin = new Padding(0, 7, 0, 0), Font = Theme.BoldFont };
-        FlowLayoutPanel bar = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(OuterMargin, 10, OuterMargin, 10) };
-        bar.Controls.Add(pickerLabel);
-        bar.Controls.Add(_picker);
+        TableLayoutPanel bar = new() { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, RowCount = 1, Padding = new Padding(OuterMargin, 10, OuterMargin, 10) };
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bar.Controls.Add(pickerLabel, 0, 0);
+        bar.Controls.Add(_picker, 1, 0);
+        bar.Controls.Add(_close, 2, 0);
+        CancelButton = _close;                  // Esc closes too; FormClosing still refuses during a send
 
         // The picture sits on a white card, as in the main window.
         Label tableCaption = new()
@@ -159,7 +168,7 @@ internal sealed class ExperimentsForm : Form
         Controls.Add(_barEdge);
         Controls.Add(bar);
 
-        // Tab order follows the reading order: the list, then Back, Send, Next. Without this the
+        // Tab order follows the reading order: the list, Close, then Back, Send, Next. Without this the
         // body (added first, for docking) would come first and Send could get the focus by itself.
         bar.TabIndex = 0;
         body.TabIndex = 1;

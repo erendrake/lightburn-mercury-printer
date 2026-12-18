@@ -128,7 +128,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `PenWork` | Everything one pen has to do: fills, pictures and cuts in page pixels, with power, speed, passes. Two flags only experiments change: `AirWhileEngraving` (default on) and `KeepEveryPoint` (skip `PathSimplifier`) |
 | `FillRegion` | Outlines filled together, with their fill rule |
 | `PlacedImage` | A picture to engrave, as dots or depth: its adjusted gray pixels, the transform onto the page, and the dither |
-| `JobBuilder` | Validates, checks the table bounds, engraves all fills and pictures (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared with experiments that write with `JobWriter` directly |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills and pictures (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer exactly as given; only when none are passed does the `engraveOrder` setting choose the row order and the order of fills. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared, through `WriterJob`, with every experiment that writes with `JobWriter` directly, except 18, whose job starts wherever the head is, so it has no place on the table to check and no park |
 | `CutOrder` | How cuts are ordered: as listed, inner first in each layer (LightBurn's default), or inner first across layers |
 | `CutItem` | One placed cut path with its pen and nesting depth |
 | `EngraveArea` | One pen's bitmap placed on the page (with a level per pixel in 3D mode), or a band of it when engraving front to back |
@@ -171,6 +171,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `AppVersion` | The version a person sees, without the commit the build adds after a `+` |
 | `InstallMarker` | Remembers that the updater is at work, so a window opened too soon steps aside instead of being closed by it |
 | `ReleaseInfo` | The package ID and this repo's address. Installed copies depend on both, so they never change |
+| `UpdateState`, `UpdateResult` | How a look for a newer version came out, and what to tell the person who asked |
 
 ### `Experiments`: the guided experiments (D62)
 
@@ -206,7 +207,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 an `Experiment` property, plus internal helpers: `ExperimentShapes` (fill squares and
 outlined boxes), `FillSettingsText` and `ChrisAsksText` (shared lines of dad's text),
 `WriterJob` (picture, report, bed check and park for jobs written with `JobWriter`
-directly) and `ProbeShape` (one probe of experiment 22). `GrayRampExperiment.WaitForCapture`
+directly) and `ProbeShape` (one probe of experiment 22). `GrayRampExperiment.WaitForChris`
 is the "wait until Chris has the capture" line that experiments 23 and 25 share.
 
 ### `Calibration`
@@ -274,7 +275,8 @@ when `--config` names a file.
   corner, engraved areas, cut lines in layer colors).
 - `LaserSend/PenListView`: the pen list. One row per pen, with the LightBurn
   layer's own color in the first cell.
-- `LaserSend/UpdateCheck`: gets a newer release when the window opens and installs
+- `LaserSend/UpdateCheck`: gets a newer release when the window opens, or when
+  Check for updates on the Settings page is clicked, and installs
   it after the window has closed, unless another copy is running (D63). The only
   class that uses Velopack.
 - `LaserSend/MessageStrip`: a colored strip with one message and its own gap

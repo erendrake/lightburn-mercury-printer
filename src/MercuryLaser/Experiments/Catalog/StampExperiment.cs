@@ -115,6 +115,8 @@ public static class StampExperiment
         CheckSize(widthMm, heightMm);
         PenSetting pen = PenSetting.FromPercent(context.Values.One("speed"), context.Values.One("power"));
         Point2 corner = ExperimentLayout.FrontLeftMm(settings, widthMm, heightMm);
+        double rightMm = corner.X + widthMm;
+        WriterJob.CheckOnBed(settings, corner.X, corner.Y, rightMm, corner.Y + heightMm);
         int left = (int)Math.Round(ExperimentLayout.Px(settings, corner.X));
         int top = (int)Math.Round(ExperimentLayout.Px(settings, corner.Y));
 
@@ -139,22 +141,20 @@ public static class StampExperiment
                   $"levels up to {MercuryMachine.GrayLevel(15, pen.PowerPercent)}";
         }
 
-        double rightMm = corner.X + widthMm;
-        int? parkAtPageX = settings.ParkTopRight ? (int)Math.Round(ExperimentLayout.Px(settings, Math.Min(rightMm + 10, MercuryMachine.TableXmm))) : null;
+        int? parkAtPageX = WriterJob.ParkX(settings, rightMm, dpi);
 
         StringBuilder report = new();
         report.AppendLine($"Pen 1: power {pen.PowerPercent}, speed {pen.SpeedTenths / 10.0:0.#}, {how}{(stamp.Mirror ? ", mirrored" : "")}.");
         string placement = $"Drawing: {widthMm:0.#} x {heightMm:0.#} mm, top-left corner at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner. {dpi} DPI.";
         report.AppendLine(placement);
-        double bedWidthMm = Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm);
-        double bedDepthMm = Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm);
+        BedInUse bed = JobBuilder.Bed(settings);
         return new LaserJob(writer.Finish(parkAtPageX), report.ToString())
         {
             Pens = [new PenSummary(1, "Stamp", "Fill", pen.PowerPercent, pen.SpeedTenths / 10.0, 1,
                 $"burn away {widthMm:0.#} x {heightMm:0.#} mm around the text, {how}", null)],
             Placement = placement,
             // Where it burns, as rectangles. The picture has no shades, so step 2's slope does not show.
-            Picture = new JobPicture(bedWidthMm, bedDepthMm,
+            Picture = new JobPicture(bed.WidthMm, bed.DepthMm,
                 [new PictureShape(1, null, Filled: true, EvenOdd: false, BurnedAreaMm(picture.Width, picture.Height, burns, left, top, dpi))]),
         };
     }

@@ -18,11 +18,12 @@ internal sealed class FakePrintServer : IDisposable
     {
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        _session = Task.Run(() =>
+        // Its own thread: on a busy machine a pool thread can come seconds late, and the client gives up.
+        _session = Task.Factory.StartNew(() =>
         {
             if (lpd) ServeLpd(refuseAtStep, hangUpAtStep);
             else ServeRaw();
-        });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     public int Port { get; }

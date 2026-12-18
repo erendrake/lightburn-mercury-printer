@@ -1010,6 +1010,11 @@ every build and updates that need nothing from dad.
   a job is being sent, and a Laser Send opened while an install is still going on says
   so and steps aside (`InstallMarker`). A failed check is a line in `activity.log` and
   nothing else.
+- **Check for updates** is a button on the Settings page (Chris), for a window that
+  has been open for days and for help over the phone: it tells "newest" apart from
+  "could not look", which the quiet check does not. It downloads like the quiet check
+  and still installs on close. Rejected: on the main window (dad never needs it for
+  his work), and a "restart now" (a second way to update, and a way to cut off a send).
 - **Two things that must never change** (`ReleaseInfo`, pinned by a test). The package
   ID is `MercuryLaserSend`: Velopack deletes `%LocalAppData%\<package ID>` when it is
   uninstalled, and `%LocalAppData%\LaserSend` is where the settings and the send
@@ -1022,8 +1027,8 @@ every build and updates that need nothing from dad.
   nothing else.
 - **A bad release:** merge a fix or a revert. It goes out as the next version; nothing
   goes backwards by itself.
-Not verified: packing was tried on a Mac. Nothing has been installed, no update has
-arrived, and the workflows have not run. See testing.md.
+The first release, 0.1.0, went out by itself on 2026-12-18. Not verified: nothing has
+been installed and no update has arrived. See testing.md.
 
 ### D64. LightBurn pictures are engraved as dots, or as depth in Grayscale (dad, Chris)
 Dad wants to engrave pictures (handoff-bitmap-engraving.md). The dithered Image

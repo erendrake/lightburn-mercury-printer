@@ -97,6 +97,8 @@ public static class GrayRampExperiment
 
         double widthMm = Bands * BandMm;
         Point2 corner = ExperimentLayout.FrontLeftMm(settings, widthMm, HeightMm);
+        double rightMm = corner.X + widthMm;
+        WriterJob.CheckOnBed(settings, corner.X, corner.Y, rightMm, corner.Y + HeightMm);
         int left = Px(settings, corner.X), topPx = Px(settings, corner.Y);
         int width = Px(settings, corner.X + widthMm) - left, height = Px(settings, corner.Y + HeightMm) - topPx;
 
@@ -115,15 +117,13 @@ public static class GrayRampExperiment
 
         JobWriter writer = new(settings.Dpi, Self.Value.JobName(1, "Ramp"), [pen]);
         writer.EngraveGray(1, left, topPx, ramp);
-        double rightMm = corner.X + widthMm;
-        int? parkAtPageX = settings.ParkTopRight ? Px(settings, Math.Min(rightMm + 10, MercuryMachine.TableXmm)) : null;
+        int? parkAtPageX = WriterJob.ParkX(settings, rightMm, settings.Dpi);
 
         StringBuilder report = new();
         report.AppendLine($"Pen 1: power {pen.PowerPercent}, speed {pen.SpeedTenths / 10.0:0.#}, gray levels {string.Join(", ", levels)} (3D mode, not run yet).");
         string placement = $"Drawing: {widthMm:0.#} x {HeightMm:0.#} mm, top-left corner at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner. {settings.Dpi} DPI.";
         report.AppendLine(placement);
-        double bedWidthMm = Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm);
-        double bedDepthMm = Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm);
+        BedInUse bed = JobBuilder.Bed(settings);
         return new LaserJob(writer.Finish(parkAtPageX), report.ToString())
         {
             Pens = [new PenSummary(1, "Gray ramp", "Fill", pen.PowerPercent, pen.SpeedTenths / 10.0, 1,
@@ -131,7 +131,7 @@ public static class GrayRampExperiment
             Placement = placement,
             // The bands that burn, as filled rectangles. The picture has no shades, so the
             // blank first band is left out.
-            Picture = new JobPicture(bedWidthMm, bedDepthMm,
+            Picture = new JobPicture(bed.WidthMm, bed.DepthMm,
                 [new PictureShape(1, null, Filled: true, EvenOdd: false, bands)]),
         };
     }

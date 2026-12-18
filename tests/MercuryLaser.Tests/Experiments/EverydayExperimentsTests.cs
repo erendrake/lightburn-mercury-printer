@@ -196,4 +196,8 @@ public class EverydayExperimentsTests
     [Fact]
     public void Experiment_1_says_to_count_fill_and_outline_squares_separately() =>
         Assert.Contains("separately", string.Join(" ", MaterialSettingsExperiment.Create().Steps[0].WatchFor));
+
+    [Fact]
+    public void Experiment_1_says_the_border_may_set_the_piece_loose() =>
+        Assert.Contains("set the piece loose", string.Join(" ", MaterialSettingsExperiment.Create().Steps[0].WatchFor));
 }

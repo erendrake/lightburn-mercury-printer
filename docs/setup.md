@@ -127,6 +127,8 @@ Chris will be on the phone and tell you which one.
    the laser, unless the step says not to. Some steps send nothing: they ask you to look, measure, or change
    something on the laser's panel.
 5. Watch, and tell Chris what you see. Then click **Next >**.
+6. When you are finished, click **Close experiments** at the top right. You
+   are back in Laser Send.
 
 If anything looks wrong while the laser runs, press Stop on the laser and tell
 Chris. Nothing is sent until you click Send.
@@ -187,6 +189,8 @@ Comments and trailing commas are allowed. Example, from the design:
 | "Sent at 3:42 PM. Press Start on the laser." | Done. |
 | "Wait until the job has gone to the laser, then close this window." | The window was being closed in the middle of sending. Wait for the line that says it was sent. |
 | Green "A newer Laser Send (...) is ready. It will be installed when you close this window." | Nothing to do. Close the window when finished, as always. |
+| Settings, beside Check for updates: "You have the newest version." or "Laser Send ... is ready. It will be installed when you close Laser Send." | Nothing to do. |
+| Settings, beside Check for updates: "Could not get updates. Is this PC on the internet?" | Check that a web page opens, then click it again. The cause is in `activity.log`. |
 | "Laser Send is installing a newer version of itself. Open it again in a minute." | It was opened again right after closing. Wait a minute and open it. |
 | "LightBurn has unsaved changes to ... Save there to include them." | What would be sent is the last saved version. Save in LightBurn first. |
 | "LightBurn is not answering. ..." | LightBurn is closed, or older than 2.2. |
