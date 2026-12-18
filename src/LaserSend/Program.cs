@@ -1,4 +1,5 @@
 using System.Windows.Forms;
+using Velopack;
 
 namespace LaserSend;
 
@@ -8,6 +9,11 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Must come first: the installer runs this program for a moment to set itself up.
+        // Updates are installed when the window closes (UpdateCheck), never at start, when
+        // another copy could be in the middle of sending a job.
+        VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

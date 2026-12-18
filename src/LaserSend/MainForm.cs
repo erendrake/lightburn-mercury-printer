@@ -93,6 +93,9 @@ internal sealed class MainForm : Form
     /// <summary>Ready, sending, sent or not sent. Always there, just above the Send button.</summary>
     private readonly MessageStrip _status = new(DockStyle.Bottom, MessageStrip.OneLine, hideWhenEmpty: false);
 
+    /// <summary>Says a newer Laser Send is ready. A strip of its own, so it never covers what happened to a job.</summary>
+    private readonly MessageStrip _updateNote = new(DockStyle.Bottom, MessageStrip.OneLine, hideWhenEmpty: true);
+
     // ---- the body ----
     private readonly PenListView _pens = new() { Dock = DockStyle.Fill };
     private readonly TextBox _details = new()
@@ -139,6 +142,7 @@ internal sealed class MainForm : Form
     private int _chosenWhileSavedOn;        // the page LightBurn was showing at the save, when the choice was made
     private readonly SendLog _sendLog = new(SendLog.DefaultFolder);
     private readonly ActivityLog _activity = new(ActivityLog.DefaultPath);
+    private readonly UpdateCheck _updates;
     private readonly JobSendRunner _sender;
 
     public MainForm(string? initialFile)
@@ -149,6 +153,7 @@ internal sealed class MainForm : Form
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
+        _updates = new UpdateCheck(_activity);
         Text = $"{ApplicationName} {AppVersion.Of(typeof(MainForm).Assembly)}";
         Icon = LoadIcon() ?? Icon;
         Font = Theme.BodyFont;
@@ -191,7 +196,7 @@ internal sealed class MainForm : Form
 
         // Everything under the bar sits inside a margin, so nothing touches the window's edge.
         // Docked controls claim their edges in reverse order of adding: the Send button
-        // along the bottom, the status line above it, the three message strips at the top
+        // along the bottom, the status line and the update note above it, the three message strips at the top
         // (the machine warning first, then LightBurn, then things to check in the drawing),
         // the pictures on the right, the details under the list. The pen list fills what is left.
         Panel body = new() { Dock = DockStyle.Fill, Padding = new Padding(OuterMargin, PanelGap, OuterMargin, OuterMargin) };
@@ -201,6 +206,7 @@ internal sealed class MainForm : Form
         body.Controls.Add(_warningNote);
         body.Controls.Add(_lightBurnNote);
         body.Controls.Add(_setupNote);
+        body.Controls.Add(_updateNote);
         body.Controls.Add(_status);
         body.Controls.Add(sendHolder);
 
@@ -230,6 +236,7 @@ internal sealed class MainForm : Form
         Shown += async (_, _) =>
         {
             _activity.Write($"Laser Send started, version {AppVersion.Of(typeof(MainForm).Assembly)}.");
+            _ = LookForUpdateAsync();   // on the side: opening a file must not wait for it
             if (initialFile is not null) OpenByHand(initialFile);
             else if (_state.FollowLightBurn && _state.LightBurnSecret is not null) await StartFollowingAsync();
         };
@@ -238,7 +245,16 @@ internal sealed class MainForm : Form
             _followTimer.Dispose();
             _lightBurnApi.Dispose();
             _thumbnail.Image?.Dispose();
+            _updates.ApplyAfterExit();
         };
+    }
+
+    /// <summary>Gets a newer Laser Send if there is one, and says so. It is installed when the window closes.</summary>
+    private async Task LookForUpdateAsync()
+    {
+        string? version = await _updates.DownloadNewerAsync();
+        if (version is null || IsDisposed) return;
+        _updateNote.ShowMessage($"A newer Laser Send ({version}) is ready. It will be installed when you close this window.", MessageKind.Good);
     }
 
     /// <summary>Lets the picture grow with the window: a share of the width, within limits.</summary>
@@ -718,6 +734,7 @@ internal sealed class MainForm : Form
         _setupNote.Recolor();
         _lightBurnNote.Recolor();
         _status.Recolor();
+        _updateNote.Recolor();
         UpdateSendButton();
     }
 
