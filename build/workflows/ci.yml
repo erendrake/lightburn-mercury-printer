@@ -1,6 +1,5 @@
-# Runs on every pull request (and on pushes to main): format check, strict build, tests, and a
-# smoke test that turns the test pattern and a real LightBurn file into jobs and decodes them.
-# Nothing here ever sends to the laser: `make` and `convert` only write .prn files.
+# Runs on every pull request (and on pushes to main): the gate (gate.yml) and a scan for
+# secrets. Releasing is release.yml's job.
 name: CI
 
 on:
@@ -16,69 +15,9 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: true
-  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
-
 jobs:
-  build-and-test:
-    # Windows, because LaserSend is net10.0-windows (Windows Forms) and dad runs on Windows.
-    runs-on: windows-latest
-    timeout-minutes: 20
-
-    steps:
-      # The captured-job test compares bytes, so check files out exactly as committed.
-      - name: Keep line endings as committed
-        run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-          cache: true
-          # No packages.lock.json in the repo; the project files carry the package versions.
-          cache-dependency-path: '**/*.csproj'
-
-      - name: Restore
-        run: dotnet restore lightburn-mercury.slnx
-
-      - name: Lint (dotnet format)
-        run: dotnet format lightburn-mercury.slnx --verify-no-changes --no-restore
-
-      # EnforceCodeStyleInBuild (Directory.Build.props) makes the .editorconfig warning rules
-      # part of the build, so -warnaserror is the style and analyzer gate.
-      - name: Build (warnings are errors)
-        run: dotnet build lightburn-mercury.slnx -c Release --no-restore -warnaserror
-
-      - name: Test
-        run: >
-          dotnet test lightburn-mercury.slnx -c Release --no-build
-          --logger "trx;LogFileName=results.trx" --results-directory TestResults
-
-      - name: Smoke test (convert, then decode with tools/render_job.py)
-        shell: bash
-        run: |
-          set -euo pipefail
-          mercury="dotnet $PWD/src/MercuryLaser.Cli/bin/Release/net10.0/mercury.dll"
-          mkdir -p smoke && cp lightburnTestFiles/SimpleShaleTestFile.lbrn2 smoke/ && cd smoke
-          $mercury make
-          $mercury convert SimpleShaleTestFile.lbrn2
-          for prn in test-pattern.prn SimpleShaleTestFile.prn; do
-            summary=$(python ../tools/render_job.py "$prn" | head -1)
-            echo "$prn: $summary"
-            grep -q ' bad 0 ' <<< "$summary" || { echo "::error::$prn decoded with bad rows: $summary"; exit 1; }
-          done
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
-          path: TestResults
-          if-no-files-found: ignore
-          retention-days: 14
+  gate:
+    uses: ./.github/workflows/gate.yml
 
   secrets:
     # Looks through the pull request's commits for passwords, keys and tokens. The rules
