@@ -200,4 +200,19 @@ public class XpsReaderTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void A_damaged_printout_says_so_in_plain_words()
+    {
+        string path = XpsFile.SaveTemp("<FixedPage Width=");
+        try
+        {
+            InvalidDataException error = Assert.Throws<InvalidDataException>(() => XpsReader.Read(path));
+            Assert.Equal("This printout is damaged. Print the drawing to a file again.", error.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

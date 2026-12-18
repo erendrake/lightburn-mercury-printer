@@ -139,8 +139,8 @@ public class LaserSettingsTests
         Assert.Equal(builtIn.Outline.Speeds, fromFile.Outline.Speeds);
         Assert.Equal(builtIn.WorkspaceHeightMm, fromFile.WorkspaceHeightMm);
         Assert.Equal(
-            builtIn.Pens.Select(p => p.Color).Order().ToList(),
-            fromFile.Pens.Select(p => p.Color).Order().ToList());
+            builtIn.Pens.Select(p => (p.Name, p.Color, p.Power, p.Speed, p.Cut, p.Engrave)).ToList(),
+            fromFile.Pens.Select(p => (p.Name, p.Color, p.Power, p.Speed, p.Cut, p.Engrave)).ToList());     // in order: it is the order of work
     }
 
     [Fact]

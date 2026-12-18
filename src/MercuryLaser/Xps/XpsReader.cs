@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Xml;
 using System.Xml.Linq;
 using MercuryLaser.Geometry;
 
@@ -15,8 +16,15 @@ public static class XpsReader
 {
     public static XpsPage Read(string path)
     {
-        using ZipArchive zip = ZipFile.OpenRead(path);
-        return Read(zip);
+        try
+        {
+            using ZipArchive zip = ZipFile.OpenRead(path);
+            return Read(zip);
+        }
+        catch (Exception e) when (e is XmlException or FormatException or OverflowException)
+        {
+            throw new InvalidDataException("This printout is damaged. Print the drawing to a file again.", e);
+        }
     }
 
     public static XpsPage Read(ZipArchive zip)

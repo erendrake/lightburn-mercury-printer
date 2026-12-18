@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using MercuryLaser.Geometry;
 using MercuryLaser.Machine;
@@ -342,5 +343,38 @@ public class JobWriterTests
         DecodedJob job = JobDecoder.Decode(writer.Finish(null));
 
         Assert.Equal([55, 50], job.Rows.Select(r => r.Y));
+    }
+
+    // ---- the PC's language ----
+
+    [Fact]
+    public void The_job_is_the_same_whatever_the_PCs_language_uses_for_a_minus_sign()
+    {
+        CultureInfo original = CultureInfo.CurrentCulture;
+        byte[] usual = JobWithMovesBackwards();
+        CultureInfo swedish = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        swedish.NumberFormat.NegativeSign = "\u2212";      // what Swedish and Norwegian use
+        try
+        {
+            CultureInfo.CurrentCulture = swedish;
+
+            Assert.Equal(usual, JobWithMovesBackwards());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    /// <summary>Fills, cuts, a probe and a relative start, each with moves to the left and toward the back.</summary>
+    private static byte[] JobWithMovesBackwards()
+    {
+        JobWriter job = NewWriter();
+        job.FillRect(1, 2000, 2000, 64, 3);
+        job.CutPath(2, [(1000, 1000), (500, 500), (1000, 1000)]);
+        job.Probe(ShapeProbe.BezierRelative, 2, (300, 300), 50);
+        JobWriter fromHead = new(500, "Job", TwoPens, JobOptions.Default with { RelativeStart = true });
+        fromHead.CutPath(2, [(-100, -100), (-200, -200)]);
+        return [.. job.Finish(parkAtPageX: 0), .. fromHead.Finish(null)];
     }
 }

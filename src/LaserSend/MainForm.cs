@@ -744,6 +744,7 @@ internal sealed class MainForm : Form
         ColorDetails();
         _pens.Recolor();
         _setupNote.Recolor();
+        _warningNote.Recolor();
         _lightBurnNote.Recolor();
         _status.Recolor();
         _updateNote.Recolor();
