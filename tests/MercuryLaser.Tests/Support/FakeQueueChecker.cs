@@ -21,7 +21,8 @@ internal sealed class FakeQueueChecker : IDisposable
         _knowsQueue = knowsQueue;
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        _serving = Task.Run(Serve);
+        // Its own thread: on a busy machine a pool thread can come seconds late, and the client gives up.
+        _serving = Task.Factory.StartNew(Serve, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     public int Port { get; }

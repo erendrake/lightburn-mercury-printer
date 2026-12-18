@@ -106,7 +106,11 @@ public class JobSenderTests
 
     // ---- checking the connection without sending a job ----
 
+    /// <summary>For a machine that never answers: the test waits this long every time.</summary>
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>For a machine that does answer: only a limit, since the check goes on as soon as the answer comes. Long, for a busy CI machine.</summary>
+    private static readonly TimeSpan Plenty = TimeSpan.FromSeconds(10);
 
     private static IReadOnlyList<string> NoPages(string host) => [];
 
@@ -116,7 +120,7 @@ public class JobSenderTests
         using FakeQueueChecker server = FakeQueueChecker.Knowing("PS-ABCDEF-P1");
         LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-ABCDEF-P1" };
 
-        ConnectionCheck check = JobSender.CheckConnection(settings, Short, NoPages);
+        ConnectionCheck check = JobSender.CheckConnection(settings, Plenty, NoPages);
 
         Assert.True(check.Confirmed);
         Assert.Equal("The print server at 127.0.0.1 answered and knows the queue PS-ABCDEF-P1. Nothing was sent to the laser.", check.Message);
@@ -129,7 +133,7 @@ public class JobSenderTests
         using FakeQueueChecker server = FakeQueueChecker.Knowing("PS-ABCDEF-P1");
         LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-ABCDEF-P1" };
 
-        JobSender.CheckConnection(settings, Short, NoPages);
+        JobSender.CheckConnection(settings, Plenty, NoPages);
         server.Dispose();               // waits for the last conversation to finish
 
         Assert.Equal(1, server.Aborted);
@@ -142,7 +146,7 @@ public class JobSenderTests
         using FakeQueueChecker server = FakeQueueChecker.Knowing("PS-ABCDEF-P1");
         LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-WRONG1-P1" };
 
-        IOException error = Assert.Throws<IOException>(() => JobSender.CheckConnection(settings, Short, NoPages));
+        IOException error = Assert.Throws<IOException>(() => JobSender.CheckConnection(settings, Plenty, NoPages));
 
         Assert.Contains("did not accept the queue name PS-WRONG1-P1", error.Message);
         Assert.Equal("PS-WRONG1-P1", string.Join(" ", server.Asked));          // no point asking further
@@ -156,7 +160,7 @@ public class JobSenderTests
         using FakeQueueChecker windowsPc = FakeQueueChecker.AcceptingAnything();
         LaserSettings settings = new() { Host = "127.0.0.1", LprPort = windowsPc.Port, LprQueue = "PS-12345-P1" };
 
-        ConnectionCheck check = JobSender.CheckConnection(settings, Short, NoPages);
+        ConnectionCheck check = JobSender.CheckConnection(settings, Plenty, NoPages);
 
         Assert.False(check.Confirmed);
         Assert.Equal(
@@ -172,7 +176,7 @@ public class JobSenderTests
         using FakeQueueChecker server = FakeQueueChecker.AcceptingAnything();
         LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-ABCDEF-P1" };
 
-        ConnectionCheck check = JobSender.CheckConnection(settings, Short, _ => ["PS-ABCDEF-P1"]);
+        ConnectionCheck check = JobSender.CheckConnection(settings, Plenty, _ => ["PS-ABCDEF-P1"]);
 
         Assert.True(check.Confirmed);
         Assert.Contains("its own page shows the queue PS-ABCDEF-P1", check.Message);
@@ -184,7 +188,7 @@ public class JobSenderTests
         using FakeQueueChecker server = FakeQueueChecker.AcceptingAnything();
         LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-abcdef-P1" };
 
-        ConnectionCheck check = JobSender.CheckConnection(settings, Short, _ => ["PS-ABCDEF-P1"]);
+        ConnectionCheck check = JobSender.CheckConnection(settings, Plenty, _ => ["PS-ABCDEF-P1"]);
 
         Assert.False(check.Confirmed);                              // capital letters matter
         Assert.Contains("Its own page shows PS-ABCDEF-P1 instead.", check.Message);
@@ -197,7 +201,7 @@ public class JobSenderTests
         LaserSettings settings = new() { Host = "127.0.0.1", LprPort = server.Port, LprQueue = "PS-ABCDEF-P1" };
         bool pagesRead = false;
 
-        JobSender.CheckConnection(settings, Short, _ =>
+        JobSender.CheckConnection(settings, Plenty, _ =>
         {
             pagesRead = true;
             return [];
