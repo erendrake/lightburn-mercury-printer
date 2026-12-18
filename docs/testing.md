@@ -52,7 +52,7 @@ row and add the date.
 | LaserSend window | Ran on Chris's PC in dark mode with margins, edged panels, bounded Send button, the machine check, the icon, the list's last column filling the width, and the first Settings page (screenshots, 2026-12-03 and 12-04). Not seen: light mode, the Send confirmation, 12 pt text, the growing picture, the rebuilt Settings page, "Not ready to send", the block on several LightBurn windows, and the guardrails of D46. The rebuilt Settings page, 12 pt text and the growing picture were seen on 2026-12-04 | Screenshots |
 | Library and console on .NET 10 | Built and run on Linux with the .NET 10 SDK, zero warnings. Built and run on macOS (arm64) on 2026-12-08: `make`, `convert` and `send` | Not yet on Windows. The whole solution does not build off Windows, because of the window |
 | Restructure changed no behavior | 24 jobs and 48 console outputs identical before and after | Byte comparison |
-| Release workflows (D63) | Not run. Checked by reading, and the scripts' syntax. Packing was done on a Mac with the same commands: installer 62 MB, update 151 KB | The first merge to `main` after they are in place is the first try |
+| Release workflows (D63) | Ran on GitHub on 2026-12-18: the merge of #10 published 0.1.0 with its installer. Not yet seen: a second release, with the small update file | Releases page. A trial update on a Mac was 151 KB |
 | Installing from `Setup.exe` | Not tried | |
 | Updating itself (D63) | Compiled, never seen running | See "First look at installing and updating" |
 | Version in the title, the log and `mercury --version` | The command has been run; the title and log line are compiled only | |
@@ -320,7 +320,11 @@ On a Windows PC that is not dad's, once there is a release:
    it says it is installing a newer version. It must not open and then vanish.
 8. Only when Chris has asked for a send: try to close the window while the job is being
    sent. It must stay open and say to wait.
-9. Uninstall it in Windows. `%LocalAppData%\LaserSend` must still be there.
+9. On the Settings page, click Check for updates: with nothing newer, with a newer
+   release out, with the network off, and right after opening. Each answer must fit
+   beside the button, and Save and Cancel must still be on the screen (the page is one
+   row taller; look on the smallest screen, with Windows' scaling as dad has it).
+10. Uninstall it in Windows. `%LocalAppData%\LaserSend` must still be there.
 
 ## Experiments (D62)
 

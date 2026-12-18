@@ -158,6 +158,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `AppVersion` | The version a person sees, without the commit the build adds after a `+` |
 | `InstallMarker` | Remembers that the updater is at work, so a window opened too soon steps aside instead of being closed by it |
 | `ReleaseInfo` | The package ID and this repo's address. Installed copies depend on both, so they never change |
+| `UpdateState`, `UpdateResult` | How a look for a newer version came out, and what to tell the person who asked |
 
 ### `Experiments`: the guided experiments (D62)
 
@@ -261,7 +262,8 @@ when `--config` names a file.
   corner, engraved areas, cut lines in layer colors).
 - `LaserSend/PenListView`: the pen list. One row per pen, with the LightBurn
   layer's own color in the first cell.
-- `LaserSend/UpdateCheck`: gets a newer release when the window opens and installs
+- `LaserSend/UpdateCheck`: gets a newer release when the window opens, or when
+  Check for updates on the Settings page is clicked, and installs
   it after the window has closed, unless another copy is running (D63). The only
   class that uses Velopack.
 - `LaserSend/MessageStrip`: a colored strip with one message and its own gap
