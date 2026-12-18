@@ -4,6 +4,7 @@ using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
+using MercuryLaser.Release;
 using MercuryLaser.Sending;
 using Timer = System.Windows.Forms.Timer;
 
@@ -148,7 +149,7 @@ internal sealed class MainForm : Form
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = ApplicationName;
+        Text = $"{ApplicationName} {AppVersion.Of(typeof(MainForm).Assembly)}";
         Icon = LoadIcon() ?? Icon;
         Font = Theme.BodyFont;
         ClientSize = new Size(1200, 800);
@@ -228,7 +229,7 @@ internal sealed class MainForm : Form
         };
         Shown += async (_, _) =>
         {
-            _activity.Write($"Laser Send started, version {Application.ProductVersion}.");
+            _activity.Write($"Laser Send started, version {AppVersion.Of(typeof(MainForm).Assembly)}.");
             if (initialFile is not null) OpenByHand(initialFile);
             else if (_state.FollowLightBurn && _state.LightBurnSecret is not null) await StartFollowingAsync();
         };

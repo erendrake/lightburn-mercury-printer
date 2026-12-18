@@ -43,6 +43,17 @@ public sealed class ProgramTests : IDisposable
         Assert.Contains("mercury convert", _out.ToString());
     }
 
+    [Theory]
+    [InlineData("--version")]
+    [InlineData("version")]
+    public void Version_prints_the_version(string argument)
+    {
+        Assert.Equal(0, Program.Main([argument]));
+
+        // The tests are built on someone's own machine or with CI's number; either way, no commit after a "+".
+        Assert.Matches(@"^mercury \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\r?\n$", _out.ToString());
+    }
+
     [Fact]
     public void An_unknown_command_prints_the_usage()
     {

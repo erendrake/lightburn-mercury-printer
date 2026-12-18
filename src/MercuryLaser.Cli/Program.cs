@@ -8,6 +8,7 @@ using MercuryLaser.Experiments;
 using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Machine;
+using MercuryLaser.Release;
 using MercuryLaser.Sending;
 
 namespace MercuryLaser.Cli;
@@ -25,6 +26,7 @@ namespace MercuryLaser.Cli;
 ///   mercury experiment list | <n> [<step>]   write the job files of an experiment (never sends)
 ///   mercury lightburn            show which file LightBurn has open and whether its machine is set up right
 ///                                (asks LightBurn for permission the first time)
+///   mercury --version            print the version
 ///
 /// Options:  --config pattern.json   -o output.prn
 ///           --front-to-back          engrave from the front of the table to the back (with the airflow)
@@ -44,6 +46,7 @@ public static class Program
           mercury lightburn [--config pattern.json]
           mercury experiment list
           mercury experiment <n> [<step>] [--config pattern.json] [-o E<n>S<m>.prn]   (writes files only)
+          mercury --version
         """;
 
     public static int Main(string[] args)
@@ -71,6 +74,10 @@ public static class Program
 
         switch (command)
         {
+            case "--version" or "version":
+                Console.WriteLine($"mercury {AppVersion.Of(typeof(Program).Assembly)}");
+                return 0;
+
             case "make":
             {
                 LaserSettings settings = LoadSettings(args);
