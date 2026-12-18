@@ -161,7 +161,7 @@ public static class Program
         if (state.LightBurnSecret is null)
         {
             Console.WriteLine("Asking LightBurn for permission. Click Allow in LightBurn within 30 seconds...");
-            state.LightBurnSecret = api.Pair("Laser Send");
+            state.LightBurnSecret = api.Pair(ReleaseInfo.ProgramName);
             state.Save();
         }
 

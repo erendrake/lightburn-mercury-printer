@@ -18,5 +18,5 @@ public static class ExperimentLayout
     }
 
     /// <summary>Millimetres as page pixels at the job's DPI.</summary>
-    public static double Px(LaserSettings settings, double mm) => mm * settings.Dpi / 25.4;
+    public static double Px(LaserSettings settings, double mm) => Length.Pixels(mm, settings.Dpi);
 }

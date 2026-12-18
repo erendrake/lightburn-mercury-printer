@@ -60,7 +60,7 @@ public static class StampArtwork
         if (!TryBounds(text, out int textLeft, out int textTop, out int textRight, out int textBottom))
             throw new InvalidOperationException(EmptyTextMessage);
 
-        double margin = marginMm * dpi / 25.4, ring = ringMm * dpi / 25.4;
+        double margin = Length.Pixels(marginMm, dpi), ring = Length.Pixels(ringMm, dpi);
         int textWidth = textRight - textLeft + 1, textHeight = textBottom - textTop + 1;
         double aInner = textWidth / 2.0 * Math.Sqrt(2) + margin, bInner = textHeight / 2.0 * Math.Sqrt(2) + margin;
         double aOuter = aInner + ring, bOuter = bInner + ring;
@@ -153,5 +153,5 @@ public static class StampArtwork
         return right >= 0;
     }
 
-    private static int Px(double mm, int dpi) => (int)Math.Round(mm * dpi / 25.4, MidpointRounding.AwayFromZero);
+    private static int Px(double mm, int dpi) => (int)Math.Round(Length.Pixels(mm, dpi), MidpointRounding.AwayFromZero);
 }

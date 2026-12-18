@@ -19,7 +19,7 @@ public static class AngledFillExperiment
         "closely spaced lines (Hatch.Lines, zigzag) in the line part of the job. Five 20 mm squares, left to right: ordinary fill (pen 1), lines at 0, 45 and 90 degrees (pens 2 to 4), " +
         "and a cross-hatch of 0 and 90 (pen 5). All at the same power and speed. Line work runs after the fill, left to right, so dad's timer readings are the end of each square. " +
         "" +
-        $"The job always runs at {Dpi} DPI and the spacing is snapped to whole pixels (at least 1), so rounding cannot make stripes: the default 0.1 mm becomes {SpacingPixels(0.1)} pixels, {SpacingPixels(0.1) * 25.4 / Dpi:0.0000} mm. Not run on the laser.",
+        $"The job always runs at {Dpi} DPI and the spacing is snapped to whole pixels (at least 1), so rounding cannot make stripes: the default 0.1 mm becomes {SpacingPixels(0.1)} pixels, {Length.Millimetres(SpacingPixels(0.1), Dpi):0.0000} mm. Not run on the laser.",
         false,
         [
             new ExperimentParameter("power", "Power of every square", ParameterUnit.Power, [25], 1, 100),
@@ -43,7 +43,7 @@ public static class AngledFillExperiment
         ]);
 
     /// <summary>The line spacing in whole pixels at the job DPI, never less than one.</summary>
-    private static int SpacingPixels(double spacingMm) => Math.Max(1, (int)Math.Round(spacingMm * Dpi / 25.4));
+    private static int SpacingPixels(double spacingMm) => Math.Max(1, (int)Math.Round(Length.Pixels(spacingMm, Dpi)));
 
     private static LaserJob Build(ExperimentContext context)
     {

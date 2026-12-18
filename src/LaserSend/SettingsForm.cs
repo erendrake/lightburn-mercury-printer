@@ -25,7 +25,9 @@ internal sealed class SettingsForm : Form
     private const int TextWidth = 560;
     private const int InchWidth = 110;
 
-    private static readonly string[] MethodNames = ["lpr", "raw"];
+    // The places of the two ways to send in the list.
+    private const int LprIndex = 0;
+    private const int RawIndex = 1;
 
     private readonly FieldBox _host = new(FieldWidth);
     private readonly FieldBox _queue = new(FieldWidth);
@@ -190,10 +192,10 @@ internal sealed class SettingsForm : Form
         _bedDepth.Value = BedSize.InchesFromMillimetres(inUse.WorkspaceHeightMm);
         _host.Value = inUse.Host;
         _queue.Value = inUse.LprQueue;
-        _method.SelectedIndex = inUse.SendMethod.Equals("raw", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        _method.SelectedIndex = inUse.SendMethod == SendMethod.Raw ? RawIndex : LprIndex;
     }
 
-    private string ChosenMethod => MethodNames[Math.Max(0, _method.SelectedIndex)];
+    private SendMethod ChosenMethod => _method.SelectedIndex == RawIndex ? SendMethod.Raw : SendMethod.Lpr;
 
     /// <summary>What is wrong with the address as typed, or null if it can be used.</summary>
     private string? AddressMistake()
@@ -300,7 +302,7 @@ internal sealed class SettingsForm : Form
     private void Save()
     {
         string? mistake = AddressMistake();
-        if (mistake is null && ChosenMethod == "lpr" && _queue.Value.Trim().Length == 0) mistake = "Type the queue name. LPR needs it.";
+        if (mistake is null && ChosenMethod == SendMethod.Lpr && _queue.Value.Trim().Length == 0) mistake = "Type the queue name. LPR needs it.";
         double bedWidth = 0, bedDepth = 0;
         mistake ??= BedSize.Read(_bedWidth.Value, _bedDepth.Value, out bedWidth, out bedDepth);
         if (mistake is not null)

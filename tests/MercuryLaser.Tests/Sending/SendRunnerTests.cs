@@ -22,7 +22,7 @@ public sealed class SendRunnerTests : IDisposable
     public void A_send_reaches_the_server_and_both_logs()
     {
         using FakePrintServer server = FakePrintServer.Raw();
-        LaserSettings settings = new() { Host = "127.0.0.1", SendMethod = "raw", RawPort = server.Port };
+        LaserSettings settings = new() { Host = "127.0.0.1", SendMethod = SendMethod.Raw, RawPort = server.Port };
 
         SendResult result = new SendRunner(_log, _activity, "mercury").Send(settings, [1, 2, 3], "the report", "sign.lbrn2", "/drawings/sign.lbrn2");
         server.WaitUntilDone();

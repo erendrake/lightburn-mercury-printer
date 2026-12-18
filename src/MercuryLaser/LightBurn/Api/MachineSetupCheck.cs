@@ -1,5 +1,6 @@
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
+using MercuryLaser.Geometry;
 
 namespace MercuryLaser.LightBurn.Api;
 
@@ -23,8 +24,6 @@ public static class MachineSetupCheck
     /// <summary>Sizes this close are treated as the same. Covers rounding of a size given in inches.</summary>
     public const double ToleranceMm = 1.0;
 
-    private const double MillimetresPerInch = 25.4;
-
     /// <param name="shownIn">The unit to write sizes in: LightBurn's, when known. Null means mm.</param>
     /// <returns>What is wrong and how to fix it, or null when nothing is known to be wrong.</returns>
     public static string? Problem(LightBurnDeviceInfo? device, LaserSettings settings, DistanceUnit? shownIn = null)
@@ -37,8 +36,8 @@ public static class MachineSetupCheck
 
         bool rightInMillimetres = Near(width, expectedWidth) && Near(height, expectedHeight);
         bool rightInInches = WorksInInches(device)
-                             && Near(width * MillimetresPerInch, expectedWidth)
-                             && Near(height * MillimetresPerInch, expectedHeight);
+                             && Near(width * Length.MillimetresPerInch, expectedWidth)
+                             && Near(height * Length.MillimetresPerInch, expectedHeight);
         if (rightInMillimetres || rightInInches) return null;
 
         string name = device.Name.Length > 0 ? $" \"{device.Name}\"" : "";
@@ -49,7 +48,7 @@ public static class MachineSetupCheck
     }
 
     private static bool WorksInInches(LightBurnDeviceInfo device) =>
-        device.DistanceUnits.Trim().ToLowerInvariant() is "in" or "inch" or "inches";
+        DistanceUnit.FromApiName(device.DistanceUnits) == DistanceUnit.Inches;
 
     private static bool Near(double actual, double expected) => Math.Abs(actual - expected) <= ToleranceMm;
 }

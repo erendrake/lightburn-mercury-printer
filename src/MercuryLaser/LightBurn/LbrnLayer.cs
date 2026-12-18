@@ -13,6 +13,20 @@ public sealed class LbrnLayer
     /// <summary>As stored in the file: Cut (Line), Scan (Fill), Offset (Offset Fill), Image, Tool.</summary>
     public string Mode { get; init; } = "Cut";
 
+    /// <summary><see cref="Mode"/>, understood. The one place the file's words are read.</summary>
+    public LayerKind Kind => Mode switch
+    {
+        "Cut" => LayerKind.Line,
+        "Scan" => LayerKind.Fill,
+        "Offset" => LayerKind.OffsetFill,
+        "Image" => LayerKind.Image,
+        "Tool" => LayerKind.Tool,
+        _ => LayerKind.Unknown,
+    };
+
+    /// <summary>Fill and Offset Fill layers are engraved; their line interval sets the resolution.</summary>
+    public bool IsFill => Kind is LayerKind.Fill or LayerKind.OffsetFill;
+
     /// <summary>Max Power, percent.</summary>
     public double Power { get; init; }
 

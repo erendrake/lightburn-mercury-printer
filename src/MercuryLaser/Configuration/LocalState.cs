@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using MercuryLaser.Geometry;
 
 namespace MercuryLaser.Configuration;
 
@@ -40,8 +42,9 @@ public sealed class LocalState
     /// <summary>The print server's LPR queue name. Overrides <see cref="LaserSettings.LprQueue"/>.</summary>
     public string? LprQueue { get; set; }
 
-    /// <summary>"lpr" or "raw". Overrides <see cref="LaserSettings.SendMethod"/>.</summary>
-    public string? SendMethod { get; set; }
+    /// <summary>How to send. Overrides <see cref="LaserSettings.SendMethod"/>.</summary>
+    [JsonConverter(typeof(SendMethodConverter))]
+    public SendMethod? SendMethod { get; set; }
 
     /// <summary>The bed's width, left to right, in inches. Overrides <see cref="LaserSettings.WorkspaceWidthMm"/>.</summary>
     public double? BedWidthInches { get; set; }
@@ -109,12 +112,12 @@ public sealed class LocalState
     {
         if (!string.IsNullOrWhiteSpace(Host)) settings.Host = Host.Trim();
         if (!string.IsNullOrWhiteSpace(LprQueue)) settings.LprQueue = LprQueue.Trim();
-        if (!string.IsNullOrWhiteSpace(SendMethod)) settings.SendMethod = SendMethod.Trim();
+        if (SendMethod is SendMethod method) settings.SendMethod = method;
         // Only a whole bed the laser can reach replaces the file's; a half-typed or damaged one is ignored.
         if (BedWidthInches is double width && BedDepthInches is double depth && BedSize.Mistake(width, depth) is null)
         {
-            settings.WorkspaceWidthMm = width * BedSize.MillimetresPerInch;
-            settings.WorkspaceHeightMm = depth * BedSize.MillimetresPerInch;
+            settings.WorkspaceWidthMm = width * Length.MillimetresPerInch;
+            settings.WorkspaceHeightMm = depth * Length.MillimetresPerInch;
         }
     }
 

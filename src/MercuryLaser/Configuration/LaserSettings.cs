@@ -14,8 +14,14 @@ public sealed class LaserSettings
 
     // ---- where the laser is ----
     public string Host { get; set; } = "192.168.1.43";
-    public string SendMethod { get; set; } = "lpr";         // "lpr" or "raw"
-    public string LprQueue { get; set; } = "PS-XXXXXX-P1";
+
+    [JsonConverter(typeof(SendMethodConverter))]
+    public SendMethod SendMethod { get; set; } = SendMethod.Lpr;
+
+    /// <summary>In a queue name, the part that stands for "not filled in yet". The default has it, and so does print servers' help text.</summary>
+    public const string UnsetQueueMark = "XXXXXX";
+
+    public string LprQueue { get; set; } = $"PS-{UnsetQueueMark}-P1";
     public int LprPort { get; set; } = 515;
     public int RawPort { get; set; } = 9100;
 

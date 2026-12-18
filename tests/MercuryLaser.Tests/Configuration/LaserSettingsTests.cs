@@ -12,7 +12,7 @@ public class LaserSettingsTests
         LaserSettings settings = new();
 
         Assert.Equal("192.168.1.43", settings.Host);
-        Assert.Equal("lpr", settings.SendMethod);
+        Assert.Equal(SendMethod.Lpr, settings.SendMethod);
         Assert.Equal(515, settings.LprPort);
         Assert.Equal(9100, settings.RawPort);
         Assert.Equal(500, settings.Dpi);
@@ -148,5 +148,24 @@ public class LaserSettingsTests
     {
         Assert.Equal(EngraveOrder.BackToFront, new LaserSettings().EngraveOrder);
         Assert.Equal(EngraveOrder.FrontToBack, LaserSettings.Parse("""{ "engraveOrder": "frontToBack" }""").EngraveOrder);
+    }
+
+    [Theory]
+    [InlineData("\"raw\"", SendMethod.Raw)]
+    [InlineData("\"RAW\"", SendMethod.Raw)]
+    [InlineData("\"lpr\"", SendMethod.Lpr)]
+    public void The_send_method_is_read_in_either_case(string written, SendMethod method)
+    {
+        Assert.Equal(method, LaserSettings.Parse($$"""{ "sendMethod": {{written}} }""").SendMethod);
+    }
+
+    [Theory]
+    [InlineData("\"carrier pigeon\"")]
+    [InlineData("7")]
+    public void An_unknown_send_method_is_refused_when_the_file_is_read(string written)
+    {
+        JsonException error = Assert.Throws<JsonException>(() => LaserSettings.Parse($$"""{ "sendMethod": {{written}} }"""));
+
+        Assert.Contains("sendMethod must be \"lpr\" or \"raw\".", error.Message);
     }
 }

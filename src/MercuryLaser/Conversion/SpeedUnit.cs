@@ -1,4 +1,5 @@
 using System.Globalization;
+using MercuryLaser.Geometry;
 
 namespace MercuryLaser.Conversion;
 
@@ -13,8 +14,8 @@ public sealed record SpeedUnit(string Label, double PerMillimetrePerSecond, stri
 {
     public static readonly SpeedUnit MillimetresPerSecond = new("mm/s", 1, "0.#");
     public static readonly SpeedUnit MillimetresPerMinute = new("mm/min", 60, "0");
-    public static readonly SpeedUnit InchesPerSecond = new("in/s", 1 / 25.4, "0.##");
-    public static readonly SpeedUnit InchesPerMinute = new("in/min", 60 / 25.4, "0.#");
+    public static readonly SpeedUnit InchesPerSecond = new("in/s", 1 / Length.MillimetresPerInch, "0.##");
+    public static readonly SpeedUnit InchesPerMinute = new("in/min", 60 / Length.MillimetresPerInch, "0.#");
 
     /// <summary>Every unit LightBurn's API names (GET /api/units, "units").</summary>
     public static readonly IReadOnlyList<SpeedUnit> All =

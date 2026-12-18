@@ -65,7 +65,7 @@ public static class JobSender
 
     private static void SendOnce(LaserSettings settings, byte[] job)
     {
-        if (settings.SendMethod.Equals("lpr", StringComparison.OrdinalIgnoreCase))
+        if (settings.SendMethod == SendMethod.Lpr)
             LprClient.Send(settings.Host, settings.LprPort, settings.LprQueue, job);
         else
             RawTcpClient.Send(settings.Host, settings.RawPort, job);
@@ -79,16 +79,12 @@ public static class JobSender
             return ("The laser's address has not been set yet.",
                     $"Set it under Settings in Laser Send, or as host in {LaserSettings.FileName}.");
         }
-        switch (settings.SendMethod.ToLowerInvariant())
+        if (settings.SendMethod == SendMethod.Lpr && !QueueNameIsSet(settings))
         {
-            case "lpr" when !QueueNameIsSet(settings):
-                return ("The print server's queue name has not been set yet.",
-                        $"Set it under Settings in Laser Send, or as lprQueue in {LaserSettings.FileName}.");
-            case "lpr" or "raw":
-                return null;
-            default:
-                return ("sendMethod must be \"lpr\" or \"raw\".", "");
+            return ("The print server's queue name has not been set yet.",
+                    $"Set it under Settings in Laser Send, or as lprQueue in {LaserSettings.FileName}.");
         }
+        return null;
     }
 
     /// <summary>A queue name no print server has. Used to find out whether a machine checks names at all.</summary>
@@ -120,26 +116,19 @@ public static class JobSender
     {
         string host = settings.Host;
         TimeSpan wait = patience ?? DefaultPatience;
-        switch (settings.SendMethod.ToLowerInvariant())
+        if (settings.SendMethod == SendMethod.Raw)
         {
-            case "raw":
-            {
-                using TcpClient connection = TcpConnection.Open(host, settings.RawPort);
-                return new ConnectionCheck(false,
-                    $"Something answers at {host} on port {settings.RawPort}. With Raw there is no way to check " +
-                    "that it is the laser's print server without sending a job.");
-            }
-            case "lpr" when !QueueNameIsSet(settings):
-            {
-                using TcpClient connection = TcpConnection.Open(host, settings.LprPort);
-                return new ConnectionCheck(false,
-                    $"Something answers at {host} on port {settings.LprPort}, but the queue name is not set, " +
-                    "so it could not be checked that this is the laser's print server.");
-            }
-            case "lpr":
-                break;
-            default:
-                throw new InvalidOperationException("sendMethod must be \"lpr\" or \"raw\".");
+            using TcpClient connection = TcpConnection.Open(host, settings.RawPort);
+            return new ConnectionCheck(false,
+                $"Something answers at {host} on port {settings.RawPort}. With Raw there is no way to check " +
+                "that it is the laser's print server without sending a job.");
+        }
+        if (!QueueNameIsSet(settings))
+        {
+            using TcpClient connection = TcpConnection.Open(host, settings.LprPort);
+            return new ConnectionCheck(false,
+                $"Something answers at {host} on port {settings.LprPort}, but the queue name is not set, " +
+                "so it could not be checked that this is the laser's print server.");
         }
 
         string queue = settings.LprQueue;
@@ -191,14 +180,14 @@ public static class JobSender
     }
 
     private static bool QueueNameIsSet(LaserSettings settings) =>
-        !string.IsNullOrWhiteSpace(settings.LprQueue) && !settings.LprQueue.Contains("XXXXXX");
+        !string.IsNullOrWhiteSpace(settings.LprQueue) && !settings.LprQueue.Contains(LaserSettings.UnsetQueueMark);
 
     /// <summary>Where a job would go, with the address, for the logs: "192.168.1.43 (LPR queue PS-123456-P1)".</summary>
     public static string Target(LaserSettings settings) => $"{settings.Host} ({Describe(settings)})";
 
     /// <summary>Where a job would go, in words: "LPR queue PS-123456-P1" or "raw port 9100".</summary>
     public static string Describe(LaserSettings settings) =>
-        settings.SendMethod.ToLowerInvariant() == "lpr"
+        settings.SendMethod == SendMethod.Lpr
             ? $"LPR queue {settings.LprQueue}"
             : $"raw port {settings.RawPort}";
 }

@@ -43,7 +43,7 @@ namespace LaserSend;
 internal sealed class MainForm : Form
 {
     /// <summary>The window's title, the name LightBurn shows when pairing, and the title of every question.</summary>
-    internal const string ApplicationName = "Laser Send";
+    internal const string ApplicationName = ReleaseInfo.ProgramName;
 
     /// <summary>How often to ask LightBurn what it has open while following.</summary>
     private const int FollowIntervalMs = 2000;
@@ -60,7 +60,6 @@ internal sealed class MainForm : Form
     private const int WidestPicture = 580;
     private const int PictureShareOfWidthPercent = 30;
     private const int CardPadding = 10;
-    private const int TableLabelRoom = 26;      // the same room JobPictureView leaves for its labels
 
     // ---- the bar across the top: plain Windows controls, so it matches the title bar ----
     private readonly Button _open = new()
@@ -279,7 +278,7 @@ internal sealed class MainForm : Form
 
         // The table picture is as wide as the card allows and exactly as tall as the table needs.
         int insideCard = width - 2 * LogicalToDeviceUnits(CardPadding) - 2;
-        _jobPicture.Height = JobPictureView.HeightFor(insideCard, LogicalToDeviceUnits(TableLabelRoom));
+        _jobPicture.Height = _jobPicture.HeightFor(insideCard);
     }
 
     /// <summary>The icon for the title bar, carried inside the program. Null if it is missing.</summary>
