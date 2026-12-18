@@ -52,6 +52,10 @@ row and add the date.
 | LaserSend window | Ran on Chris's PC in dark mode with margins, edged panels, bounded Send button, the machine check, the icon, the list's last column filling the width, and the first Settings page (screenshots, 2026-12-03 and 12-04). Not seen: light mode, the Send confirmation, 12 pt text, the growing picture, the rebuilt Settings page, "Not ready to send", the block on several LightBurn windows, and the guardrails of D46. The rebuilt Settings page, 12 pt text and the growing picture were seen on 2026-12-04 | Screenshots |
 | Library and console on .NET 10 | Built and run on Linux with the .NET 10 SDK, zero warnings. Built and run on macOS (arm64) on 2026-12-08: `make`, `convert` and `send` | Not yet on Windows. The whole solution does not build off Windows, because of the window |
 | Restructure changed no behavior | 24 jobs and 48 console outputs identical before and after | Byte comparison |
+| Release workflows (D63) | Not run. Checked by reading, and the scripts' syntax. Packing was done on a Mac with the same commands: installer 62 MB, update 151 KB | The first merge to `main` after they are in place is the first try |
+| Installing from `Setup.exe` | Not tried | |
+| Updating itself (D63) | Compiled, never seen running | See "First look at installing and updating" |
+| Version in the title, the log and `mercury --version` | The command has been run; the title and log line are compiled only | |
 
 ## How things were checked without the laser
 
@@ -294,6 +298,29 @@ Not seen running by its author, so look for:
 - The strips at the top appear and disappear without leaving a gap.
 - Switching Windows between light and dark while the window is open. If it
   does not follow until restarted, that is a limit of Windows Forms.
+
+## First look at installing and updating (D63)
+
+On a Windows PC that is not dad's, once there is a release:
+
+1. Run `MercuryLaserSend-win-Setup.exe`. A shortcut appears, and the window's title
+   shows the version. Note whether SmartScreen complains.
+2. Change something on the Settings page. Merge any small code change. When its
+   release is out, open Laser Send: a green line says the new version is ready. Close
+   the window, wait a few seconds, open it: the title shows the new version and the
+   setting is still there. Note whether SmartScreen complains this time.
+3. Do it again with two Laser Send windows open. Closing one must not install
+   anything or close the other; `activity.log` says why. Closing the second installs.
+4. Open Laser Send with the network off. It must open as usual and show nothing about
+   updates; `activity.log` has one line.
+5. Close the window right after opening it, while the download is running. It must
+   close at once, and the next time it looks again.
+6. Run `LaserSend.exe` from a build folder. No green line, nothing in the log.
+7. With an update ready, close the window and open it again at once. Either it opens, or
+   it says it is installing a newer version. It must not open and then vanish.
+8. Only when Chris has asked for a send: try to close the window while the job is being
+   sent. It must stay open and say to wait.
+9. Uninstall it in Windows. `%LocalAppData%\LaserSend` must still be there.
 
 ## Experiments (D62)
 

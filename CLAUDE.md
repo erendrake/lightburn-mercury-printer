@@ -38,7 +38,8 @@ format, the LightBurn file format, architecture, and testing.
 4. **Do not present unverified behavior as verified.** As of the last update to
    this file, nothing here has run on the real laser. See `docs/testing.md` and
    keep its status table current when something gets tested.
-5. Do not commit or push unless asked.
+5. Do not commit or push unless asked. **Merging to `main` is releasing** (D63): dad's
+   Laser Send installs it by itself. Never merge unless asked.
 
 ## Layout
 
@@ -53,8 +54,9 @@ format, the LightBurn file format, architecture, and testing.
       Calibration/               TestPattern
       Experiments/               the guided experiments (D62): catalog, overrides, limit check, stamp
       Configuration/             LaserSettings and its parts
+      Release/                   AppVersion, ReleaseInfo (two values that must never change, D63)
     src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send, experiment
-    src/LaserSend/               Windows Forms window for dad, and its Experiments window
+    src/LaserSend/               Windows Forms window for dad, and its Experiments window. UpdateCheck updates it (Velopack)
     tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
@@ -62,6 +64,10 @@ format, the LightBurn file format, architecture, and testing.
     lightburn/Mercury.lbzip      the LightBurn device to import (597 x 410 mm, origin front left)
     pattern.json                 settings (print server, DPI, test pattern, workspace)
     docs/                        notes: read these before changing behavior
+    GitVersion.yml               how the version is worked out from git (D63)
+    .config/dotnet-tools.json    GitVersion, and only that: "dotnet tool restore" mixes up two tools on a fresh machine
+    .gitleaks.toml               rules for the secret scan
+    .github/workflows/           ci.yml (pull requests), gate.yml (the checks), release.yml (every merge to main)
 
 `docs/architecture.md` lists every type and what it is for.
 
@@ -77,6 +83,12 @@ format, the LightBurn file format, architecture, and testing.
     dotnet run --project src/MercuryLaser.Cli -- send file.prn        # SENDS TO THE LASER (rule 1)
     dotnet run --project src/MercuryLaser.Cli -- lightburn            # what LightBurn has open and whether its machine matches (asks LightBurn for permission once)
     dotnet run --project src/LaserSend                                # the window (Windows only)
+    dotnet run --project src/MercuryLaser.Cli -- --version            # 0.0.0-dev on your own machine
+
+Releases (D63): each merge to `main` that touches more than docs goes out as the next
+version. `+semver: minor` or `+semver: major` in a commit message takes a bigger step;
+`=semver: none` in a commit inside the pull request means do not release. Actions >
+Release > Run workflow packs without releasing.
 
 ## Code style
 
@@ -102,7 +114,7 @@ The ones that matter most:
 
 Other conventions:
 
-- No NuGet packages in `src/`. Ask before adding one.
+- No NuGet packages in `src/`, except Velopack in LaserSend (D63). Ask before adding one.
 - Coordinates: LightBurn side is millimetres. Job side is pixels at the job DPI,
   top-left origin, Y down ("page pixels"). `JobWriter` adds the machine X offset.
 - Errors the user can cause are `InvalidOperationException` (or
@@ -129,7 +141,8 @@ Other conventions:
    and `lightburnTestFiles/SimpleShaleTestFile.lbrn2` and requires `bad 0` from
    `tools/render_job.py`. Locally, the build half is
    `dotnet build lightburn-mercury.slnx -c Release -warnaserror -p:EnableWindowsTargeting=true`.
-   CI never sends to the laser.
+   CI never sends to the laser. It also scans every pull request for secrets with
+   Gitleaks; locally that is `gitleaks git -v .`.
 
 ## Working in a cloud sandbox
 

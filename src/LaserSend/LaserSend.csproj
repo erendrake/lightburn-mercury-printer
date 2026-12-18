@@ -22,4 +22,8 @@
     <EmbeddedResource Include="LaserSend.ico" LogicalName="LaserSend.ico" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
 </Project>
