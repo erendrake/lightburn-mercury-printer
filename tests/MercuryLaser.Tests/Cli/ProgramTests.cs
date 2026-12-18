@@ -1,6 +1,9 @@
 using MercuryLaser.Cli;
 using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
+using MercuryLaser.Experiments;
 using MercuryLaser.LightBurn.Api;
+using MercuryLaser.Machine;
 using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Cli;
@@ -198,6 +201,139 @@ public sealed class ProgramTests : IDisposable
     {
         Assert.Contains("Not checked.", Program.DescribeMachine(null, new LaserSettings()));
         Assert.Contains("Not checked.", Program.DescribeMachine(new LightBurnDeviceInfo("Mercury", null, null), new LaserSettings()));
+    }
+
+    // ---- mercury experiment: writes files only, never sends. ----
+
+    private static ExperimentOverrides Overrides(string json) => ExperimentOverrides.Parse(json, ExperimentCatalog.All);
+
+    [Fact]
+    public void Experiment_list_prints_every_experiment()
+    {
+        Assert.Equal(0, ExperimentCommand.List(Overrides("")));
+
+        foreach (Experiment experiment in ExperimentCatalog.All)
+        {
+            Assert.Contains($"{experiment.Number}. {experiment.Title}  [{experiment.Group.Heading()}]", _out.ToString());
+        }
+    }
+
+    [Fact]
+    public void Experiment_list_marks_overrides_and_prints_problems_first()
+    {
+        ExperimentParameter parameter = ExperimentCatalog.Get(1).Parameters[0];
+        double other = parameter.Default[0] == 20 ? 30 : 20;
+        string json = "{ \"1\": { \"" + parameter.Name + "\": " + other + " }, \"99\": { } }";
+
+        Assert.Equal(0, ExperimentCommand.List(Overrides(json)));
+
+        string text = _out.ToString();
+        Assert.StartsWith("experiments.json mentions experiment 99", text);
+        Assert.Contains("(changed in experiments.json)", text);
+    }
+
+    [Fact]
+    public void Experiment_writes_one_prn_per_sending_step()
+    {
+        Experiment experiment = ExperimentCatalog.Get(3);
+        int sending = experiment.Steps.Count(s => s.Build is not null);
+
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "3", null, null, _folder));
+
+        string[] files = Directory.GetFiles(_folder, "E3S*.prn");
+        Assert.Equal(sending, files.Length);
+        foreach (string file in files) Assert.NotEmpty(JobDecoder.Decode(File.ReadAllBytes(file)).PenSelections);
+        Assert.DoesNotContain("Sending", _out.ToString());
+    }
+
+    [Fact]
+    public void Experiment_with_a_step_and_o_writes_just_that_step_where_o_says()
+    {
+        string job = InFolder("one.prn");
+
+        Assert.Equal(0, Program.Main(["experiment", "1", "1", "-o", job]));
+
+        Assert.True(File.Exists(job));
+    }
+
+    [Fact]
+    public void A_step_after_an_option_is_still_the_step()
+    {
+        string config = InFolder("defaults.json");
+        File.WriteAllText(config, "{ }");
+        string job = InFolder("two.prn");
+
+        Assert.Equal(0, Program.Main(["experiment", "3", "--config", config, "2", "-o", job]));
+
+        Assert.Equal(ExperimentCatalog.Get(3).Steps[1].Title, ExperimentTitleOf(_out.ToString()));
+        Assert.True(File.Exists(job));
+    }
+
+    private static string ExperimentTitleOf(string output)
+    {
+        string line = output.Split(Environment.NewLine).First(l => l.StartsWith("Step "));
+        return line[(line.IndexOf(": ", StringComparison.Ordinal) + 2)..];
+    }
+
+    [Fact]
+    public void More_than_a_number_and_a_step_prints_the_usage()
+    {
+        Assert.Equal(2, Program.Main(["experiment", "3", "2", "1"]));
+        Assert.Contains("Usage:", _out.ToString());
+    }
+
+    [Fact]
+    public void Experiment_with_send_is_refused_and_sends_nothing()
+    {
+        Assert.Equal(2, Program.Main(["experiment", "1", "--send"]));
+
+        Assert.Contains("Experiments are sent from the Experiments window, not from here.", _out.ToString());
+        Assert.DoesNotContain("Sending", _out.ToString());
+    }
+
+    [Fact]
+    public void Unknown_experiment_number_exits_1_with_the_plain_message()
+    {
+        Assert.Equal(1, Program.Main(["experiment", "999"]));
+
+        Assert.StartsWith("Error: There is no experiment 999.", _error.ToString());
+    }
+
+    [Fact]
+    public void A_step_that_does_not_exist_exits_1_with_the_plain_message()
+    {
+        Assert.Equal(1, Program.Main(["experiment", "1", "99"]));
+
+        Assert.Contains("has steps 1 to", _error.ToString());
+    }
+
+    [Fact]
+    public void A_job_above_the_limits_in_experiments_json_is_still_written_with_a_warning_after_its_heading()
+    {
+        ExperimentOverrides limits = Overrides("""{ "limits": { "maxSpeed": 0.1, "maxPower": 1 } }""");
+
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), limits, "1", "1", null, _folder));
+
+        string text = _out.ToString();
+        Assert.True(File.Exists(InFolder("E1S1.prn")));
+        Assert.Contains("above the limit of 0.1 in experiments.json.", text);
+        Assert.Contains("above the limit of 1 in experiments.json.", text);
+        Assert.True(text.IndexOf("Step 1:", StringComparison.Ordinal) < text.IndexOf("This step runs at", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_step_that_sends_nothing_says_so_and_writes_no_file()
+    {
+        ExperimentStep nothing = new("Look", "", [], [], null);
+        ExperimentStep sends = new("Burn", "", [], [], _ => new LaserJob(new JobWriter(250, "T1S2Test", [new PenSetting(500, 10)]).Finish(null), "report"));
+        Experiment experiment = new(900, ExperimentGroup.Everyday, "Test only", "", false, [], [nothing, sends]);
+
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, "1", null, _folder));
+        Assert.Contains("Step 1 sends nothing.", _out.ToString());
+        Assert.Empty(Directory.GetFiles(_folder, "*.prn"));
+
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, null, null, _folder));
+        Assert.Equal(["E900S2.prn"], Directory.GetFiles(_folder, "*.prn").Select(Path.GetFileName));
     }
 
     [Fact]

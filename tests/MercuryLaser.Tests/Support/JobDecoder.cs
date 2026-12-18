@@ -13,6 +13,22 @@ namespace MercuryLaser.Tests.Support;
 /// It follows the head through the job the way the laser would, and throws
 /// <see cref="InvalidDataException"/> on anything malformed: an unknown byte, a row whose
 /// run-length data does not add up, or a row not followed by a matching head move.
+///
+/// Only the PR straight after a row belongs to the row. Any other relative move is travel
+/// with the laser off, so the experimental forms read the same way as the old driver's:
+/// PR0,n between rows, PR0,-n going up, and PR-w,n going back and down in one move.
+///
+/// The probe forms are read too: HP-GL shape commands (CI, AA, AR, EA, ER, EW, BZ, BR)
+/// are recorded as probes, and since where the laser leaves the head after one is not
+/// known, the next move must be an absolute PA. VS/FS pairs after the header are recorded
+/// as redefinitions, more than 16 header pairs are allowed, and a job whose first move is
+/// a PR (no PA before it) is marked as starting where the head is.
+///
+/// Rows after ESC %D; (3D mode) are gray: one byte per pixel, so the length in the row and
+/// the move after it count pixels, there is no multiple-of-8 rule, and a right-to-left row
+/// is the bytes in reverse order with no bits flipped. That form is a guess from the
+/// driver's code (docs/job-format.md, "Experimental forms"). ESC %A; goes back to
+/// black-and-white rows.
 /// </summary>
 internal static class JobDecoder
 {
@@ -23,27 +39,30 @@ internal static class JobDecoder
         DecodedJob decoded = new();
         int x = 0, y = 0, pen = 0, i = 0;
         int? pendingSpeed = null;
+        bool headerDone = false, inRedefinition = false, headKnown = true, moved = false, gray = false;
 
         while (i < job.Length)
         {
             if (IsRow(job, i))
             {
+                if (!headKnown) throw new InvalidDataException($"Row at byte {i} comes after a probe with no PA to say where the head is.");
                 int rowStart = i;
                 byte[] payload = ReadRowPayload(job, ref i);
                 byte[] sent = job[rowStart..i];
-                byte[] pixels = Unpack(payload);
+                byte[] pixels = Unpack(payload, gray);
+                int pixelsPerByte = gray ? 1 : 8;
 
                 // A row must be followed by the move that carries the head across it.
                 string move = ReadCommand(job, ref i);
                 if (!move.StartsWith("PR") || !move.EndsWith(",0"))
                     throw new InvalidDataException($"Row at byte {rowStart} is followed by \"{move}\", not a horizontal PR.");
                 int travel = int.Parse(move[2..^2]);
-                if (Math.Abs(travel) != pixels.Length * 8)
-                    throw new InvalidDataException($"Row at byte {rowStart} is {pixels.Length * 8} px but the head moves {travel}.");
+                if (Math.Abs(travel) != pixels.Length * pixelsPerByte)
+                    throw new InvalidDataException($"Row at byte {rowStart} is {pixels.Length * pixelsPerByte} px but the head moves {travel}.");
 
                 bool leftToRight = travel > 0;
-                if (!leftToRight) pixels = Unmirror(pixels);
-                decoded.Rows.Add(new DecodedRow(leftToRight ? x : x + travel, y, pixels, pen, leftToRight, sent));
+                if (!leftToRight) pixels = gray ? [.. pixels.Reverse()] : Unmirror(pixels);
+                decoded.Rows.Add(new DecodedRow(leftToRight ? x : x + travel, y, pixels, pen, leftToRight, sent, gray));
                 x += travel;
                 continue;
             }
@@ -58,17 +77,28 @@ internal static class JobDecoder
 
             string command = ReadCommand(job, ref i);
             decoded.Commands.Add(command);
+            if (command == "ESC%D") gray = true;                        // 3D mode: gray rows follow
+            if (command == "ESC%A") gray = false;
             if (command.StartsWith("ESC")) continue;
 
             string op = command[..2], args = command[2..];
+            if (op is not ("VS" or "FS")) inRedefinition = false;
             switch (op)
             {
                 case "VS":
                     pendingSpeed = int.Parse(args);
                     break;
                 case "FS":
-                    decoded.Pens.Add(new PenSetting(pendingSpeed ?? throw new InvalidDataException("FS without VS."), int.Parse(args)));
+                    PenSetting pair = new(pendingSpeed ?? throw new InvalidDataException("FS without VS."), int.Parse(args));
                     pendingSpeed = null;
+                    if (!headerDone)
+                    {
+                        decoded.Pens.Add(pair);
+                        break;
+                    }
+                    if (!inRedefinition) decoded.Redefinitions.Add([]);
+                    decoded.Redefinitions[^1].Add(pair);
+                    inRedefinition = true;
                     break;
                 case "SP":
                     pen = int.Parse(args);
@@ -76,14 +106,27 @@ internal static class JobDecoder
                     break;
                 case "PA":
                     (x, y) = Pair(args);
+                    headKnown = true;
+                    moved = true;
                     break;
                 case "PR" or "PU" or "PD" when args.Length > 0:
+                    if (!headKnown) throw new InvalidDataException($"\"{command}\" comes after a probe with no PA to say where the head is.");
+                    if (!moved) decoded.StartsRelative = true;
+                    moved = true;
                     (int dx, int dy) = Pair(args);
                     if (op == "PD") decoded.Cuts.Add(new CutSegment(new PixelPoint(x, y), new PixelPoint(x + dx, y + dy), pen));
                     x += dx;
                     y += dy;
                     break;
-                case "PR" or "PU" or "PD" or "IN" or "RS" or "PI" or "IP" or "SC" or "PG":
+                case "RS":
+                    decoded.AirMask = int.Parse(args);
+                    headerDone = true;
+                    break;
+                case "CI" or "AA" or "AR" or "EA" or "ER" or "EW" or "BZ" or "BR":
+                    decoded.Probes.Add(command);
+                    headKnown = false;
+                    break;
+                case "PR" or "PU" or "PD" or "IN" or "PI" or "IP" or "SC" or "PG":
                     break;
                 default:
                     throw new InvalidDataException($"Unknown command \"{command}\".");
@@ -114,8 +157,11 @@ internal static class JobDecoder
         return payload;
     }
 
-    /// <summary>Expands a row: 2-byte big-endian length, (count, value) pairs, then 00 00.</summary>
-    private static byte[] Unpack(byte[] payload)
+    /// <summary>
+    /// Expands a row: 2-byte big-endian length, (count, value) pairs, then 00 00. Black-and-white
+    /// rows must be a multiple of 8 bytes; gray rows (one byte per pixel) need not be.
+    /// </summary>
+    private static byte[] Unpack(byte[] payload, bool gray)
     {
         int declared = (payload[0] << 8) | payload[1];
         List<byte> pixels = [];
@@ -134,7 +180,7 @@ internal static class JobDecoder
         }
         if (i != payload.Length) throw new InvalidDataException("An engraved row has bytes after its terminator.");
         if (pixels.Count != declared) throw new InvalidDataException($"An engraved row says {declared} bytes but holds {pixels.Count}.");
-        if (declared % 8 != 0) throw new InvalidDataException($"An engraved row is {declared} bytes, not a multiple of 8.");
+        if (!gray && declared % 8 != 0) throw new InvalidDataException($"An engraved row is {declared} bytes, not a multiple of 8.");
         return [.. pixels];
     }
 

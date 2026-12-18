@@ -4,6 +4,7 @@ using System.Xml;
 using MercuryLaser.Calibration;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
+using MercuryLaser.Experiments;
 using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Machine;
@@ -21,6 +22,7 @@ namespace MercuryLaser.Cli;
 ///   mercury convert FILE --page 2  send page 2 of a LightBurn file with several pages
 ///                                (without it, the page showing when the file was saved)
 ///   mercury send FILE.prn        send any existing job file as-is
+///   mercury experiment list | <n> [<step>]   write the job files of an experiment (never sends)
 ///   mercury lightburn            show which file LightBurn has open and whether its machine is set up right
 ///                                (asks LightBurn for permission the first time)
 ///
@@ -40,6 +42,8 @@ public static class Program
           mercury convert <file.lbrn2 | file.oxps> [--page N] [--send] [--front-to-back] [--config pattern.json] [-o job.prn]
           mercury send <file.prn> [--config pattern.json]
           mercury lightburn [--config pattern.json]
+          mercury experiment list
+          mercury experiment <n> [<step>] [--config pattern.json] [-o E<n>S<m>.prn]   (writes files only)
         """;
 
     public static int Main(string[] args)
@@ -95,6 +99,25 @@ public static class Program
                 LaserSettings settings = LoadSettings(args);
                 SendAndReport(settings, File.ReadAllBytes(file));
                 return 0;
+            }
+            case "experiment":
+            {
+                if (send)
+                {
+                    Console.WriteLine("Experiments are sent from the Experiments window, not from here.");
+                    return 2;
+                }
+
+                List<string> words = Positionals(args);
+                if (words.Count == 0 || words.Count > 2 || (words[0] == "list" && words.Count > 1))
+                {
+                    Console.WriteLine(Usage);
+                    return 2;
+                }
+
+                ExperimentOverrides overrides = ExperimentOverrides.Load(null);
+                if (words[0] == "list") return ExperimentCommand.List(overrides);
+                return ExperimentCommand.Write(LoadSettings(args), overrides, words[0], words.Count > 1 ? words[1] : null, outputPath);
             }
             case "lightburn":
                 ShowWhatLightBurnHasOpen(LoadSettings(args));
@@ -239,6 +262,19 @@ public static class Program
         if (configPath is null) LocalState.Load().ApplyTo(settings);
         if (args.Contains("--front-to-back")) settings.EngraveOrder = EngraveOrder.FrontToBack;
         return settings;
+    }
+
+    /// <summary>The words after the command that are not options or option values, wherever they stand.</summary>
+    private static List<string> Positionals(string[] args)
+    {
+        List<string> words = new();
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] is "--config" or "-o" or "--page") i++;
+            else if (!args[i].StartsWith('-')) words.Add(args[i]);
+        }
+
+        return words;
     }
 
     /// <summary>The --page option as LightBurn numbers its pages (from 1), turned into a count from 0. Null when not given.</summary>

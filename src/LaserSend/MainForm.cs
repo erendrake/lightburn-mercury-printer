@@ -65,6 +65,7 @@ internal sealed class MainForm : Form
         Text = "Open LightBurn file...", AutoSize = true, Padding = new Padding(10, 3, 10, 3), Font = Theme.BoldFont,
     };
     private readonly Button _settings = new() { Text = "Settings...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
+    private readonly Button _experiments = new() { Text = "Experiments...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
     private readonly CheckBox _follow = new() { Text = "Follow LightBurn", AutoSize = true, Margin = new Padding(16, 9, 0, 0) };
     private readonly Label _fileLabel = new()
     {
@@ -129,7 +130,7 @@ internal sealed class MainForm : Form
     private bool _jobReady;                 // a file is loaded and converted without trouble
     private bool _sending;                  // a job is on its way to the laser
     private string? _blockReason;           // why nothing may be sent right now, if so
-    private string? _notReadyReason;        // what is missing from the settings before anything can be sent
+    private string? _notReadyStatus;        // what is missing from the settings before anything can be sent
     private string? _setupProblem;          // what is wrong with LightBurn's machine, if anything is
     private bool _unsavedChanges;           // LightBurn has changes to the drawing that are not in the file
     private bool _fillingPageList;          // we are filling the page list ourselves, not the person choosing
@@ -137,9 +138,11 @@ internal sealed class MainForm : Form
     private int _chosenWhileSavedOn;        // the page LightBurn was showing at the save, when the choice was made
     private readonly SendLog _sendLog = new(SendLog.DefaultFolder);
     private readonly ActivityLog _activity = new(ActivityLog.DefaultPath);
+    private readonly JobSendRunner _sender;
 
     public MainForm(string? initialFile)
     {
+        _sender = new JobSendRunner(_sendLog, _activity, this);
         _follower = new LightBurnFollower(_lightBurnApi, LightBurnWindows.Count);
 
         SuspendLayout();
@@ -158,6 +161,7 @@ internal sealed class MainForm : Form
         FlowLayoutPanel bar = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(OuterMargin - 4, 10, OuterMargin, 10) };
         bar.Controls.Add(_open);
         bar.Controls.Add(_settings);
+        bar.Controls.Add(_experiments);
         bar.Controls.Add(_follow);
         bar.Controls.Add(_fileLabel);
         bar.Controls.Add(_pageLabel);
@@ -209,6 +213,7 @@ internal sealed class MainForm : Form
 
         _open.Click += (_, _) => ChooseFile();
         _settings.Click += (_, _) => OpenSettings();
+        _experiments.Click += (_, _) => OpenExperiments();
         _send.Click += async (_, _) => await SendAsync();
         _follow.CheckedChanged += async (_, _) => await FollowBoxChangedAsync();
         _page.SelectedIndexChanged += (_, _) => PageChosen();
@@ -297,7 +302,7 @@ internal sealed class MainForm : Form
             LaserSettings settings = LaserSettings.Load(null);
             _state.ApplyTo(settings);           // where the laser is and the bed size, if set on the Settings page
             LaserJob job = ConvertChosenPage(settings, _path);
-            _notReadyReason = JobSender.WhyNotReady(settings);
+            _notReadyStatus = SendReadiness.NotReadyStatus(settings);
             ShowJob(job);
             return (settings, job);
         }
@@ -390,7 +395,7 @@ internal sealed class MainForm : Form
         _jobReady = true;
         UpdateSendButton();
         if (_blockReason is not null) ShowStatus(BlockedStatus, MessageKind.Error);
-        else if (_notReadyReason is not null) ShowStatus($"Not ready to send. {_notReadyReason} Click Settings.", MessageKind.Warning);
+        else if (_notReadyStatus is not null) ShowStatus(_notReadyStatus, MessageKind.Warning);
         else ShowStatus("Ready. Check the list, then click Send to laser.", MessageKind.Ready);
     }
 
@@ -456,42 +461,18 @@ internal sealed class MainForm : Form
             _sendLog.SentJustNow(job.Bytes, SendConcerns.JustSentWindow));
         if (concerns.Count > 0 && !Confirm(SendConcerns.Question(concerns))) return;
 
-        string target = $"{settings.Host} ({JobSender.Describe(settings)})";
-
         _sending = true;
         UpdateSendButton();
         _open.Enabled = false;
         _settings.Enabled = false;
+        _experiments.Enabled = false;
         _page.Enabled = false;
-        ShowStatus("Sending...", MessageKind.Neutral);
+        // The diary names the page sent from a file with more than one (D59).
         string page = job.Pages is DrawingPages pages ? $" ({pages.Describe()})" : "";
-        _activity.Write($"Sending {Path.GetFileName(path)}{page}, {job.Bytes.Length:N0} bytes, to {target}.");
-        DateTime started = DateTime.Now;
-
-        // A try that failed and is about to be repeated: say so, and write down why.
-        void Report(SendProgress progress)
-        {
-            _activity.Write(progress.Message, progress.Detail);
-            if (!IsDisposed) BeginInvoke(() => ShowStatus(progress.Message, MessageKind.Warning));
-        }
 
         try
         {
-            SendOutcome outcome = await Task.Run(() => JobSender.Send(settings, job.Bytes, Report));
-            string tries = outcome.Tries > 1 ? $" on try {outcome.Tries}" : "";
-            _sendLog.Record(path, job.Bytes, job.Report, target, sent: true, "Sent", outcome.Tries, outcome.Took.TotalSeconds);
-            _activity.Write($"Sent{tries}, in {outcome.Took.TotalSeconds:0.0} seconds.");
-            ShowStatus($"Sent at {DateTime.Now:t}{tries}. Press Start on the laser.", MessageKind.Good);
-        }
-        catch (Exception e)
-        {
-            // The message is ours and written for the person. The system's own wording goes to the logs.
-            SendFailedException? failure = e as SendFailedException;
-            string detail = failure?.Detail ?? e.GetType().Name;
-            double seconds = (DateTime.Now - started).TotalSeconds;
-            _sendLog.Record(path, job.Bytes, job.Report, target, sent: false, e.Message, failure?.Tries ?? 1, seconds, detail);
-            _activity.Write("Not sent: " + e.Message, detail);
-            ShowStatus("Not sent: " + e.Message, MessageKind.Error);
+            await _sender.SendAsync(settings, job, Path.GetFileName(path) + page, ShowStatus, logFile: path);
         }
         finally
         {
@@ -499,6 +480,7 @@ internal sealed class MainForm : Form
             UpdateSendButton();
             _open.Enabled = true;
             _settings.Enabled = true;
+            _experiments.Enabled = true;
             _page.Enabled = true;
         }
     }
@@ -520,13 +502,15 @@ internal sealed class MainForm : Form
         else Prepare();                         // read again with the new settings: Ready, or what is still missing
     }
 
-    /// <summary>Asks a yes-or-no question about sending. No is the default, so sending is always on purpose.</summary>
-    private bool Confirm(string question)
+    /// <summary>Shows the Experiments window: step-by-step test jobs, each with its own Send button.</summary>
+    private void OpenExperiments()
     {
-        DialogResult answer = MessageBox.Show(this, question, ApplicationName,
-            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-        return answer == DialogResult.Yes;
+        using ExperimentsForm experiments = new(_state, _sendLog, _activity) { Icon = Icon };
+        experiments.ShowDialog(this);
     }
+
+    /// <summary>Asks a yes-or-no question about sending. No is the default, so sending is always on purpose.</summary>
+    private bool Confirm(string question) => SendQuestion.Ask(this, question);
 
     // ---- following LightBurn ----
 
@@ -707,7 +691,7 @@ internal sealed class MainForm : Form
     /// </summary>
     private void UpdateSendButton()
     {
-        bool enabled = _jobReady && !_sending && _blockReason is null && _notReadyReason is null;
+        bool enabled = _jobReady && !_sending && _blockReason is null && _notReadyStatus is null;
         _send.Enabled = enabled;
         _send.BackColor = enabled ? Theme.SendBack : Theme.SendDisabledBack;
         _send.ForeColor = enabled ? Theme.SendText : Theme.SendDisabledText;

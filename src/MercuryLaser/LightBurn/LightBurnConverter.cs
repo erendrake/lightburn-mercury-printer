@@ -125,7 +125,7 @@ public static class LightBurnConverter
         CutOrder cutOrder = !project.InnerShapesFirst ? CutOrder.AsListed
                           : project.OrderByLayer ? CutOrder.InnerFirstInEachLayer
                           : CutOrder.InnerFirst;
-        LaserJob job = JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown, cutOrder);
+        LaserJob job = JobBuilder.Build(atDpi, name, pens, notes, allowMove: false, readAs, shown, cutOrder: cutOrder);
         return job with
         {
             Pages = pages,

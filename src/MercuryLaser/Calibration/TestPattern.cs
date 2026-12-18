@@ -61,7 +61,7 @@ public static class TestPattern
         }
 
         (double widthMm, double heightMm) = Size(settings);
-        JobWriter job = new(settings.Dpi, "MercuryTest", pens, settings.EngraveOrder);
+        JobWriter job = new(settings.Dpi, "MercuryTest", pens, JobOptions.For(settings.EngraveOrder));
 
         // Front to back: the front row of squares first, so smoke drifts over squares still to come.
         if (settings.EngraveOrder == EngraveOrder.FrontToBack)

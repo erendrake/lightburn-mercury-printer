@@ -696,7 +696,7 @@ public class LightBurnConverterTests
             LbrnReader.Parse(LbrnXml.ProjectWithPages(["Page 1"], LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10))));
 
         Assert.Null(job.Pages);
-        Assert.DoesNotContain("page", job.Report.Split('\n').Single(line => line.Contains("Read as:")));
+        Assert.DoesNotContain("page", job.Report.Split(Environment.NewLine).Single(line => line.Contains("Read as:")));
     }
 
     [Fact]

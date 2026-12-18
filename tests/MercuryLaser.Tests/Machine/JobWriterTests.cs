@@ -309,7 +309,7 @@ public class JobWriterTests
     {
         JobWriter backToFront = NewWriter();
         backToFront.FillRect(1, 100, 50, 20, 4);
-        JobWriter frontToBack = new(500, "Job", TwoPens, EngraveOrder.FrontToBack);
+        JobWriter frontToBack = new(500, "Job", TwoPens, JobOptions.For(EngraveOrder.FrontToBack));
         frontToBack.FillRect(1, 100, 50, 20, 4);
 
         DecodedJob usual = JobDecoder.Decode(backToFront.Finish(null));
@@ -324,7 +324,7 @@ public class JobWriterTests
     [Fact]
     public void Front_to_back_rows_still_go_back_and_forth()
     {
-        JobWriter writer = new(500, "Job", TwoPens, EngraveOrder.FrontToBack);
+        JobWriter writer = new(500, "Job", TwoPens, JobOptions.For(EngraveOrder.FrontToBack));
         writer.FillRect(1, 100, 50, 20, 4);
 
         Assert.Equal([true, false, true, false], JobDecoder.Decode(writer.Finish(null)).Rows.Select(r => r.LeftToRight));
@@ -336,7 +336,7 @@ public class JobWriterTests
         MonoBitmap bitmap = new(16, 6);
         bitmap.SetRun(0, 0, 15);
         bitmap.SetRun(5, 0, 15);
-        JobWriter writer = new(500, "Job", TwoPens, EngraveOrder.FrontToBack);
+        JobWriter writer = new(500, "Job", TwoPens, JobOptions.For(EngraveOrder.FrontToBack));
         writer.EngraveBitmap(1, 100, 50, bitmap);
 
         DecodedJob job = JobDecoder.Decode(writer.Finish(null));

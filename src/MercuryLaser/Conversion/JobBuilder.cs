@@ -13,6 +13,9 @@ namespace MercuryLaser.Conversion;
 /// </summary>
 public static class JobBuilder
 {
+    /// <summary>The key in <see cref="Exception.Data"/> that marks the "drawing is off the bed" refusal.</summary>
+    public const string OffBedKey = "OffBed";
+
     /// <param name="name">The job name sent to the laser.</param>
     /// <param name="pens">Pen 1, 2, ... in the order they should run.</param>
     /// <param name="notes">
@@ -22,10 +25,16 @@ public static class JobBuilder
     /// <param name="allowMove">Whether the moveTopLeftTo settings may reposition the drawing.</param>
     /// <param name="readAs">One line on how the file was read. In the report, but not a warning.</param>
     /// <param name="units">The units to write speeds and sizes in. Null means mm/s and mm. The job is the same either way.</param>
+    /// <param name="options">
+    /// How to write the job. Null means <see cref="JobOptions.Default"/>. When any pen has air off,
+    /// the air mask comes from the pens and <see cref="JobOptions.AirMask"/> is not used.
+    /// <see cref="LaserSettings.EngraveOrder"/> front to back also turns on <see cref="JobOptions.BottomUp"/>.
+    /// </param>
     /// <param name="cutOrder">How to order the cuts. LightBurn files say; the default is LightBurn's own default.</param>
     public static LaserJob Build(LaserSettings settings, string name, IReadOnlyList<PenWork> pens,
                                  IReadOnlyList<string> notes, bool allowMove, string? readAs = null,
-                                 DisplayUnits? units = null, CutOrder cutOrder = CutOrder.InnerFirstInEachLayer)
+                                 DisplayUnits? units = null, JobOptions? options = null,
+                                 CutOrder cutOrder = CutOrder.InnerFirstInEachLayer)
     {
         DisplayUnits shown = units ?? DisplayUnits.Default;
         DistanceUnit distance = shown.Distance;
@@ -37,20 +46,22 @@ public static class JobBuilder
 
         double leftMm = (min.X + shift.X) * mmPerPixel, topMm = (min.Y + shift.Y) * mmPerPixel;
         double rightMm = (max.X + shift.X) * mmPerPixel, bottomMm = (max.Y + shift.Y) * mmPerPixel;
-        // The bed from the settings, never more than the head can reach.
-        double bedWidthMm = Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm);
-        double bedDepthMm = Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm);
-        if (leftMm < -0.01 || topMm < -0.01 || rightMm > bedWidthMm + 0.01 || bottomMm > bedDepthMm + 0.01)
-        {
-            throw new InvalidOperationException(
-                $"The drawing spans {distance.Number(leftMm)} to {distance.Write(rightMm)} across and " +
-                $"{distance.Number(topMm)} to {distance.Write(bottomMm)} down, " +
-                $"which is off the {distance.Size(bedWidthMm, bedDepthMm)} bed. " +
-                "Move it in LightBurn, or check the bed size in Settings.");
-        }
+        BedInUse bed = Bed(settings);
+        CheckOnBed(bed, leftMm, topMm, rightMm, bottomMm, distance);
+        double bedWidthMm = bed.WidthMm, bedDepthMm = bed.DepthMm;
 
         List<PenSetting> penTable = pens.Select(p => PenSetting.FromPercent(p.Speed, p.Power)).ToList();
-        JobWriter job = new(settings.Dpi, name, penTable, settings.EngraveOrder);
+        JobOptions written = (options ?? JobOptions.Default).With(settings.EngraveOrder);
+        if (pens.Any(p => !p.AirWhileEngraving))
+        {
+            int mask = 65535;
+            for (int i = 0; i < pens.Count; i++)
+            {
+                if (!pens[i].AirWhileEngraving) mask &= ~(1 << i);
+            }
+            written = written with { AirMask = mask };
+        }
+        JobWriter job = new(settings.Dpi, name, penTable, written);
         List<List<string>> workDone = pens.Select(_ => new List<string>()).ToList();
 
         List<EngraveArea> areas = [];
@@ -72,7 +83,7 @@ public static class JobBuilder
         {
             for (int pass = 0; pass < pens[run[0].Pen - 1].Passes; pass++)
             {
-                foreach (CutItem cut in run) job.CutPath(cut.Pen, ToPixels(cut.Path));
+                foreach (CutItem cut in run) job.CutPath(cut.Pen, ToPixels(cut.Path, pens[cut.Pen - 1].KeepEveryPoint));
             }
         }
         for (int i = 0; i < pens.Count; i++)
@@ -89,10 +100,7 @@ public static class JobBuilder
                            $"top-left corner at {distance.Number(leftMm)}, {distance.Write(topMm)} from the laser's home corner. " +
                            $"{settings.Dpi} DPI.";
 
-        // Park the head 10 mm past the right edge of the work, so the piece is clear.
-        int? parkAtPageX = settings.ParkTopRight
-            ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * settings.Dpi / 25.4)
-            : null;
+        int? parkAtPageX = ParkAtPageX(settings, rightMm, settings.Dpi);
         List<string> allNotes = readAs is null ? [.. warnings] : [.. warnings, readAs];
         return new LaserJob(job.Finish(parkAtPageX), ReportText(summaries, placement, allNotes, shown.Speed))
         {
@@ -104,6 +112,33 @@ public static class JobBuilder
             Picture = PictureOf(pens, shift, mmPerPixel, bedWidthMm, bedDepthMm),
         };
     }
+
+    /// <summary>The bed from the settings, never more than the head can reach.</summary>
+    internal static BedInUse Bed(LaserSettings settings) =>
+        new(Math.Min(settings.WorkspaceWidthMm, MercuryMachine.TableXmm), Math.Min(settings.WorkspaceHeightMm, MercuryMachine.TableYmm));
+
+    /// <summary>
+    /// Refuses work that reaches past the bed. The refusal is marked with <see cref="OffBedKey"/>
+    /// so that an experiment can swap the LightBurn advice for its own.
+    /// </summary>
+    internal static void CheckOnBed(BedInUse bed, double leftMm, double topMm, double rightMm, double bottomMm, DistanceUnit distance)
+    {
+        if (leftMm >= -0.01 && topMm >= -0.01 && rightMm <= bed.WidthMm + 0.01 && bottomMm <= bed.DepthMm + 0.01) return;
+        InvalidOperationException offBed = new(
+            $"The drawing spans {distance.Number(leftMm)} to {distance.Write(rightMm)} across and " +
+            $"{distance.Number(topMm)} to {distance.Write(bottomMm)} down, " +
+            $"which is off the {distance.Size(bed.WidthMm, bed.DepthMm)} bed. " +
+            "Move it in LightBurn, or check the bed size in Settings.");
+        offBed.Data[OffBedKey] = true;
+        throw offBed;
+    }
+
+    /// <summary>
+    /// Where the head parks at the end: 10 mm past the right edge of the work, so the piece is
+    /// clear, in page pixels at <paramref name="dpi"/>. Null when the settings say not to park.
+    /// </summary>
+    internal static int? ParkAtPageX(LaserSettings settings, double rightMm, int dpi) =>
+        settings.ParkTopRight ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * dpi / 25.4) : null;
 
     /// <summary>The placed shapes in millimetres on the bed: engraved areas first, then cut lines.</summary>
     private static JobPicture PictureOf(IReadOnlyList<PenWork> pens, Point2 shift, double mmPerPixel, double bedWidthMm, double bedDepthMm)
@@ -274,9 +309,15 @@ public static class JobBuilder
         return found;
     }
 
-    /// <summary>A cut path rounded to whole pixels, with repeated and in-line points dropped.</summary>
-    private static List<PixelPoint> ToPixels(List<Point2> path) =>
-        PathSimplifier.Simplify(path.Select(p => new PixelPoint(Math.Max(0, (int)Math.Round(p.X)), Math.Max(0, (int)Math.Round(p.Y)))));
+    /// <summary>
+    /// A cut path rounded to whole pixels, with repeated and in-line points dropped,
+    /// unless the pen keeps every point.
+    /// </summary>
+    private static List<PixelPoint> ToPixels(List<Point2> path, bool keepEveryPoint)
+    {
+        IEnumerable<PixelPoint> pixels = path.Select(p => new PixelPoint(Math.Max(0, (int)Math.Round(p.X)), Math.Max(0, (int)Math.Round(p.Y))));
+        return keepEveryPoint ? pixels.ToList() : PathSimplifier.Simplify(pixels);
+    }
 
     private static List<Point2> Place(List<Point2> points, Point2 shift) =>
         points.Select(p => new Point2(p.X + shift.X, p.Y + shift.Y)).ToList();

@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 753 pass under real xUnit on a Mac, 2026-12-17, after D60 and D61; 722 pass under real xUnit on a Mac, 2026-12-16 (706 also on Windows, GitHub Actions `windows-latest`, the same day, before the page choice of D59) | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1125 pass under real xUnit on a Mac, 2026-12-17, with the page choice (D59), front-to-back engraving and inner cuts first (D60, D61) and the experiments (D62). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before all of them; none of those has been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -23,8 +23,16 @@ row and add the date.
 | Laser applies different power per pen, on cuts | **Not tested** | The capture had identical settings on all pens |
 | Laser applies different power per pen, inside engraving | **A hint, not a test.** On the unfocused cardboard run of 2026-12-08 only two filled squares showed: power 60 at speed 50 best, power 40 at speed 50 faintly. That is the order the settings predict. Repeated on wood, in focus, the same day: all the squares could be told apart, but they did not differ much (Chris) | Chris, on site. So pen changes inside engraving do something. How much, and whether in proportion, is what a wider grid is for: 15 fills from power 40 to 100 and speed 50 down to 10 (`FillGrid15`). That grid ran on wood the same day, a 16-pen job with every pen its own setting: "this all worked, looks great" (Chris). The slower, higher-power squares burned too much to be useful, so the useful engraving range on that wood is at or below about power 40 at speed 50. Which squares looked how was not written down |
 | Cuts-only job (no engraving first) | **Not tested** | Start sequence is from driver code only |
+| Gray rows, 3D mode (`JobWriter.EngraveGray`, `ESC %D;`) | **Not run, never captured.** Checked on a desk only: both decoders read them back with `bad 0` | Every part of the form is a guess from the driver's code (job-format.md, "Gray rows (3D mode)"). A print-to-file capture of a gray ramp from the old 32-bit PC should come first |
+| Experiment 23, gray ramp (ten bands, levels 0 to 99 at power 50) | **Not run** | Only when Chris asks, after that capture. Decoded and rendered on a desk: nine rising shades and a blank first band |
 | Cuts inside an outline before it, from LightBurn's Optimization Settings (D61) | **Not run on the laser.** Decoded with `bad 0` on a made-up file (hole cut before its outline, the warning for another layer inside it). Reading `Optimize_ByLayer` as a place in a list is inferred, and LightBurn's Preview has not been compared on a nested file | Save a file in LightBurn with a part, a hole and a score line inside it, compare Preview's order with the job |
 | Engraving front to back (`engraveOrder: frontToBack`, D60) | **Not run on the laser.** Decodes with `bad 0` and the same picture as back to front for the test pattern and two LightBurn files | Build `mercury make` and `mercury make --front-to-back`, cut both on scrap, and compare how clean they are and whether the rows line up |
+| Stamp shoulder (experiment 25, step 2) | **Not run, never captured.** Rendered on a desk only | A guess built on the gray rows guess (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
+| Experiments window (D62) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-17. **Never seen running** | See "Experiments" below for what to look at first |
+| Experiment jobs on the laser (1 to 25) | **None sent, none run.** In the unit tests every step that sends builds at the default settings, except experiment 24 at `heightMm` 10, and decodes with `JobDecoder` (`CatalogTests`; 24's full size is only estimated there). Every step was also written by `mercury experiment` and decoded by `tools/render_job.py` with `bad 0`, 24 at full size included, on bac066f (2026-12-17) | `CatalogTests`; the smoke run in "Experiments" below |
+| Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
+| Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
+| Probe forms: relative start, settings sent partway, a 17th pen, HP-GL shapes | **Not run** | All guesses but the relative start's `PU;PR`. Decoded on a desk only. Experiments 18 to 22, only when Chris asks |
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
 | Speeds and sizes shown in LightBurn's units (`/api/units`, fallback `units.speed` / `units.distance`) | **Not tried on a real LightBurn** | Fake API only. Check each of the four speed units, inches and mm, an old pairing (401 on `/api/units`) and a new one (decisions D49) |
 | LightBurn mm/s to the laser's percent (1067 mm/s = 100%) | **Not measured, and not cut.** Brought in on 2026-12-08 after that day's cuts, which were all in percent | Top speed is from the driver's INI and the Mercury manual (decisions D48). Nobody has timed the head |
@@ -109,7 +117,10 @@ points, transforms, bitmaps, polygon fill and path simplifying (`Geometry`),
 settings (`Configuration`), the LightBurn reader and converter (`LightBurn`),
 the LightBurn API client and follow logic (`LightBurn/Api`),
 the XPS reader and converter (`Xps`), the shared job builder (`Conversion`),
-LPR and raw sending (`Sending`), the test pattern (`Calibration`), and the
+LPR and raw sending (`Sending`), the test pattern (`Calibration`), the
+experiments (`Experiments`: every step of every experiment builds, stays within
+the limits, fits the table, uses at most 16 settings except where that is the
+point, decodes, and keeps dad's text free of the banned words), and the
 command line (`Cli`).
 
 **How they were run, and the caveat.** NuGet was not reachable where the tests
@@ -117,8 +128,9 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there). The latest run, 2026-12-16, passed all 705 cases. It has
-not been run on Windows.
+does not build there). The latest run, 2026-12-17, passed all 1125 cases on a
+Mac. CI ran them on Windows up to 706 cases (2026-12-16); the tests added
+since, for D59 to D61 and for the experiments, have not run on Windows yet.
 
 Line coverage has not been measured. `dotnet test --collect:"XPlat Code Coverage"`
 will produce it (coverlet is referenced).
@@ -282,6 +294,137 @@ Not seen running by its author, so look for:
 - The strips at the top appear and disappear without leaving a gap.
 - Switching Windows between light and dark while the window is open. If it
   does not follow until restarted, that is a limit of Windows Forms.
+
+## Experiments (D62)
+
+Nothing in this section has run on the laser. The Experiments window has been
+compiled, never seen running, and no experiment job has been sent. On
+2026-12-17 every step that sends was written with `mercury experiment <n>` and
+decoded with `tools/render_job.py`: 53 jobs over the 25 experiments, all
+`bad 0` (experiment 24 at full size too, 20.6 MB, 15,748 rows). That proves the
+jobs are well formed by our own readers, nothing more.
+
+### What each experiment answers
+
+When an experiment has been run, update the status row named here and add the
+date. "Only when Chris asks" experiments (18 to 24) say so in the window.
+
+| # | Dad's title | What it answers | Status row it updates |
+|---|---|---|---|
+| 1 | Find settings for a new material | Fill and outline settings for one material, from a grid of 15 | "Laser applies different power per pen" (both rows) |
+| 2 | The faintest mark | The lowest power that marks cardboard and wood | "Speed / power units away from the defaults" |
+| 3 | Show me where it will go | Whether a power 0 outline shows where work lands without marking | "Cuts-only job" |
+| 4 | Does each outline get its own power? | Step 1: whether a job with only line work starts at all. Step 2: per-pen power on lines | "Cuts-only job", "Laser applies different power per pen, on cuts" |
+| 5 | Measuring sheet: edges, distance, round and square | Where the table's corners really are, scale over 500 mm, round and square | "LightBurn reader: position and orientation on the table" (and D54, D56) |
+| 6 | Does going over it again burn deeper? | Whether passes add up on fills | Open question 12 |
+| 7 | Does the air turn on? | Whether `RS` switches the air, and per pen | "Air mask, `RS` other than 65535" |
+| 8 | How fine can it engrave? | 250, 500 and 1000 DPI: finest gap, time | "DPI other than 500" |
+| 9 | Cutting through | Which speed cuts 1/8 inch plywood at full power | "Speed / power units away from the defaults" |
+| 10 | How wide is the cut? | The cut width, for fitting parts | None yet; feeds setup.md's layer template |
+| 11 | Same spot twice | Whether the same job lands in the same place twice | "Our writer's output runs on the laser" (position) |
+| 12 | Corners | Dark dots at corners from many tiny moves, with the panel's power ramp off and on | "Cuts with curves", open question 11 |
+| 13 | Both ways or one way | Rows in one direction: sawtooth edges, time | "Row forms" |
+| 14 | Filling with lines at an angle | Angled fill and cross-hatch as line work: evenness, time | None yet; decides whether LightBurn's Scan Angle is worth following |
+| 15 | Less room before each row | Shorter run-up at full speed | "Row forms"; the run-up gap under "Known gaps in the code" |
+| 16 | Rows spaced apart | Row step 2 and 4 at full detail along rows | "Row forms", "DPI other than 500" |
+| 17 | Filling the other way | Bottom-up rows. Step 2's rows are the form `engraveOrder: frontToBack` (D60) sends inside a fill, so it also answers what D60 leaves open: whether the laser takes a backward row step, whether rows line up, and whether running with the airflow leaves less stain. D60's order of fills across layers is not tested here | "Row forms", "Engraving front to back" |
+| 18 | Can a job start where the head is? | Relative start, or whether the laser homes first | "Probe forms" |
+| 19 | Can a setting change partway through a job? | Settings sent again partway: one pair, then a block of 16 | "Probe forms" |
+| 20 | Does a 17th setting work? | A 17th pair in the header | "Probe forms" |
+| 21 | Does the laser keep jobs in its memory? | Jobs held without Start, how much of a long name the panel shows | "Our writer's output arrives at the laser" |
+| 22 | Does the laser know shapes? | Each HP-GL shape command, one step each | "Probe forms" |
+| 23 | Shades of gray | How the laser reads gray levels | "Gray rows, 3D mode", "Experiment 23" |
+| 24 | Does a very large job run to the end? | A job over the laser's 16 MB memory (about 20 MB) | "LPR send" |
+| 25 | Stamp test | Step 1: the stamp as plain fill. Step 2: the sloped shoulder | "Stamp shoulder", "Gray rows, 3D mode" |
+
+### Before the experiments are used (Chris)
+
+- **Experiment 12:** the panel menu path for the power ramp, from the Mercury
+  manual. It is a placeholder today (`CornersExperiment.PanelRampSteps`).
+- **Experiments 9 and 10:** what dad should do if a flame keeps burning after
+  Stop. A placeholder today (`CuttingThroughExperiment.FireResponse`); no fire
+  procedure was invented.
+- **Experiments 23 and 25 (step 2):** ideally a print-to-file capture of the old
+  driver's gray rows from the 32-bit VM first. Both steps tell dad to wait for
+  Chris (`GrayRampExperiment.WaitForCapture`).
+- **The grayscale proposals** from the picture session (a picture as dots, and
+  additions to 8 and 13) wait for Chris's approval, which waits for the picture
+  stage.
+- `experiments.json`, if any numbers should differ from the defaults (setup.md).
+
+### First look at the Experiments window
+
+Not seen running by anyone. On Windows, without sending anything:
+
+- Experiments... sits after Settings and is gray while the main window sends.
+  The window opens modal with focus on the dropdown.
+- The dropdown, in dark and light mode: group headings bold and gray and not
+  selectable, experiments indented, "(only when Chris asks)" on 18 to 24.
+- "EXPERIMENT n - STEP m OF k" big and readable. Numbered lines in the step
+  text wrap with a hanging indent. Nothing cut off at 125% and 150% scaling.
+- Tab order: dropdown, Back, Send, Next. After changing step or sending, Send
+  is never the focused button, so Enter cannot send.
+- With the placeholder queue name: Send gray, status "Not ready to send. ...
+  Click Settings. Close this window first."
+- A mistake in `experiments.json` (try a misspelled name): an amber strip at
+  the top with the problem, or "N problems in experiments.json. The first:
+  ..."; the other experiments still work.
+- A step that sends nothing: the button reads "Nothing to send for this step"
+  and the picture is hidden. Experiment 23's picture shows its nine burning
+  bands as solid shapes, with no shades; the blank first band is left out.
+- A lowered limit (`"limits": { "maxSpeed": 40 }`): a step above it shows a
+  refusal ending "Tell Chris." and Send stays gray.
+- The "For Chris" line shows the numbers in use and marks overrides "(changed
+  by Chris)".
+- Experiment 21, steps 1 and 2: the step text says "Then click Send. Do not
+  press Start on the laser this time." after the setup, and after sending the
+  status says "Sent at ... Do not press Start this time." Neither says press
+  Start.
+
+Only when Chris sends for real (rule 1): while sending, Back, Send, Next and
+the dropdown are off and closing the window is refused with "Wait until the
+job has gone to the laser, then close this window."; experiment 11 step 2 asks
+the repeat-send question with No as the default; the send log names the job
+"Experiment n, step m".
+
+Experiment 25, the stamp fields:
+
+- Empty text is refused: "Type the text for the stamp."
+- Long text is refused with its size rounded up: "The stamp would be W x H mm.
+  Make the text shorter; the stamp may be up to 200 x 150 mm."
+- The missing-font note ("That font is not on this PC, so the standard one is
+  used.") is checked by reading only: the list offers installed fonts, so it
+  cannot be brought up from the window.
+- The mirror tick flips the picture.
+- Angle and depth change the job's size and the report, not the picture (the
+  table picture has no shades).
+- Typing turns Send off at once with "Getting the stamp ready...", and Send
+  comes back about half a second after typing stops.
+- Capitals come out about 15 mm tall.
+- `StampDrawing` disposes the `StringFormat` it gets from
+  `StringFormat.GenericTypographic` on each drawing, and the font from
+  `using Font font = SystemFonts.DefaultFont;` when it looks up the default
+  font. Both getters are documented to return a new copy each time; check
+  that changing the text and the font several times in a row keeps drawing,
+  with no error.
+
+### Known limits
+
+- **Not in CI.** The Windows CI smoke step converts only the test pattern and
+  SimpleShale. Adding the experiments needs a change to `.github`, which is
+  Chris's.
+
+- **The 20 second send limit covers the whole job.** The sender writes a job in
+  one blocking write under a 20 second `SendTimeout`. Seen with a loopback test
+  on a Mac; not measured on Windows. Any job the print server has not taken
+  within about 20 seconds (below about 1 MB/s for 20 MB) ends "Not sent", even
+  if the box is only slow. Writing in chunks, with the limit per chunk, would
+  fix it. Not changed, because this send path is the one proven on the laser;
+  Chris's call. Experiment 24 tells dad that "Not sent" is an answer too, and
+  not to send again.
+- **Experiment 24 is big.** It is built when its step is shown (about 20 MB,
+  a fraction of a second on a Mac), and each send keeps a 20 MB `.prn` copy in
+  the send log's `jobs` folder, which holds the last 20 jobs.
 
 ## On-site test, in order
 

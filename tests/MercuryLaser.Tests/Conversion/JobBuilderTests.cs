@@ -33,6 +33,25 @@ public class JobBuilderTests
     private static LaserJob Build(params PenWork[] pens) => Build(new LaserSettings(), pens);
 
     [Fact]
+    public void A_pen_without_air_clears_its_bit()
+    {
+        PenWork noAir = new() { Name = "b", Detail = "Fill", Power = 50, Speed = 50, AirWhileEngraving = false };
+        noAir.Fills.Add(new FillRegion([Square(200, 100, 10)], EvenOdd: true));
+
+        DecodedJob job = JobDecoder.Decode(Build(FillPen("a", 100, 100, 10), noAir).Bytes);
+
+        Assert.Equal(65535 & ~2, job.AirMask);
+    }
+
+    [Fact]
+    public void All_pens_with_air_give_65535()
+    {
+        DecodedJob job = JobDecoder.Decode(Build(FillPen("a", 100, 100, 10), FillPen("b", 200, 100, 10)).Bytes);
+
+        Assert.Equal(65535, job.AirMask);
+    }
+
+    [Fact]
     public void Coordinates_are_rounded_to_whole_pixels_for_cutting()
     {
         DecodedJob job = JobDecoder.Decode(Build(CutPen("a", left: 100.4, top: 200.6, size: 50)).Bytes);
@@ -216,6 +235,17 @@ public class JobBuilderTests
         Assert.Equal(597, picture.TableWidthMm);
         Assert.Equal(410, picture.TableHeightMm);
         Assert.Throws<InvalidOperationException>(() => Build(tooBig, CutPen("a", left: 100, top: 9500, size: 100)));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 4)]
+    public void KeepEveryPoint_keeps_collinear_points_and_a_normal_pen_merges_them(bool keep, int segments)
+    {
+        PenWork pen = new() { Name = "Line", Detail = "Line", Power = 50, Speed = 50, KeepEveryPoint = keep };
+        pen.Cuts.Add([new(100, 100), new(200, 100), new(300, 100), new(400, 100), new(500, 100)]);
+        DecodedJob job = JobDecoder.Decode(Build(pen).Bytes);
+        Assert.Equal(segments, job.CutsFor(1).Count());
     }
 
     // ---- engrave order ----

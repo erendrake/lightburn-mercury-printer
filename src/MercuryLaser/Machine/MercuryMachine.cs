@@ -57,4 +57,39 @@ public static class MercuryMachine
         int px = (mm * dpi * 1000 / 2540 + 5) / 10;
         return (px + 7) >> 3;
     }
+
+    /// <summary>
+    /// <see cref="RasterPadBytes(int, int)"/> multiplied by <paramref name="scale"/>, rounded
+    /// (halves to even, as <see cref="Math.Round(double)"/> does), and never below one byte.
+    /// A scale of 1.0 gives the driver's padding exactly. For the shorter run-up experiment.
+    /// </summary>
+    public static int RasterPadBytes(int speedTenths, int dpi, double scale) =>
+        Math.Max(1, (int)Math.Round(RasterPadBytes(speedTenths, dpi) * scale));
+
+    /// <summary>
+    /// The 16 steps of the driver's 3D mode, in percent of the darkest level. Probably the
+    /// INI's [SHOULDER] list; the driver's code indexes a table like it (0x40b263).
+    /// </summary>
+    public static IReadOnlyList<int> ShoulderTable { get; } = [0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100];
+
+    /// <summary>
+    /// The byte the old driver would send in 3D mode for one of its 16 steps, with the pen at
+    /// <paramref name="penPower"/> percent: <c>ShoulderTable[step] x ((power x 199 + 50) / 100) / 100</c>,
+    /// integer arithmetic. Power 50 gives 0 to 100, power 100 gives 0 to 199. From the driver's
+    /// code (0x40b263, 0x40f189); never captured or run.
+    /// </summary>
+    public static byte GrayLevel(int step, int penPower)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(step);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(step, ShoulderTable.Count);
+        return (byte)(ShoulderTable[step] * GrayTop(penPower) / 100);
+    }
+
+    /// <summary>The darkest 3D mode level for a pen power: <c>(power x 199 + 50) / 100</c>. 100 at power 50.</summary>
+    public static int GrayTop(int penPower)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(penPower);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(penPower, 100);
+        return (penPower * 199 + 50) / 100;
+    }
 }
