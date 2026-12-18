@@ -271,8 +271,8 @@ public sealed class ProgramTests : IDisposable
 
     private static string ExperimentTitleOf(string output)
     {
-        string line = output.Split('\n').First(l => l.StartsWith("Step "));
-        return line[(line.IndexOf(": ", StringComparison.Ordinal) + 2)..].TrimEnd('\r');
+        string line = output.Split(Environment.NewLine).First(l => l.StartsWith("Step "));
+        return line[(line.IndexOf(": ", StringComparison.Ordinal) + 2)..];
     }
 
     [Fact]
