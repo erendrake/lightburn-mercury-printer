@@ -116,7 +116,9 @@ PR0,1;                      down one row
 Row payload (n bytes):
 
 1. Two bytes, big-endian: the uncompressed row length in bytes.
-2. Pairs of (count, value): `count` copies of byte `value`. Count is 1 to 255.
+2. Pairs of (count, value): `count` copies of byte `value`. Count is 1 to 128: the
+   driver splits longer runs [verified in the three 3D and stamp captures; the
+   first capture never has a run that long]. Our jobs before 2026-12-18 allowed 255.
 3. A final `00 00`.
 
 So `n` = 2 + 2 x pairs + 2.
@@ -170,10 +172,43 @@ At speed 50.0 (`vs` 500) and 500 DPI this gives 18 bytes, matching the capture.
 [verified at that one point, code for the formula]
 
 Not covered by the capture: more than one raster pen in a job, uncompressed rows
-(`ESC *b0M;`), stamp and 3D modes (`ESC %S;`, `ESC %D;`). [code / open] Our guessed
-form for `ESC %D;` rows is in section 12, "Gray rows (3D mode)".
+(`ESC *b0M;`), `ESC %S;`. [code / open]
 
 A pen change inside the raster section is a plain `SP<n>;` between rows. [code]
+
+### 3D and stamp mode: `ESC %D;` [verified]
+
+From three jobs dad printed to a file on 2026-12-18 (CorelDRAW, old driver, 500
+DPI, speed 50) of a picture with known grays, `gray-ramp-3d.png`. They are test
+fixtures: `ramp-3d-p50.bin`, `ramp-3d-p100.bin`, `ramp-stamp-p50.bin`. What the
+driver sends is verified. **What the laser does with it has not been tried.**
+
+Everything is as in an ordinary raster section, including `PIAuto`, the `ESC *U` /
+`ESC *M` values and the row commands, except:
+
+- `ESC %D;` in place of `ESC %A;`. One marker for the whole job.
+- One byte per pixel. The row length and `PR` both count pixels. The length is
+  still a multiple of 8. A right-to-left row has its bytes reversed, no bits.
+- Run-up padding is `px` from the formula above, not rounded to bytes: 138 at
+  speed 50 and 500 DPI.
+- 3D mode byte, all integer, matching every pixel of both captures:
+
+```
+level = round((255 - gray) * 199 / 255)      white 0, black 199
+byte  = level * FS / 100                     rounded down; FS = the pen's power
+```
+
+  So 0 is no burn, and the full 200 levels are used, not the 15 steps the code
+  reading suggested. Power 50 gives black 99.
+- The pen's `FS` is also in the header. Since the bytes are already scaled by it,
+  they are probably absolute power (byte / 199). [inferred] If the laser scales
+  by `FS` again, black at power 50 would burn like power 25.
+- Stamp mode: the picture is cut at middle gray to burn or not, and each burned
+  area gets a sloped edge inside its outline: bytes 19, 39, 59, 79 over the
+  first four pixels, then 100 (at power 50). It did not swap burned and unburned.
+
+`JobWriter.EngraveGray` with `ImageRasterizer.DrawDepth` makes both 3D captures
+from the PNG, byte for byte from the header to `ESC %E;` (`CapturedDepthJobTests`).
 
 ## 7. Vector section
 
@@ -273,6 +308,9 @@ drawing:
 5. The vector-only start sequence (section 7, second form).
 6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
 7. DPIs other than 500.
+8. 3D mode on the laser: whether it is accepted, whether the bytes are absolute
+   or relative to `FS`, and how deep a level burns.
+9. Whether one job can switch between `ESC %A;` and `ESC %D;`. We never do.
 
 ## 12. Experimental forms
 
@@ -329,29 +367,20 @@ header pair in `DecodedJob.Pens`.
 
 ### Gray rows (3D mode)
 
-For experiment 23 (a gray ramp) and, later, the stamp test: `JobWriter.EngraveGray`
-sends a `GrayBitmap`, one level per pixel. Nothing in this form has been seen in
-a real job; it is built from the driver's code and the notes in
-`docs/superpowers/notes/2026-12-17-more-experiment-ideas.md` (section 7). A job
-with no `EngraveGray` call is unchanged, byte for byte (`CapturedJobTests`).
+Experiments 23 (a gray ramp) and 25 (the stamp) send these with
+`JobWriter.EngraveGray`, as Grayscale pictures do. The form is the old driver's, from
+captured jobs: section 6, "3D and stamp mode". It has not run on the laser. What is
+ours on top of it:
 
 | Part | What we write | Marker |
 |---|---|---|
-| Start of the rows | The raster start of section 6 with `ESC %D;` in place of `ESC %A;`. The driver sends `ESC %D;` for 3D and stamp mode when `3DSTAMP_LEVEL` is 200, the Mercury's value (`0x4111df`). | [code for the string, guess that the rest of the start is unchanged] [not run] |
-| One byte per pixel | Each pixel is one byte, its level, leftmost pixel first. | [code: `0x40f189` for one byte per pixel; guess: order, leftmost first] [not run] |
-| Row framing | The same `ESC *b<n>W` with a 2-byte length, (count, value) pairs and `00 00` as section 6, the length now the pixel count. No multiple-of-8 rule. A gray row is up to 8 times as long as the same row in black and white; what row length the firmware accepts is unknown. The writer refuses any row, gray or black and white, over 65,535 bytes, the most the 2-byte length can say. | [guess] [not run] |
-| Padding | The black-and-white run-up padding in bytes (section 6, with `RunUpScale`) times 8, as that many zero pixels on each side, so the head gets the same distance to speed up. | [guess] [not run] |
-| Move after a row | `PR<pixel count>,0;`, negative for a right-to-left row. A right-to-left row is the same bytes in reverse order, no bits flipped. | [guess] [not run] |
-| White | Level 0 is no burn: blank rows are skipped, rows are trimmed to their first and last non-zero pixel, and the padding is zeros. If the laser reads the scale the other way, the padding would burn too. | [guess: white is step 0 and the table's first entry is 0 in the driver] [not run] |
-| Levels | `MercuryMachine.GrayLevel(step, power)` gives the driver's byte for one of 16 steps: `ShoulderTable[step] x ((power x 199 + 50) / 100) / 100`, table 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100. Power 50 gives 0 to 100. Whether the laser reads a level as absolute power or relative to the pen's `FS` is open. | [code: `0x40b263`; the table is probably the INI's `[SHOULDER]` list] [not run] |
-| Mixing | A job holds gray rows or black-and-white rows, not both (`InvalidOperationException`). The first fill call fixes which, even when its picture is blank and sends no rows. Whether a job can switch from `ESC %A;` to `ESC %D;` partway is open. Line work after gray rows starts with `ESC %E;` as usual. | [our choice] |
+| `JobOptions` with gray rows | `OneDirection`, `RowStep` and `BottomUp` apply the same way. `RunUpScale` scales the padding in pixels, never below 8 | [guess] [not run] |
+| Row length | A row over 65,535 bytes is refused, the most the 2-byte length can say. What length the firmware accepts is unknown | [our choice] |
+| Mixing | A job holds gray rows or black-and-white rows, not both. The first fill call fixes which, even when its picture is blank and sends no rows | [our choice] |
 
-`JobOptions` row forms (`OneDirection`, `RowStep`, `BottomUp`, `RunUpScale`)
-apply to gray rows the same way. Both decoders treat rows after `ESC %D;` as gray
-(`DecodedRow.Gray` in `JobDecoder`); `tools/render_job.py` lists them under
-"experimental" with the levels it saw and draws them in shades of gray, darker
-for a higher level. A print-to-file capture of a gray ramp from the old 32-bit
-PC would settle every guess above, and should come before experiment 23 runs.
+Both decoders treat rows after `ESC %D;` as gray (`DecodedRow.Gray` in
+`JobDecoder`); `tools/render_job.py` lists them under "experimental" with the levels
+it saw and draws them in shades of gray, darker for a higher level.
 
 ### Stamp shoulder (experiment 25, step 2)
 
@@ -361,12 +390,10 @@ inverted, as ordinary black and white rows, a form that has run.
 
 | Part | What we write | Marker |
 |---|---|---|
-| Levels | Standing pixels 0. Each background pixel gets one of the driver's 16 steps by its distance to the nearest standing pixel (a 3-4 chamfer distance): rising evenly from 0 to 15 across the shoulder (step = round(15 x d / width), d in pixels), 15 beyond it. Bytes from `MercuryMachine.GrayLevel` at the pen's power | [guess: the driver's stamp code is not traced; the steps and table are the 3D mode's, above] [not run] |
+| Levels | Standing pixels 0. Each background pixel gets one of the driver's 16 steps by its distance to the nearest standing pixel (a 3-4 chamfer distance): rising evenly from 0 to 15 across the shoulder (step = round(15 x d / width), d in pixels), 15 beyond it. Bytes from `MercuryMachine.GrayLevel` at the pen's power | [our choice: the driver's own stamp mode slopes over 4 pixels, inside the burned edge (section 6)] [not run] |
 | Shoulder width | depth / tan(angle), in pixels, rounded, at least 1. 45 degrees and 1 mm at 500 DPI is 20 px | [guess: the spec's formula, not the driver's] [not run] |
 | Depth | Sets only the shoulder width, never the power. How deep the laser burns at a level is not known | [our choice] |
 | Ring | Diagonal distances are about 6% short with the 3-4 chamfer, so the ring and shoulder are slightly thinner on diagonals | [our choice] |
 
-A print-to-file capture of a stamp-mode job with text from the old PC would
-settle the shoulder too. The driver also has `ESC %S;` for stamp mode, which we
-do not send: the Mercury's `3DSTAMP_LEVEL` of 200 makes it send `ESC %D;` for
-both (section "Gray rows (3D mode)").
+The captured stamp job (section 6) shows `ESC %D;`, not `ESC %S;`, and a narrower slope
+than this one.

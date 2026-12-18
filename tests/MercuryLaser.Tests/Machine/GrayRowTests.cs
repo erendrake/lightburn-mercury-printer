@@ -7,8 +7,8 @@ using MercuryLaser.Tests.Support;
 namespace MercuryLaser.Tests.Machine;
 
 /// <summary>
-/// 3D (stamp) mode rows: one byte per pixel after <c>ESC %D;</c>. Every part of the form
-/// is a guess from the driver's code; none of it has been captured or run on the laser.
+/// 3D (stamp) mode rows: one byte per pixel after <c>ESC %D;</c>. The form is
+/// the old driver's (CapturedDepthJobTests checks it against real jobs); not run on the laser.
 /// The checks decode the job with <see cref="JobDecoder"/>, which reads the form on its own.
 /// </summary>
 public class GrayRowTests
@@ -73,11 +73,10 @@ public class GrayRowTests
         Assert.Equal(5, job.Rows.Count);
         Assert.Contains(job.Rows, row => !row.LeftToRight);
 
-        // Padding in pixels is the black-and-white padding in bytes times 8, one byte per
-        // pixel, and no rounding of the row to a multiple of 8.
-        int pad = MercuryMachine.RasterPadBytes(500, 500) * 8;
+        // Padding is counted in pixels, and the row is rounded up to a multiple of 8.
+        int pad = MercuryMachine.RasterPadPixels(500, 500);
         DecodedRow first = job.Rows[0];
-        Assert.Equal(pad + 35 + pad, first.Pixels.Length);
+        Assert.Equal((pad + 35 + pad + 7) / 8 * 8, first.Pixels.Length);
         Assert.Equal(left + 2 + xOffset - pad, first.Left);
         Assert.All(first.Pixels[..pad], b => Assert.Equal(0, b));
         Assert.Equal(new byte[] { 10, 15 }, first.Pixels[pad..(pad + 2)]);
@@ -94,12 +93,12 @@ public class GrayRowTests
         writer.EngraveGray(1, 100, 200, bitmap);
         DecodedJob job = JobDecoder.Decode(writer.Finish(null));
 
-        int pad = MercuryMachine.RasterPadBytes(500, 500) * 8;
-        int length = pad + 3 + pad;
+        int pad = MercuryMachine.RasterPadPixels(500, 500);
+        int length = (pad + 3 + pad + 7) / 8 * 8;
         DecodedRow row = Assert.Single(job.Rows);
-        // ESC*b<n>W, two-byte length (the pixel count), runs of (count, value), 00 00.
-        byte[] payload = [(byte)(length >> 8), (byte)length, (byte)pad, 0, 2, 7, 1, 9, (byte)pad, 0, 0, 0];
-        Assert.Equal([.. "\x1b*b12W"u8, .. payload], row.Sent);
+        // ESC*b<n>W, two-byte length (the pixel count), runs of (count, value) split at 128, 00 00.
+        byte[] payload = [(byte)(length >> 8), (byte)length, 128, 0, (byte)(pad - 128), 0, 2, 7, 1, 9, 128, 0, (byte)(length - pad - 3 - 128), 0, 0, 0];
+        Assert.Equal([.. "\x1b*b16W"u8, .. payload], row.Sent);
         // The decoder has already checked that the move after the row is the pixel count.
         Assert.Equal(length, row.Right - row.Left);
     }
@@ -118,7 +117,7 @@ public class GrayRowTests
 
         DecodedRow second = job.Rows[1];
         Assert.False(second.LeftToRight);
-        int pad = MercuryMachine.RasterPadBytes(500, 500) * 8;
+        int pad = MercuryMachine.RasterPadPixels(500, 500);
         Assert.Equal(new byte[] { 1, 2, 0x80 }, second.Pixels[pad..(pad + 3)]);
     }
 
@@ -162,15 +161,15 @@ public class GrayRowTests
     [Fact]
     public void A_gray_row_longer_than_the_two_byte_length_is_refused()
     {
-        int pad = MercuryMachine.RasterPadBytes(500, 500) * 8;
-        GrayBitmap fits = Solid(65535 - 2 * pad);
+        int pad = MercuryMachine.RasterPadPixels(500, 500);
+        GrayBitmap fits = Solid(65528 - 2 * pad);
         JobWriter ok = new(500, "Wide", OnePen);
         ok.EngraveGray(1, 100, 200, fits);
-        Assert.Equal(65535, Assert.Single(JobDecoder.Decode(ok.Finish(null)).Rows).Pixels.Length);
+        Assert.Equal(65528, Assert.Single(JobDecoder.Decode(ok.Finish(null)).Rows).Pixels.Length);
 
         JobWriter tooWide = new(500, "Wide", OnePen);
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-            () => tooWide.EngraveGray(1, 100, 200, Solid(65535 - 2 * pad + 1)));
+            () => tooWide.EngraveGray(1, 100, 200, Solid(65528 - 2 * pad + 1)));
         Assert.Equal("An engraved area is too wide for one row of the laser's job format. Make it narrower.", error.Message);
     }
 

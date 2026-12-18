@@ -3,10 +3,11 @@ using MercuryLaser.Machine;
 namespace MercuryLaser.LightBurn;
 
 /// <summary>
-/// Picks the job resolution from LightBurn's Fill layers, and flags layer settings the
+/// Picks the job resolution from LightBurn's Fill and Image layers, and flags layer settings the
 /// Mercury cannot honor (a resolution it does not have, PPI, frequency). See docs/decisions.md D50.
 ///
-/// LightBurn sets resolution per Fill layer as a line interval (DPI = 25.4 / interval). A
+/// LightBurn sets resolution per Fill layer as a line interval (DPI = 25.4 / interval), and
+/// per Image layer as a DPI. A
 /// Mercury job has one resolution for everything in it, chosen from the old driver's list.
 /// </summary>
 public static class LightBurnResolution
@@ -18,7 +19,7 @@ public static class LightBurnResolution
     /// </summary>
     public const double MatchTolerance = 0.02;
 
-    /// <param name="fillLayers">The Fill and Offset Fill layers that will be engraved.</param>
+    /// <param name="fillLayers">The Fill, Offset Fill and Image layers that will be engraved.</param>
     /// <param name="fallbackDpi">The settings' resolution, used when nothing is engraved.</param>
     public static ResolutionChoice Choose(IReadOnlyList<LbrnLayer> fillLayers, int fallbackDpi)
     {
@@ -37,7 +38,8 @@ public static class LightBurnResolution
             int nearest = Nearest(asked);
             if (!Matches(asked, nearest))
             {
-                warnings.Add($"Layer {layer.Name} is set to {asked:0} DPI (line interval {layer.IntervalMm:0.####} mm). " +
+                string setting = IsImage(layer) ? "" : $" (line interval {layer.IntervalMm:0.####} mm)";
+                warnings.Add($"Layer {layer.Name} is set to {asked:0} DPI{setting}. " +
                              $"The laser can only engrave at {ChoiceList()} DPI. Used {nearest} DPI. " +
                              "To choose for yourself, set the layer's DPI in LightBurn to one of those and save again.");
             }
@@ -56,9 +58,12 @@ public static class LightBurnResolution
         }
 
         (LbrnLayer Layer, double Asked, int Dpi) source = asks.First(a => a.Dpi == dpi);
+        string from = IsImage(source.Layer)
+            ? $"layer {source.Layer.Name}'s DPI ({source.Asked:0}"
+            : $"layer {source.Layer.Name}'s line interval ({source.Layer.IntervalMm:0.####} mm";
         string description = Matches(source.Asked, dpi) && Math.Abs(source.Asked - dpi) >= 0.5
-            ? $"{dpi} DPI, from layer {source.Layer.Name}'s line interval ({source.Layer.IntervalMm:0.####} mm = {source.Asked:0} DPI, the nearest the laser has)."
-            : $"{dpi} DPI, from layer {source.Layer.Name}'s line interval ({source.Layer.IntervalMm:0.####} mm).";
+            ? $"{dpi} DPI, from {from}{(IsImage(source.Layer) ? "" : $" = {source.Asked:0} DPI")}, the nearest the laser has)."
+            : $"{dpi} DPI, from {from}).";
         return new ResolutionChoice(dpi, description, warnings);
     }
 
@@ -82,6 +87,9 @@ public static class LightBurnResolution
             }
         }
     }
+
+    /// <summary>An Image layer sets its resolution as a DPI; LightBurn shows Fill layers' as a line interval.</summary>
+    private static bool IsImage(LbrnLayer layer) => layer.Mode == "Image";
 
     /// <summary>The laser's resolution closest to <paramref name="dpi"/>, by ratio.</summary>
     public static int Nearest(double dpi) =>

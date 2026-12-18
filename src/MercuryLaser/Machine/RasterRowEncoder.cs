@@ -6,6 +6,13 @@ namespace MercuryLaser.Machine;
 public static class RasterRowEncoder
 {
     /// <summary>
+    /// The most copies in one (count, value) pair. The old driver never writes more: it splits
+    /// longer runs (seen in three captured 3D and stamp jobs). Whether the laser would take up
+    /// to 255 is not known.
+    /// </summary>
+    public const int LongestRun = 128;
+
+    /// <summary>
     /// One row as sent: ESC*b{n}W, then n bytes made of a 2-byte big-endian
     /// uncompressed length, (count, value) pairs, and a closing 00 00.
     /// </summary>
@@ -15,7 +22,7 @@ public static class RasterRowEncoder
         for (int i = 0; i < row.Length;)
         {
             int run = 1;
-            while (i + run < row.Length && row[i + run] == row[i] && run < 255) run++;
+            while (i + run < row.Length && row[i + run] == row[i] && run < LongestRun) run++;
             body.Add((byte)run);
             body.Add(row[i]);
             i += run;

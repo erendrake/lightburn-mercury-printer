@@ -42,5 +42,11 @@ public sealed class PenWork
     public List<FillRegion> Fills { get; } = [];
     public List<List<Point2>> Cuts { get; } = [];
 
-    public bool HasWork => Fills.Count > 0 || Cuts.Count > 0;
+    /// <summary>Pictures engraved as dots, together with the fills.</summary>
+    public List<PlacedImage> Images { get; } = [];
+
+    /// <summary>True when the pen engraves anything: fills or pictures.</summary>
+    public bool Engraves => Fills.Count > 0 || Images.Count > 0;
+
+    public bool HasWork => Engraves || Cuts.Count > 0;
 }

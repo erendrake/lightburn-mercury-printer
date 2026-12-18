@@ -1,6 +1,7 @@
 using System.Text;
 using MercuryLaser.Configuration;
 using MercuryLaser.Geometry;
+using MercuryLaser.Imaging;
 using MercuryLaser.Machine;
 
 namespace MercuryLaser.Conversion;
@@ -68,11 +69,13 @@ public static class JobBuilder
         JobWriter job = new(settings.Dpi, name, penTable, written);
         List<List<string>> workDone = pens.Select(_ => new List<string>()).ToList();
 
+        // The laser takes one raster mode per job, so one depth picture puts all the engraving in 3D mode.
+        bool depth = pens.Any(p => p.Images.Any(image => image.IsDepth));
         List<EngraveArea> areas = [];
         for (int i = 0; i < pens.Count; i++)
         {
-            if (pens[i].Fills.Count == 0) continue;
-            EngraveArea area = Rasterize(i + 1, pens[i], shift);
+            if (!pens[i].Engraves) continue;
+            EngraveArea area = Rasterize(i + 1, pens[i], shift, depth, penTable[i].PowerPercent);
             areas.Add(area);
             workDone[i].Add($"engrave {distance.Size(area.Bitmap.Width * mmPerPixel, area.Bitmap.Height * mmPerPixel)}");
         }
@@ -80,7 +83,10 @@ public static class JobBuilder
         foreach (EngraveArea area in areas)
         {
             for (int pass = 0; pass < pens[area.Pen - 1].Passes; pass++)
-                job.EngraveBitmap(area.Pen, area.Left, area.Top, area.Bitmap);
+            {
+                if (area.Levels is not null) job.EngraveGray(area.Pen, area.Left, area.Top, area.Levels);
+                else job.EngraveBitmap(area.Pen, area.Left, area.Top, area.Bitmap);
+            }
         }
         List<CutItem> cuts = PlanCuts(pens, shift, cutOrder);
         foreach (List<CutItem> run in RunsOfOnePen(cuts))
@@ -155,6 +161,9 @@ public static class JobBuilder
         {
             foreach (FillRegion region in pens[i].Fills)
                 shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: true, region.EvenOdd, region.Rings.Select(OnTable).ToList()));
+            // A picture is shown as the area it covers, not its dots.
+            foreach (PlacedImage image in pens[i].Images)
+                shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: true, EvenOdd: true, [OnTable(image.Corners)]));
         }
         for (int i = 0; i < pens.Count; i++)
         {
@@ -200,7 +209,7 @@ public static class JobBuilder
     private static (Point2 Min, Point2 Max) Bounds(IReadOnlyList<PenWork> pens)
     {
         List<Point2> all = pens
-            .SelectMany(p => p.Fills.SelectMany(f => f.Rings).Concat(p.Cuts))
+            .SelectMany(p => p.Fills.SelectMany(f => f.Rings).Concat(p.Cuts).Concat(p.Images.Select(image => image.Corners)))
             .SelectMany(ring => ring).ToList();
         return (new Point2(all.Min(p => p.X), all.Min(p => p.Y)), new Point2(all.Max(p => p.X), all.Max(p => p.Y)));
     }
@@ -213,12 +222,15 @@ public static class JobBuilder
         return new Point2(xMm * settings.Dpi / 25.4 - topLeft.X, yMm * settings.Dpi / 25.4 - topLeft.Y);
     }
 
-    /// <summary>Draws all of a pen's fills into one bitmap, placed on the page.</summary>
-    private static EngraveArea Rasterize(int penNumber, PenWork pen, Point2 shift)
+    /// <summary>Draws all of a pen's fills and pictures into one bitmap, placed on the page.</summary>
+    /// <param name="depth">The job is in 3D mode: also work out a burn level for every pixel.</param>
+    private static EngraveArea Rasterize(int penNumber, PenWork pen, Point2 shift, bool depth, int penPower)
     {
         List<FillRegion> placed = pen.Fills
             .Select(f => new FillRegion(f.Rings.Select(ring => Place(ring, shift)).ToList(), f.EvenOdd)).ToList();
-        List<Point2> points = placed.SelectMany(f => f.Rings).SelectMany(ring => ring).ToList();
+        List<PlacedImage> images = pen.Images.Select(image => image.MovedBy(shift)).ToList();
+        List<Point2> points = placed.SelectMany(f => f.Rings).SelectMany(ring => ring)
+            .Concat(images.SelectMany(image => image.Corners)).ToList();
 
         int left = Math.Max(0, (int)Math.Floor(points.Min(p => p.X)));
         int top = Math.Max(0, (int)Math.Floor(points.Min(p => p.Y)));
@@ -228,7 +240,19 @@ public static class JobBuilder
         MonoBitmap bitmap = new(width, height);
         foreach (FillRegion region in placed)
             PolygonRasterizer.Fill(bitmap, left, top, region.Rings, region.EvenOdd);
-        return new EngraveArea(penNumber, left, top, bitmap);
+        foreach (PlacedImage image in images)
+        {
+            if (image.Dither is DitherMethod dither)
+                ImageRasterizer.Draw(bitmap, left, top, image.Pixels, image.ImageToPage, dither);
+        }
+        if (!depth) return new EngraveArea(penNumber, left, top, bitmap);
+
+        // Fills and dots burn at the pen's full power, as they would in an ordinary job.
+        GrayBitmap levels = new(width, height);
+        levels.DeepenWhereSet(bitmap, MercuryMachine.DepthByte(MercuryMachine.DeepestLevel, penPower));
+        foreach (PlacedImage image in images.Where(image => image.IsDepth))
+            ImageRasterizer.DrawDepth(levels, left, top, image.Pixels, image.ImageToPage, image.WhiteLevel, penPower);
+        return new EngraveArea(penNumber, left, top, levels.Inked(), levels);
     }
 
     /// <summary>
@@ -238,7 +262,7 @@ public static class JobBuilder
     /// </summary>
     private static List<EngraveArea> FrontFirst(List<EngraveArea> areas) =>
         areas.SelectMany(area => area.Bitmap.InkedBands().Select(band =>
-                 new EngraveArea(area.Pen, area.Left, area.Top + band.First, area.Bitmap.Rows(band))))
+                 new EngraveArea(area.Pen, area.Left, area.Top + band.First, area.Bitmap.Rows(band), area.Levels?.Rows(band))))
              .OrderByDescending(area => area.Top + area.Bitmap.Height)
              .ThenBy(area => area.Pen)
              .ToList();

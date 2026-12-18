@@ -2,8 +2,8 @@ namespace MercuryLaser.Geometry;
 
 /// <summary>
 /// A picture with one byte per pixel: the level the laser is sent in 3D (stamp) mode.
-/// 0 is taken to mean no burn, the same as a blank pixel in a <see cref="MonoBitmap"/>.
-/// That is a guess from the driver's code (white is level 0 there), not tried on the laser.
+/// 0 is no burn, the same as a blank pixel in a <see cref="MonoBitmap"/>: the old driver
+/// sends 0 for white. Not tried on the laser.
 /// </summary>
 public sealed class GrayBitmap(int width, int height)
 {
@@ -26,6 +26,48 @@ public sealed class GrayBitmap(int width, int height)
         ArgumentOutOfRangeException.ThrowIfNegative(y);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, Height);
         return _levels.AsSpan(y * Width, Width);
+    }
+
+    /// <summary>Burns a pixel at least this deep. Where two things overlap, the deeper one wins.</summary>
+    public void Deepen(int x, int y, byte level)
+    {
+        if (level > this[x, y]) this[x, y] = level;
+    }
+
+    /// <summary>Adds an ordinary burn-or-not picture of the same size, all at one level.</summary>
+    public void DeepenWhereSet(MonoBitmap dots, byte level)
+    {
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                if (dots[x, y]) Deepen(x, y, level);
+            }
+        }
+    }
+
+    /// <summary>Where this picture burns at all.</summary>
+    public MonoBitmap Inked()
+    {
+        MonoBitmap inked = new(Width, Height);
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                if (this[x, y] != 0) inked.Set(x, y);
+            }
+        }
+        return inked;
+    }
+
+    /// <summary>A copy of some of the rows, at full width.</summary>
+    public GrayBitmap Rows(RowRange rows)
+    {
+        if (rows.First < 0 || rows.Count <= 0 || rows.First + rows.Count > Height)
+            throw new ArgumentOutOfRangeException(nameof(rows), "The rows must lie inside the bitmap.");
+        GrayBitmap copy = new(Width, rows.Count);
+        _levels.AsSpan(rows.First * Width, rows.Count * Width).CopyTo(copy._levels);
+        return copy;
     }
 
     private int Index(int x, int y)

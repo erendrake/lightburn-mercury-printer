@@ -8,7 +8,7 @@ namespace MercuryLaser.Experiments.Catalog;
 
 /// <summary>
 /// Experiment 23: ten bands side by side in 3D mode, from level 0 up, to see whether the
-/// laser burns deeper for a higher level. Every part of the job's gray form is a guess.
+/// laser burns deeper for a higher level. The job's form is the old driver's, from captured jobs; it has not run.
 /// </summary>
 public static class GrayRampExperiment
 {
@@ -20,10 +20,10 @@ public static class GrayRampExperiment
     public const int MinPower = 5;
 
     /// <summary>
-    /// The first setup line of every step in the guessed 3D mode form (here and in experiment 25's
-    /// step 2): nothing of it has run, so it waits for a capture from the old PC.
+    /// The first setup line of every step in 3D mode (here and in experiment 25's step 2):
+    /// nothing of it has run, so it waits for Chris.
     /// </summary>
-    public const string WaitForCapture = "Wait until Chris has the capture from the old PC and says to go ahead. Do not run this before then.";
+    public const string WaitForChris = "Wait until Chris says to go ahead. Do not run this before then.";
 
     private const int Bands = 10;
     private const double BandMm = 5;
@@ -40,23 +40,20 @@ public static class GrayRampExperiment
         "3D mode gray ramp, pen 1, one job: ten 5 x 20 mm bands side by side, left to right, 50 x 20 mm in all, at the settings' DPI. " +
         "Levels chosen: band n is 11 x n percent of the driver's darkest level for the pen's power, top = (FS x 199 + 50) / 100. " +
         "At the default FS50 (top 100) that is bytes 0, 11, 22, 33, 44, 55, 66, 77, 88, 99, so the steps are even and the last is just under the top. " +
-        $"These are not the driver's 16 shoulder steps (MercuryMachine.GrayLevel); even steps are easier to read on wood. Power may not go below {MinPower}: " +
+        $"Even steps are easy to read on wood. Power may not go below {MinPower}: " +
         "below that, top drops under 10 and neighboring bands get the same level. " +
         "Whether the laser reads a level as absolute power (level / 199) or relative to the pen's FS is open. " +
         "The limit check in experiments.json sees only the pen's FS, never the gray levels. " +
-        "Guessed, none of it captured or run: ESC %D in place of ESC %A to start the rows; one byte per pixel; " +
-        "the same ESC*b<n>W run-length framing, with the 2-byte length a pixel count; padding of the black-and-white padding in bytes times 8 pixels; " +
-        "the move after a row equal to the pixel count; a right-to-left row as the bytes reversed. " +
-        "white = 0 is a guess: band 1 (level 0) is sent as blank and the run-up margins are level 0 too. " +
+        "The row form is the old driver's, from jobs it printed to a file on 2026-12-18 (docs/job-format.md, section 6). None of it has run on the laser. " +
+        "White is 0: band 1 (level 0) is sent as blank and the run-up margins are level 0 too. " +
         "Dad is told to press Stop if the first band or anything outside the bands burns. A burning first band has two causes, told apart under a loupe even on a stopped strip. " +
         "(1) The scale is inverted (the dark end comes out light): the run-up margins either side of the bands burn too, and band 1 is solid. " +
         "(2) Mirrored right-to-left rows (cause (b) below): the margins stay clean, band 1 burns on every second row only, and the far right band is light on every second row. " +
-        "Outcomes: deeper toward the right = the premise holds. A jumbled pattern = the row layout guess is wrong. An error on the panel = ESC %D refused in this form. " +
+        "Outcomes: deeper toward the right = the premise holds. A jumbled pattern = the laser reads the rows in some other layout. An error on the panel = ESC %D refused in this form. " +
         "All one depth has two causes. (a) The levels are read as on or off: every row is the same under a loupe. " +
         "(b) The laser does not want right-to-left rows reversed, so every second row is mirrored and band n alternates between 11n and 11(9-n): " +
         "under a loupe the rows alternate light and dark, strongest at the two ends, and the strip has a faint pattern that is the same from both ends. " +
-        "The job stays back and forth on purpose, so (b) can show. " +
-        "Run only after a print-to-file capture of a gray ramp from the old 32-bit PC, which may change the job.",
+        "The job stays back and forth on purpose, so (b) can show.",
         true,
         [
             new ExperimentParameter("power", "Power of the whole ramp; the gray levels scale with it", ParameterUnit.Power, [50], MinPower, 100),
@@ -67,7 +64,7 @@ public static class GrayRampExperiment
                 "Ten shades on wood",
                 "A piece of scrap wood, flat and held down",
                 [
-                    WaitForCapture,
+                    WaitForChris,
                     "Put the wood on the table at the front left.",
                 ],
                 [
@@ -123,7 +120,7 @@ public static class GrayRampExperiment
         int? parkAtPageX = WriterJob.ParkX(settings, rightMm, settings.Dpi);
 
         StringBuilder report = new();
-        report.AppendLine($"Pen 1: power {pen.PowerPercent}, speed {pen.SpeedTenths / 10.0:0.#}, gray levels {string.Join(", ", levels)} (3D mode, guessed form).");
+        report.AppendLine($"Pen 1: power {pen.PowerPercent}, speed {pen.SpeedTenths / 10.0:0.#}, gray levels {string.Join(", ", levels)} (3D mode, not run yet).");
         string placement = $"Drawing: {widthMm:0.#} x {HeightMm:0.#} mm, top-left corner at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner. {settings.Dpi} DPI.";
         report.AppendLine(placement);
         BedInUse bed = JobBuilder.Bed(settings);

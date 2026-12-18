@@ -169,13 +169,13 @@ public class LightBurnConverterTests
     }
 
     [Fact]
-    public void Image_layers_are_left_out_with_a_note()
+    public void An_Image_layer_with_no_pictures_is_left_out_with_a_note()
     {
         LaserJob job = Convert(
             LbrnXml.Layer(0), LbrnXml.Layer(1, type: "Image"),
             LbrnXml.Square(0, 100, 100, 10), LbrnXml.Square(1, 200, 100, 10));
 
-        Assert.Contains("Note: Layer C01 is an Image layer. Skipped.", job.Report);
+        Assert.Contains("Note: Layer C01 is an Image layer with no pictures on it. Skipped.", job.Report);
     }
 
     [Fact]
@@ -769,7 +769,7 @@ public class LightBurnConverterTests
             LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10),
             """<Shape Type="Bitmap" CutIndex="0" W="10" H="10" Data="AAAA"/>""");
 
-        Assert.Contains("Note: Skipped 1 image(s)", job.Report);
+        Assert.Contains("Note: Skipped 1 picture(s) that could not be read", job.Report);
     }
 
     // ---- refusals ----

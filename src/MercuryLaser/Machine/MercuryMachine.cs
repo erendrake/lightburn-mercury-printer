@@ -49,13 +49,18 @@ public static class MercuryMachine
     /// 18 bytes at speed 50.0 and 500 DPI (matches a real captured job).
     /// </summary>
     /// <param name="speedTenths">Pen speed in 0.1% units, as in the job's VS command.</param>
-    public static int RasterPadBytes(int speedTenths, int dpi)
+    public static int RasterPadBytes(int speedTenths, int dpi) => (RasterPadPixels(speedTenths, dpi) + 7) >> 3;
+
+    /// <summary>
+    /// The same run-up in pixels, which is what 3D mode uses: 138 at speed 50.0 and 500 DPI
+    /// (matches three real captured jobs).
+    /// </summary>
+    public static int RasterPadPixels(int speedTenths, int dpi)
     {
         int v = SpeedMax * speedTenths / 1000;
         int d = v * v * 10 / (Acc * 19600);
         int mm = Math.Clamp((d + 5) / 10 + 2, LenMin, LenMax);
-        int px = (mm * dpi * 1000 / 2540 + 5) / 10;
-        return (px + 7) >> 3;
+        return (mm * dpi * 1000 / 2540 + 5) / 10;
     }
 
     /// <summary>
@@ -67,16 +72,33 @@ public static class MercuryMachine
         Math.Max(1, (int)Math.Round(RasterPadBytes(speedTenths, dpi) * scale));
 
     /// <summary>
-    /// The 16 steps of the driver's 3D mode, in percent of the darkest level. Probably the
-    /// INI's [SHOULDER] list; the driver's code indexes a table like it (0x40b263).
+    /// <see cref="RasterPadPixels(int, int)"/> multiplied by <paramref name="scale"/>, rounded,
+    /// and never below 8 pixels. For the shorter run-up experiment.
+    /// </summary>
+    public static int RasterPadPixels(int speedTenths, int dpi, double scale) =>
+        Math.Max(8, (int)Math.Round(RasterPadPixels(speedTenths, dpi) * scale));
+
+    /// <summary>The deepest 3D mode level: the driver counts 200, from 0 (no burn) to 199.</summary>
+    public const byte DeepestLevel = 199;
+
+    /// <summary>
+    /// The byte the old driver sends in 3D mode for a level of 0 to <see cref="DeepestLevel"/>:
+    /// the level scaled by the pen's power, rounded down. Matches every pixel of two captured jobs.
+    /// </summary>
+    public static byte DepthByte(int level, int penPower) => (byte)(level * penPower / 100);
+
+    /// <summary>
+    /// A 16-step shoulder, in percent of the darkest level, for the stamp experiment. Probably
+    /// the INI's [SHOULDER] list; the driver's code indexes a table like it (0x40b263). Captured
+    /// jobs show that 3D mode uses all 200 levels and that stamp mode has a steeper edge of its own.
     /// </summary>
     public static IReadOnlyList<int> ShoulderTable { get; } = [0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100];
 
     /// <summary>
-    /// The byte the old driver would send in 3D mode for one of its 16 steps, with the pen at
+    /// The level for one of the 16 shoulder steps, with the pen at
     /// <paramref name="penPower"/> percent: <c>ShoulderTable[step] x ((power x 199 + 50) / 100) / 100</c>,
     /// integer arithmetic. Power 50 gives 0 to 100, power 100 gives 0 to 199. From the driver's
-    /// code (0x40b263, 0x40f189); never captured or run.
+    /// code (0x40b263, 0x40f189); never run.
     /// </summary>
     public static byte GrayLevel(int step, int penPower)
     {
@@ -85,7 +107,7 @@ public static class MercuryMachine
         return (byte)(ShoulderTable[step] * GrayTop(penPower) / 100);
     }
 
-    /// <summary>The darkest 3D mode level for a pen power: <c>(power x 199 + 50) / 100</c>. 100 at power 50.</summary>
+    /// <summary>The darkest stamp level for a pen power: <c>(power x 199 + 50) / 100</c>. 100 at power 50, as in the captured stamp job.</summary>
     public static int GrayTop(int penPower)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(penPower);

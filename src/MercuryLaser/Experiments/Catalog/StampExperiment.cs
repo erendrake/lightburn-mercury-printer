@@ -10,7 +10,7 @@ namespace MercuryLaser.Experiments.Catalog;
 /// Experiment 25: a stamp. Text inside an oval stands; everything else in the picture is burned
 /// away. Step 1 burns it flat in the plain fill that has run before, so there is always a result
 /// to compare. Step 2 burns it in 3D mode with a sloped shoulder (<see cref="StampShoulder"/>),
-/// whose form is a guess. The window hands in the artwork (<see cref="ExperimentContext.Stamp"/>);
+/// whose slope is our own. The window hands in the artwork (<see cref="ExperimentContext.Stamp"/>);
 /// without it, as on the command line, the picture is <see cref="StampArtwork.Default"/>.
 /// </summary>
 public static class StampExperiment
@@ -35,12 +35,12 @@ public static class StampExperiment
         "Everything not standing in that picture is burned, border included, so the burned area is the picture's box, front left. " +
         "The command line has no fonts and uses a block T (StampArtwork.Default), about 60 x 47 mm with the default margin and ring. " +
         "Pen 1, one job per step. Step 1: plain fill (ESC %A) of the inverted picture, no slope. " +
-        "Step 2: 3D mode (ESC %D), one level per pixel: the chamfer distance to the nearest standing pixel gives the driver's shoulder step, " +
+        "Step 2: 3D mode (ESC %D), one level per pixel: the chamfer distance to the nearest standing pixel gives the shoulder step, " +
         "0 to 15 evenly across width = depth / tan(angle), 15 beyond, levels by MercuryMachine.GrayLevel for the pen's FS. " +
         "The step is round(15 d / width), so pixels closer than width / 30 get step 0 and stay standing: on a wide shoulder the letters come out slightly fatter than in step 1 " +
         "(about 0.1 mm at 30 degrees, 2 mm deep, 500 DPI). " +
         "Depth only sets the slope's width; how deep a level burns is not known, so it does not set the power. " +
-        "Step 2 carries every guess of experiment 23 (row form, one byte per pixel, white = 0); run it after 23 has shown how levels read. " +
+        "The old driver's own stamp mode slopes over 4 pixels inside the burned edge; this slope is wider and ours. Run step 2 after experiment 23 has shown how levels read. " +
         "Mirror flips both steps left to right. Pictures over 200 x 150 mm are refused.",
         false,
         [
@@ -71,7 +71,7 @@ public static class StampExperiment
                 "The stamp with sloped sides",
                 "A new piece of the same rubber or wood, flat and held down",
                 [
-                    GrayRampExperiment.WaitForCapture,
+                    GrayRampExperiment.WaitForChris,
                     "Keep the same words and boxes as in step 1, so the two can be compared.",
                     "Put the new piece on the table at the front left.",
                 ],
@@ -85,7 +85,7 @@ public static class StampExperiment
                     "If the laser shows an error on its screen, write down what it says, switch the laser off and on, and tell Chris.",
                     "If the rubber or wood smokes a lot or catches fire, press Stop on the laser and tell Chris.",
                 ],
-                "3D mode with the shoulder; every part of the form is guessed."),
+                "3D mode with the shoulder. The row form is captured, the slope is ours; not run."),
         ]);
 
     /// <summary>Refuses a stamp picture over <see cref="MaxWidthMm"/> x <see cref="MaxHeightMm"/>, saying how big it would be.</summary>
@@ -137,7 +137,7 @@ public static class StampExperiment
             writer.EngraveGray(1, left, top, shoulder);
             burns = (x, y) => shoulder[x, y] != 0;
             int widthPx = StampShoulder.WidthPx(stamp.AngleDegrees, stamp.DepthMm, dpi);
-            how = $"3D mode (guessed form), shoulder {stamp.AngleDegrees:0.#} degrees for {stamp.DepthMm:0.##} mm deep, {widthPx} px wide, " +
+            how = $"3D mode (not run yet), shoulder {stamp.AngleDegrees:0.#} degrees for {stamp.DepthMm:0.##} mm deep, {widthPx} px wide, " +
                   $"levels up to {MercuryMachine.GrayLevel(15, pen.PowerPercent)}";
         }
 

@@ -69,10 +69,11 @@ public sealed class JobWriter
     /// Engrave a picture in 3D (stamp) mode: one level per pixel, 0 for no burn. The same
     /// as <see cref="EngraveBitmap"/> with <see cref="JobOptions"/> applied the same way, except
     /// that the raster start ends <c>ESC %D;</c> in place of <c>ESC %A;</c>, each row holds one
-    /// byte per pixel (so its length and the move after it are pixel counts, with no rounding
-    /// to a multiple of 8), the padding on each side is the black-and-white padding in bytes
-    /// times 8 pixels, and a right-to-left row is just the bytes in reverse order. All of that
-    /// is a guess from the driver's code: never captured, never run. A job holds either gray
+    /// byte per pixel (so its length and the move after it are pixel counts), the padding is
+    /// counted in pixels, and a right-to-left row is just the bytes in reverse order. This is
+    /// what the old driver sends (CapturedDepthJobTests); never run on the laser. The levels
+    /// are sent as they are: scale them by the pen's power first
+    /// (<see cref="MercuryMachine.DepthByte"/>). A job holds either gray
     /// rows or black-and-white rows, not both. The first fill call fixes which, even when its
     /// picture is blank and sends no rows.
     /// </summary>
@@ -91,8 +92,10 @@ public sealed class JobWriter
         _grayRows = gray;
 
         int pixelsPerByte = gray ? 1 : 8;
-        int padBytes = MercuryMachine.RasterPadBytes(SettingFor(pen).SpeedTenths, _dpi, _options.RunUpScale);
-        int pad = padBytes * 8 / pixelsPerByte;                         // padding in row bytes: 8 pixels per byte, or one
+        int speed = SettingFor(pen).SpeedTenths;
+        int pad = gray                                                  // padding in row bytes: 8 pixels per byte, or one
+            ? MercuryMachine.RasterPadPixels(speed, _dpi, _options.RunUpScale)
+            : MercuryMachine.RasterPadBytes(speed, _dpi, _options.RunUpScale);
         int step = _options.RowStep;
         int rowsSent = (height + step - 1) / step;                      // rows 0, step, 2 * step, ...
 
@@ -105,9 +108,7 @@ public sealed class JobWriter
             int last = source.AsSpan().LastIndexOfAnyExcept((byte)0);
 
             int content = last - first + 1;
-            int length = gray
-                ? pad + content + pad                                   // guess: no multiple-of-8 rule for gray rows
-                : (pad + content + pad + 7) / 8 * 8;                    // rows are a multiple of 8 bytes
+            int length = (pad + content + pad + 7) / 8 * 8;             // rows are a multiple of 8 bytes
             if (length > MaxRowBytes)
                 throw new InvalidOperationException(
                     "An engraved area is too wide for one row of the laser's job format. Make it narrower.");
@@ -267,7 +268,7 @@ public sealed class JobWriter
     {
         Ascii($"PA{rowLeft - 1},{y};SP{pen};PR1,0;");
         DeviceSetup();
-        Ascii(gray ? $"{Esc}%D;" : $"{Esc}%A;");                       // %D: 3D mode, a guess for gray rows
+        Ascii(gray ? $"{Esc}%D;" : $"{Esc}%A;");
         _headX = rowLeft;
         _headY = y;
         _currentPen = pen;

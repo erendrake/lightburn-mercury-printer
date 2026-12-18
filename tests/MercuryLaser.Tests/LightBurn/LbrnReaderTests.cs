@@ -1,4 +1,5 @@
 using MercuryLaser.Geometry;
+using MercuryLaser.Imaging;
 using MercuryLaser.LightBurn;
 using MercuryLaser.Tests.Support;
 
@@ -100,7 +101,7 @@ public class LbrnReaderTests
                                               LbrnXml.PageGroup("Page 2", picture, LbrnXml.Square(0, 50, 50, 5)));
 
         Assert.Empty(LbrnReader.Parse(xml, page: 0).Notes);
-        Assert.Equal("Skipped 1 image(s) (pictures are not supported).", string.Join("|", LbrnReader.Parse(xml, page: 1).Notes));
+        Assert.Equal("Skipped 1 picture(s) saved without the picture itself.", string.Join("|", LbrnReader.Parse(xml, page: 1).Notes));
     }
 
     [Theory]
@@ -401,12 +402,100 @@ public class LbrnReaderTests
     // ---- things we do not handle ----
 
     [Fact]
-    public void Images_are_skipped_with_a_note()
+    public void A_picture_that_is_not_a_PNG_is_skipped_with_a_note()
     {
         LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
             LbrnXml.Layer(0), """<Shape Type="Bitmap" CutIndex="0" W="10" H="10" Data="AAAA"/>"""));
 
-        Assert.Contains("Skipped 1 image(s)", Assert.Single(project.Notes));
+        Assert.Equal("Skipped 1 picture(s) that could not be read (The picture is not a PNG).", Assert.Single(project.Notes));
+        Assert.Empty(project.Layers[0].Images);
+    }
+
+    [Fact]
+    public void A_picture_saved_without_its_data_is_skipped_with_a_note()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.ImageLayer(0), """<Shape Type="Bitmap" CutIndex="0" W="10" H="10" File="C:/photo.png" Data=""/>"""));
+
+        Assert.Equal("Skipped 1 picture(s) saved without the picture itself.", Assert.Single(project.Notes));
+    }
+
+    [Fact]
+    public void An_Image_layer_is_read_from_its_own_element()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.ImageLayer(3, mode: "jarvis", power: 35, speed: 250, dpi: 500, passes: 2, name: "Photo",
+                               extra: """<minPower Value="5"/>""")));
+
+        LbrnLayer layer = Assert.Single(project.Layers);
+        Assert.Equal("Image", layer.Mode);
+        Assert.Equal(3, layer.Index);
+        Assert.Equal("Photo", layer.Name);
+        Assert.Equal("jarvis", layer.ImageMode);
+        Assert.Equal(35, layer.Power);
+        Assert.Equal(5, layer.MinPower);
+        Assert.Equal(250, layer.Speed);
+        Assert.Equal(2, layer.Passes);
+        Assert.Equal(25.4 / 500, layer.IntervalMm, 9);
+    }
+
+    [Fact]
+    public void An_Image_layer_without_a_dpi_has_LightBurns_default_resolution()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.ImageLayer(0)));
+
+        Assert.Equal(LbrnLayer.DefaultIntervalMm, project.Layers[0].IntervalMm);
+    }
+
+    [Fact]
+    public void A_Fill_layer_ignores_the_dpi_older_LightBurn_writes_on_every_layer()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0, type: "Scan", interval: 0.0508, extra: """<dpi Value="254"/>""")));
+
+        Assert.Equal(0.0508, project.Layers[0].IntervalMm);
+    }
+
+    [Fact]
+    public void A_picture_is_read_with_its_size_place_and_adjustments()
+    {
+        byte[] png = PngWriter.Gray([[0, 255], [128, 64], [10, 20]]);
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.ImageLayer(0),
+            LbrnXml.Bitmap(0, png, 20, 30, "1 0 0 1 100 50",
+                           """Gamma="1.5" Contrast="10" Brightness="-5" EnhanceAmount="0" EnhanceRadius="0" EnhanceDenoise="0" """)));
+
+        LbrnImage image = Assert.Single(project.Layers[0].Images);
+        Assert.Equal(2, image.Pixels.Width);
+        Assert.Equal(3, image.Pixels.Height);
+        Assert.Equal([0, 255, 128, 64, 10, 20], image.Pixels.Pixels);
+        Assert.Equal(20, image.WidthMm);
+        Assert.Equal(30, image.HeightMm);
+        Assert.Equal(new ImageAdjustments(1.5, -5, 10, 0), image.Adjustments);
+        Assert.Empty(project.Notes);
+    }
+
+    [Fact]
+    public void A_picture_is_centred_on_its_transform_with_its_first_stored_row_at_the_low_Y_edge()
+    {
+        byte[] png = PngWriter.Solid(4, 2, 0);
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.ImageLayer(0), LbrnXml.Bitmap(0, png, 20, 10, "1 0 0 1 100 50")));
+
+        Affine toWorkspace = project.Layers[0].Images[0].PixelsToWorkspace;
+
+        Assert.Equal(new Point2(90, 45), toWorkspace.Apply(0, 0));         // first pixel's corner: left, low Y
+        Assert.Equal(new Point2(110, 55), toWorkspace.Apply(4, 2));
+    }
+
+    [Fact]
+    public void A_picture_in_a_group_takes_the_groups_transform()
+    {
+        byte[] png = PngWriter.Solid(2, 2, 0);
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.ImageLayer(0), LbrnXml.Group("1 0 0 1 30 40", LbrnXml.Bitmap(0, png, 10, 10, "1 0 0 1 5 5"))));
+
+        Assert.Equal(new Point2(35, 45), project.Layers[0].Images[0].PixelsToWorkspace.Apply(1, 1));
     }
 
     [Fact]
