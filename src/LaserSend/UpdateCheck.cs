@@ -9,8 +9,9 @@ namespace LaserSend;
 
 /// <summary>
 /// Keeps an installed Laser Send up to date without asking anyone anything: looks for a
-/// newer release once, when the window opens, downloads it quietly, and installs it after
-/// the window has closed. Never while a job could be on its way to the laser.
+/// newer release when the window opens, and when someone clicks Check for updates on the
+/// Settings page, downloads it quietly, and installs it after the window has closed. Never
+/// while a job could be on its way to the laser.
 ///
 /// Nothing here may get in the way of the work. Whatever goes wrong is a line in the
 /// activity log, and this copy carries on as it is. The only class that knows Velopack.
@@ -22,34 +23,47 @@ internal sealed class UpdateCheck(ActivityLog activity)
 
     private UpdateManager? _manager;
     private VelopackAsset? _ready;
+    private Task<UpdateResult>? _looking;
 
     /// <summary>
-    /// Downloads a newer release if there is one. Returns its version, or null when there is
-    /// nothing newer, the check failed, or this copy was not installed (run from a build folder).
+    /// Downloads a newer release if there is one. Never throws. Call it from the window's
+    /// thread: asking while a look is still going on waits for that one, so the same file is
+    /// never downloaded twice at once.
     /// </summary>
-    public async Task<string?> DownloadNewerAsync()
+    public Task<UpdateResult> DownloadNewerAsync()
+    {
+        if (_looking is null || _looking.IsCompleted) _looking = LookAsync();
+        return _looking;
+    }
+
+    private async Task<UpdateResult> LookAsync()
     {
         try
         {
             GithubSource source = new(ReleaseInfo.RepositoryUrl, accessToken: null, prerelease: false);
             UpdateManager manager = new(source);
-            if (!manager.IsInstalled) return null;
+            if (!manager.IsInstalled) return UpdateResult.NotInstalled;
 
             UpdateInfo? newer = await manager.CheckForUpdatesAsync();
-            if (newer is null) return null;
+            if (newer is null)
+            {
+                activity.Write("Looked for a newer Laser Send: this is the newest.");
+                return UpdateResult.UpToDate;
+            }
 
             await manager.DownloadUpdatesAsync(newer);
             _manager = manager;
             _ready = newer.TargetFullRelease;
             string version = _ready.Version.ToString();
             activity.Write($"Downloaded Laser Send {version}. It will be installed when the window closes.");
-            return version;
+            return UpdateResult.Ready(version);
         }
         catch (Exception e)
         {
             // Any failure at all: no network, GitHub down, a full disk, a damaged download.
             activity.Write("Could not get a newer Laser Send.", $"{e.GetType().Name}: {e.Message}");
-            return null;
+            // One downloaded by an earlier look is still there and still goes in on close.
+            return _ready is null ? UpdateResult.Failed : UpdateResult.Ready(_ready.Version.ToString());
         }
     }
 

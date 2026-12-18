@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using MercuryLaser.Configuration;
+using MercuryLaser.Release;
 using MercuryLaser.Sending;
 
 namespace LaserSend;
@@ -10,8 +11,9 @@ namespace LaserSend;
 /// <summary>
 /// The Settings page: where the laser is on the network (three things, a button that finds
 /// the queue name on the print server's own page, a button to check them), the size of the
-/// bed in inches, Save and Cancel. The page is as big as what is on it, and grows when the
-/// check has something to say.
+/// bed in inches, which version this is and a button to look for a newer one, Save and
+/// Cancel. The page is as big as what is on it, and grows when the connection check has
+/// something to say.
 ///
 /// What is saved goes into this person's own settings on this computer
 /// (<see cref="LocalState"/>), not into pattern.json, so installing a newer copy of the
@@ -37,15 +39,21 @@ internal sealed class SettingsForm : Form
     private readonly Button _cancel = new() { Text = "Cancel", Size = new Size(130, 42), Margin = new Padding(10, 0, 3, 0), DialogResult = DialogResult.Cancel };
     private readonly Button _sentJobs = new() { Text = "Sent jobs...", Size = new Size(150, 42), Margin = new Padding(0, 0, 40, 0) };
 
+    private readonly Button _checkUpdates = new() { Text = "Check for updates", Size = new Size(190, 42), Margin = new Padding(3, 0, 3, 0) };
+    private readonly Label _updateAnswer = new() { Text = $"This is Laser Send {AppVersion.Of(typeof(SettingsForm).Assembly)}.", AutoSize = true, MaximumSize = new Size(TextWidth - 210, 0), Anchor = AnchorStyles.Left, Margin = new Padding(10, 0, 0, 0) };
+
     private readonly LocalState _state;
     private readonly LaserSettings _fromFile;
+    private readonly Func<Task<UpdateResult>> _lookForUpdate;
 
     /// <param name="state">This computer's saved settings. Changed and saved when Save is clicked.</param>
     /// <param name="fromFile">The settings file as read: what this page shows when nothing was saved here, and the ports.</param>
-    public SettingsForm(LocalState state, LaserSettings fromFile)
+    /// <param name="lookForUpdate">Gets a newer Laser Send if there is one. The main window's own look, so its note shows too.</param>
+    public SettingsForm(LocalState state, LaserSettings fromFile, Func<Task<UpdateResult>> lookForUpdate)
     {
         _state = state;
         _fromFile = fromFile;
+        _lookForUpdate = lookForUpdate;
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96f, 96f);
@@ -123,6 +131,16 @@ internal sealed class SettingsForm : Form
         page.Controls.Add(Words("As marked on the laser, like 24 or 24 1/2. Wide is left to right, deep is front to back. " +
                                 "The machine in LightBurn must be set to the same size."));
         page.Controls.Add(rule);
+
+        // The version, and after a click the answer, stand beside the button, so the page does not grow.
+        FlowLayoutPanel updateLine = new()
+        {
+            FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(0, 48), Margin = new Padding(0, 0, 0, 14),
+        };
+        updateLine.Controls.Add(_checkUpdates);
+        updateLine.Controls.Add(_updateAnswer);
+        page.Controls.Add(updateLine);
         page.Controls.Add(buttons);
 
         Controls.Add(page);
@@ -133,6 +151,7 @@ internal sealed class SettingsForm : Form
         ShowCurrentValues();
         _find.Click += async (_, _) => await FindQueueNameAsync();
         _check.Click += async (_, _) => await CheckAsync();
+        _checkUpdates.Click += async (_, _) => await CheckForUpdatesAsync();
         _save.Click += (_, _) => Save();
         _sentJobs.Click += (_, _) => ShowSentJobs();
     }
@@ -269,6 +288,18 @@ internal sealed class SettingsForm : Form
         {
             if (!IsDisposed) _check.Enabled = true;
         }
+    }
+
+    /// <summary>Looks for a newer Laser Send and says how it went. Installing still waits until the program closes.</summary>
+    private async Task CheckForUpdatesAsync()
+    {
+        _checkUpdates.Enabled = false;
+        _updateAnswer.Text = "Looking for a newer version...";
+        UpdateResult result = await _lookForUpdate();
+        if (IsDisposed) return;         // the page was closed meanwhile; the main window shows what was found
+
+        _updateAnswer.Text = result.Message;
+        _checkUpdates.Enabled = true;
     }
 
     private void Save()
