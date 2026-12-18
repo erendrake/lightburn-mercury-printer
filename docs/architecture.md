@@ -28,16 +28,23 @@ the namespace.
 picks the left-hand side by file extension and returns a `LaserJob`: the bytes
 and a text report.
 
+Experiments (D62) skip the readers: each step makes its own `PenWork` for
+`JobBuilder`, or, for forms `JobBuilder` cannot write, calls `JobWriter`
+directly. Either way the result is a `LaserJob` that goes through
+`JobLimitCheck` and then the same sender.
+
 ## The library, by folder
 
 ### `Machine`: the laser and its job format
 
 | Type | Role |
 |---|---|
-| `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula |
+| `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula (and a scaled form for experiment 15), and the 3D mode levels (`ShoulderTable`, `GrayLevel`, `GrayTop`, from the driver's code) |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
-| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder` |
+| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder`. Experiments only: `EngraveGray` (3D mode rows), `RedefinePens` (settings sent again partway), `Probe` (an HP-GL shape command) |
+| `JobOptions` | How a job is written apart from the drawing: the air mask (`RS`), rows in one direction, row step, bottom up, run-up scale, relative start, extra header pens. Every default is the old driver's form, so a default job is unchanged byte for byte. `For(EngraveOrder)` and `With(EngraveOrder)` turn front to back (D60) into `BottomUp`; ordinary jobs set nothing else, only experiments do (job-format.md section 12) |
+| `ShapeProbe` | The HP-GL shape command a probe sends: circle, arcs, rectangles, wedge, curves (experiment 22) |
 | `EngraveOrder` | Back to front (the old driver's way) or front to back (with the airflow, D60) |
 
 ### `Geometry`: shapes and pixels
@@ -52,6 +59,7 @@ and a text report.
 | `MonoBitmap` | A 1-bit picture in the laser's row layout. Finds its inked bands and copies rows out |
 | `RowRange` | A run of whole rows of a bitmap |
 | `GrayBitmap` | One level per pixel, for 3D mode rows (`JobWriter.EngraveGray`, a guessed form) |
+| `Hatch` | Parallel lines at an angle clipped to a convex outline, zigzagging; angled fill and cross-hatch as line work (experiment 14) |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
 | `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
@@ -105,12 +113,14 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
 | Type | Role |
 |---|---|
-| `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes |
+| `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes. Two flags only experiments change: `AirWhileEngraving` (default on) and `KeepEveryPoint` (skip `PathSimplifier`) |
 | `FillRegion` | Outlines filled together, with their fill rule |
-| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared with experiments that write with `JobWriter` directly |
 | `CutOrder` | How cuts are ordered: as listed, inner first in each layer (LightBurn's default), or inner first across layers |
 | `CutItem` | One placed cut path with its pen and nesting depth |
 | `EngraveArea` | One pen's picture placed on the page, or a band of it when engraving front to back |
+| `BedInUse` | Internal: the bed the table check uses, in mm (the Settings bed, never bigger than the table) |
+| `PenPalette` | A color per pen, filled into a picture whose shapes have none (the Experiments window's pictures) |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
 | `SpeedUnit` | One of LightBurn's four speed units: converts and writes a speed from mm/s for showing. Never changes the job |
 | `DistanceUnit` | mm or inches: writes a length or size from mm for showing. Never changes the job |
@@ -131,12 +141,52 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `SendFailedException` | A send that failed: the message for the person, whether anything had gone out, whether waiting may help, and the system's own wording for the log |
 | `ActivityLog` | A plain text diary beside the send log: every send, every try, every connection check, with the technical cause of each failure |
 | `ConnectionCheck`, `QueueAnswer` | The outcome of that check, and what the print server said about the queue |
-| `SendLog`, `SendRecord` | The record of every send: one JSON line per attempt and the last 20 jobs kept as files. Also answers "was this same job just sent?" |
-| `SendConcerns` | Turns a machine mismatch, unsaved changes and a just-sent job into one question to ask before sending |
+| `SendLog`, `SendRecord` | The record of every send: one JSON line per attempt and the last 20 jobs kept as files. Also answers "was this same job just sent?" and, for experiments, "was this job ever sent?" (`LastSuccessful`) |
+| `SendConcerns` | Turns a machine mismatch, unsaved changes and a just-sent job into one question to ask before sending. `SentAgain` is the repeat-send sentence on its own, for the Experiments window |
+| `SendReadiness` | The "Not ready to send. ... Click Settings." status for settings that cannot send, shared by both windows |
+| `SentStatus` | The "Sent at ... Press Start on the laser." status, or "do not press Start" for a job that should wait in the laser (experiment 21) |
+| `LastSentJob` | The bytes of the last job a window sent, so a repeat can be asked about |
 | `QueueNameFinder` | Reads the print server's web pages (front page, then its links and frames) looking for a queue name by its shape |
 | `LprClient` | RFC 1179, job sent as a raw file. `AskAboutQueue` names the queue, reads the answer, and aborts |
 | `RawTcpClient` | Connect, write, close |
 | `TcpConnection` | Connects with an 8 second limit. A failure names the address and says what it means in plain words; the system's error text goes to the log |
+
+### `Experiments`: the guided experiments (D62)
+
+| Type | Role |
+|---|---|
+| `Experiment`, `ExperimentStep` | One experiment: number, group, dad's title, the "For Chris" text, whether it is only for when Chris asks, its parameters and its steps. A step has dad's text (material, setup, what to look for, what to do if something goes wrong), a build function or none, `StartAfterSending`, and `BuildJob`, which builds and turns an off-table refusal into words for experiments |
+| `ExperimentGroup`, `ExperimentGroupText` | The five groups and their headings |
+| `ExperimentCatalog` | `All`, every experiment in order, and `Get(number)` |
+| `ExperimentParameter`, `ParameterUnit` | A named number or list with its default, range, count limits and unit |
+| `ExperimentValues` | The numbers one experiment uses: defaults plus valid overrides. `Describe()` marks the changed ones |
+| `ExperimentOverrides`, `ExperimentLimits` | Reads `experiments.json` (current folder, then beside the program): limits (power 100, speed 90 by default) and per-experiment numbers. Bad content becomes plain `Problems`, never an exception |
+| `ExperimentContext` | What a step's build gets: the settings, the values, and the stamp picture for experiment 25 |
+| `ExperimentLayout` | Where experiment work goes: 30 mm from the left, 20 mm up from the front of the bed in use |
+| `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway and a 17th pen. Fails closed. The only gate before an experiment is sent |
+| `ExperimentSendCheck`, `SendDecision`, `SendDecisionKind` | Before sending: refuse over the limits, ask about a repeat, or send |
+| `DadText` | The banned words and the check that dad's text avoids them |
+| `StepSheet`, `StepSection` | What the window shows for a step, in order: heading, sections, the send line (`SendLine`, or `SendOnlyLine` for experiment 21) and the "For Chris" line |
+| `ExperimentMenu`, `ExperimentMenuEntry` | The dropdown's entries: group headings and experiments, and which are selectable |
+| `FieldEditGate` | Keeps experiment 25's job in step with its typed fields: no send while a rebuild is due |
+| `StampInput` | The stamp picture and its angle, depth and mirror choice, from the window |
+| `StampArtwork` | Frames stamp text in an oval ring; the default block T for the command line and tests; `Inverted`, `Mirrored`, the size check |
+| `StampShoulder` | Turns a standing picture into 3D mode levels with a sloped shoulder (a guess, job-format.md section 12) |
+
+`Experiments/Catalog` holds one static class per experiment (`MaterialSettingsExperiment` 1,
+`FaintestMarkExperiment` 2, `ShowWhereExperiment` 3, `OutlinePowerExperiment` 4,
+`MeasuringSheetExperiment` 5, `PassesExperiment` 6, `AirExperiment` 7,
+`ResolutionExperiment` 8, `CuttingThroughExperiment` 9, `CutWidthExperiment` 10,
+`SameSpotTwiceExperiment` 11, `CornersExperiment` 12, `RowDirectionExperiment` 13,
+`AngledFillExperiment` 14, `RunUpExperiment` 15, `RowSpacingExperiment` 16,
+`BottomUpExperiment` 17, `RelativeStartExperiment` 18, `PenChangeExperiment` 19,
+`SeventeenthPenExperiment` 20, `MemoryExperiment` 21, `ShapesExperiment` 22,
+`GrayRampExperiment` 23, `LargeJobExperiment` 24, `StampExperiment` 25), each with
+an `Experiment` property, plus internal helpers: `ExperimentShapes` (fill squares and
+outlined boxes), `FillSettingsText` and `ChrisAsksText` (shared lines of dad's text),
+`WriterJob` (picture, report, bed check and park for jobs written with `JobWriter`
+directly) and `ProbeShape` (one probe of experiment 22). `GrayRampExperiment.WaitForCapture`
+is the "wait until Chris has the capture" line that experiments 23 and 25 share.
 
 ### `Calibration`
 
@@ -163,7 +213,9 @@ when `--config` names a file.
 
 - `MercuryLaser.Cli/Program`: `make`, `convert`, `send`, with `--config`, `-o`
   and `--send`, plus `lightburn`, which prints what LightBurn reports as open
-  and whether its machine matches the settings (`DescribeMachine`).
+  and whether its machine matches the settings (`DescribeMachine`), and
+  `experiment list | <n> [<step>]` (`ExperimentCommand`), which prints the
+  catalog or writes `E<n>S<m>.prn` files and never sends.
   Expected errors become `Error: ...` and exit code 1.
 - `LaserSend/MainForm`: a bar with Open, the Follow LightBurn tick box and the
   file name. Under it, inside a margin: a red strip when LightBurn's machine
@@ -176,7 +228,22 @@ when `--config` names a file.
   seconds and loads the file when it changes or is saved again. `BlockSending`
   turns Send off while more than one LightBurn window is open. `ApplyColors()`
   sets the few colors that are ours and runs again when Windows changes its
-  colors.
+  colors. An Experiments... button after Settings opens `ExperimentsForm`; it
+  is off while the main window sends.
+- `LaserSend/ExperimentsForm` (D62): opened by the Experiments... button after
+  Settings, modal. The dropdown of experiments, the big "EXPERIMENT n - STEP m
+  OF k" heading, the step's text and the "For Chris" line, the job on the
+  table, Back / Send / Next, and a status line. Builds each step when it is
+  shown, runs `JobLimitCheck` then and again at Send, and refuses on any
+  warning. Settings are the main window's (`pattern.json` plus `LocalState`).
+  Never seen running.
+- `LaserSend/JobSendRunner`: one send with its diary, send log and status text,
+  shared by both windows.
+- `LaserSend/SendQuestion`: the Yes / No question box, No the default, shared
+  by both windows.
+- `LaserSend/StampFields`, `LaserSend/StampDrawing`: experiment 25's boxes
+  (text, font, angle, depth, mirror) and the drawing of the text with a
+  Windows font into a black and white picture, framed by `StampArtwork`.
 - `LaserSend/SettingsForm`: the Settings page. Address, queue name, LPR or raw,
   a Check connection button, the bed size in inches, Save and Cancel. Saves into `LocalState`. Sizes
   itself to its contents.
@@ -233,6 +300,10 @@ give speed in mm/s; `LightBurnConverter` turns it into the percent with
 | `cutout` | power 100, speed 2 | make | The outer cut; `enabled` turns it off |
 | `pens` | 4 pens | XPS | Color, power, speed, cut, engrave for each drawing color |
 | `moveTopLeftToXmm`, `moveTopLeftToYmm` | unset | XPS | Put the drawing's top-left corner at a fixed spot |
+
+`experiments.json` (optional, found the same way) holds the experiment limits
+(`limits`: `maxPower` 100, `maxSpeed` 90) and per-experiment numbers keyed by
+experiment number. `mercury experiment list` names every number. See setup.md.
 
 ## Error handling
 

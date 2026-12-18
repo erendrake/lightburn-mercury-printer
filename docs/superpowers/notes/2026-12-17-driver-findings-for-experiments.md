@@ -1,5 +1,7 @@
 # Driver findings for the experiments window
 
+Decision numbers here are superseded: the experiments are D62; the picture work takes a later number.
+
 From the "explore undocumented driver commands" session, 2026-12-17. Chris asked
 for this to be handed to the experiments work. It is context, not a design
 change: decide what to use. Nothing here has run on the laser.

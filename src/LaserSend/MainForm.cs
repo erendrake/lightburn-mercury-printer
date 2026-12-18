@@ -467,6 +467,7 @@ internal sealed class MainForm : Form
         _settings.Enabled = false;
         _experiments.Enabled = false;
         _page.Enabled = false;
+        // The diary names the page sent from a file with more than one (D59).
         string page = job.Pages is DrawingPages pages ? $" ({pages.Describe()})" : "";
 
         try

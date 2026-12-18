@@ -293,8 +293,9 @@ Markers used only in this table:
 |---|---|---|---|
 | `OneDirection` | off | Every row runs left to right. After a row's `PR<w>,0;` the head comes back and down in one move, laser off, `PR-<w>,<step>;` for rows of the same width (in general `PR<next row start - x>,<dy>;`). After an area's last row there is no return move: the head stays at that row's right end. | [code-shaped: the combined move `PR120,501;` is verified in the capture] [not run] |
 | `RowStep` | 1 | 2 or 4 sends rows 0, step, 2 x step, ... of the picture, each at full detail along X, with `PR0,<step>;` between them. Anything else is refused. | [verified form: moves of more than one row are the capture's blank-band skip] [not run] |
-| `BottomUp` | off | The same rows as top down (with the same `RowStep`), sent last to first, with `PR0,-<step>;` between them. The driver's INI lists `DIR_BU`, but how it writes it is not traced. If the laser refuses a negative row step the area may come out squashed. | [guess] [not run] |
-| `RunUpScale` | 1.0 | Padding bytes on each side of a row = `max(1, round(bytes x scale))`, with `bytes` from the run-up formula in section 6. Halves round to even (.NET `Math.Round`): 18 bytes at 0.25 gives 4. 0.25 to 1.0; anything else is refused. The row's burning pixels stay where they were; only the blank margin shrinks, and the X offset keeps the full 24 mm, so rows stay on the table. | [code formula] [not run] |
+| `BottomUp` | off | The same rows as top down (with the same `RowStep`), sent last to first, with `PR0,-<step>;` between them. The driver's INI lists `DIR_BU`, but how it writes it is not traced. If the laser refuses a negative row step the area may come out squashed. This is also the form `frontToBack` (D60) sends inside each fill, through `JobOptions.For(EngraveOrder)`; experiment 17 tries it. | [guess] [not run] |
+| `AirMask` | 65535 | The `RS` value in the header, from each pen's `PenWork.AirWhileEngraving` (the sum of `2^(pen-1)` over pens with air on; unused pens keep their bit). Experiment 7 sends 0, 65535 and 65533. Only the header changes. | [code: the driver's header writer at `0x410c5f`] [not run: whether the laser obeys it is what experiment 7 asks] |
+| `RunUpScale` | 1.0 | Padding bytes on each side of a row = `max(1, round(bytes x scale))`, with `bytes` from the run-up formula in section 6. Halves round to even (.NET `Math.Round`): 18 bytes at 0.25 gives 4. 0.25 to 1.0; anything else is refused. The row's burning pixels stay where they were; only the blank margin shrinks, and the X offset keeps the full 24 mm, so rows stay on the table. Below 1.0 the run-up can be shorter than the driver's `LEN_MIN` of 3 mm, which the driver never sends. | [code formula] [not run] |
 
 Options combine. With `OneDirection` and `BottomUp` the return is `PR-<w>,-<step>;`.
 
@@ -351,3 +352,21 @@ apply to gray rows the same way. Both decoders treat rows after `ESC %D;` as gra
 "experimental" with the levels it saw and draws them in shades of gray, darker
 for a higher level. A print-to-file capture of a gray ramp from the old 32-bit
 PC would settle every guess above, and should come before experiment 23 runs.
+
+### Stamp shoulder (experiment 25, step 2)
+
+Step 2 of the stamp test sends gray rows (above) made by `StampShoulder.Burn`
+from the standing picture (text and oval ring). Step 1 sends the same picture,
+inverted, as ordinary black and white rows, a form that has run.
+
+| Part | What we write | Marker |
+|---|---|---|
+| Levels | Standing pixels 0. Each background pixel gets one of the driver's 16 steps by its distance to the nearest standing pixel (a 3-4 chamfer distance): rising evenly from 0 to 15 across the shoulder (step = round(15 x d / width), d in pixels), 15 beyond it. Bytes from `MercuryMachine.GrayLevel` at the pen's power | [guess: the driver's stamp code is not traced; the steps and table are the 3D mode's, above] [not run] |
+| Shoulder width | depth / tan(angle), in pixels, rounded, at least 1. 45 degrees and 1 mm at 500 DPI is 20 px | [guess: the spec's formula, not the driver's] [not run] |
+| Depth | Sets only the shoulder width, never the power. How deep the laser burns at a level is not known | [our choice] |
+| Ring | Diagonal distances are about 6% short with the 3-4 chamfer, so the ring and shoulder are slightly thinner on diagonals | [our choice] |
+
+A print-to-file capture of a stamp-mode job with text from the old PC would
+settle the shoulder too. The driver also has `ESC %S;` for stamp mode, which we
+do not send: the Mercury's `3DSTAMP_LEVEL` of 200 makes it send `ESC %D;` for
+both (section "Gray rows (3D mode)").

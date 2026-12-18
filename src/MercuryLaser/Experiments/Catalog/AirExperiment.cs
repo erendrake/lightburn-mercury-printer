@@ -37,8 +37,8 @@ public static class AirExperiment
                 "Get the air ready",
                 "The air compressor",
                 [
-                    "Switch the compressor on and wait until it has filled up and stopped running.",
-                    "Find the pressure gauge on the compressor and look at where the needle sits. If you cannot find a gauge, put a hand on the compressor so you can feel it start up again.",
+                    "Find the pressure gauge on the compressor. If you cannot find a gauge, put a hand on the compressor instead, so you can feel when it runs.",
+                    "Switch the compressor on and wait until it has filled up: the gauge needle stops climbing, or the compressor stops shaking under your hand.",
                 ],
                 ["The needle should be steady at its top. Nothing is sent in this step."],
                 null,

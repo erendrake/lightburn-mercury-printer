@@ -51,9 +51,10 @@ format, the LightBurn file format, architecture, and testing.
       Conversion/                PenWork, JobBuilder (shared back end), DrawingConverter (entry point)
       Sending/                   JobSender, LprClient, RawTcpClient
       Calibration/               TestPattern
+      Experiments/               the guided experiments (D62): catalog, overrides, limit check, stamp
       Configuration/             LaserSettings and its parts
-    src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send
-    src/LaserSend/               Windows Forms window for dad
+    src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send, experiment
+    src/LaserSend/               Windows Forms window for dad, and its Experiments window
     tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
@@ -71,6 +72,7 @@ format, the LightBurn file format, architecture, and testing.
 
     dotnet run --project src/MercuryLaser.Cli -- make                 # test pattern -> test-pattern.prn
     dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2   # -> file.prn next to the input
+    dotnet run --project src/MercuryLaser.Cli -- experiment 7         # experiment 7's jobs -> E7S<m>.prn (never sends)
     dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2 --page 2   # one page of a multi-page file
     dotnet run --project src/MercuryLaser.Cli -- send file.prn        # SENDS TO THE LASER (rule 1)
     dotnet run --project src/MercuryLaser.Cli -- lightburn            # what LightBurn has open and whether its machine matches (asks LightBurn for permission once)
@@ -185,10 +187,7 @@ units, read from its API (D49; pairing asks for `project` and `state`). A
 LightBurn file's DPI comes from its Fill layers' line interval (default 0.1 mm,
 so 250 DPI); a DPI the laser lacks, layers that disagree, and PPI or frequency
 switched on are flagged (D50). The LightBurn device dad imports is in the repo
-(`lightburn/Mercury.lbzip`, D58). About 722 unit tests pass under `dotnet test`
-on a Mac (point it at the test project, since the window only builds on Windows,
-though it compiles from a Mac with `-p:EnableWindowsTargeting=true`) and on
-Windows in CI. Engraving can run front to back, with the laser's airflow (D60,
+(`lightburn/Mercury.lbzip`, D58). Engraving can run front to back, with the laser's airflow (D60,
 `engraveOrder` or `--front-to-back`): rows step back toward home and fills go
 front edge first across layers. The default stays back to front until both have
 been cut on scrap; a backward step in raster mode has never run on the laser.
@@ -196,6 +195,15 @@ Cuts inside a closed outline go before it, following the file's LightBurn
 Optimization Settings (D61: inner shapes first, inside each layer while Order
 by Layer is on), and an outline cut before another layer's lines inside it is
 flagged; not run on the laser.
-Not done yet: the window has not sent to the laser or been seen with
-the origin mark, the bed size or the Page list, no file saved by dad's LightBurn has been cut,
+An Experiments window (D62) opens from the
+main window: 25 guided experiments for dad, numbers changeable from
+`experiments.json`, speed capped at 90 and power at 100 by a check that reads
+each job before it is sent. It is compiled, not run on Windows, and nothing
+from it has been sent to the laser; its new job forms are guesses or driver
+code, none run (job-format.md section 12). About 1125 unit tests pass under
+`dotnet test` on a Mac (point it at the test project, since the window only
+builds on Windows, though it compiles from a Mac with
+`-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
+choice and everything after it. Not done yet: the window has not sent to the laser or been seen with
+the origin mark, the bed size, the Page list or the Experiments window, no file saved by dad's LightBurn has been cut,
 and a LightBurn text object has not been tried. See `docs/testing.md`.
