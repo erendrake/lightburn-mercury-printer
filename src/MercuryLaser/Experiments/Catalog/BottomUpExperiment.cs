@@ -23,7 +23,8 @@ public static class BottomUpExperiment
         "How the old driver writes bottom up is a guess; if the laser refuses a negative step the area may come out squashed or on one line. Compare the brown haze the smoke leaves on the wood around the fill. Not run on the laser. " +
         "Step 2's rows are the form engraveOrder frontToBack sends inside each fill (D60, through JobOptions.For), so this also answers what D60 leaves open: " +
         "whether the laser takes a backward row step, whether the rows line up, and whether running with the airflow really leaves less stain. " +
-        "D60's ordering of fills across layers is not tested here: this job has one fill.",
+        "D60's ordering of fills across layers is not tested here: this job has one fill. " +
+        "Both steps set their row order themselves, so the engraveOrder setting does not change this job: step 1 is top down and step 2 bottom up either way.",
         false,
         [
             new ExperimentParameter("power", "Power of the fill", ParameterUnit.Power, [30], 1, 100),

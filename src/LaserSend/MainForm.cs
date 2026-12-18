@@ -41,7 +41,8 @@ namespace LaserSend;
 /// </summary>
 internal sealed class MainForm : Form
 {
-    private const string ApplicationName = "Laser Send";
+    /// <summary>The window's title, the name LightBurn shows when pairing, and the title of every question.</summary>
+    internal const string ApplicationName = "Laser Send";
 
     /// <summary>How often to ask LightBurn what it has open while following.</summary>
     private const int FollowIntervalMs = 2000;

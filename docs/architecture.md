@@ -115,7 +115,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 |---|---|
 | `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes. Two flags only experiments change: `AirWhileEngraving` (default on) and `KeepEveryPoint` (skip `PathSimplifier`) |
 | `FillRegion` | Outlines filled together, with their fill rule |
-| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared with experiments that write with `JobWriter` directly |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer exactly as given; only when none are passed does the `engraveOrder` setting choose the row order and the order of fills. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared, through `WriterJob`, with every experiment that writes with `JobWriter` directly, except 18, whose job starts wherever the head is, so it has no place on the table to check and no park |
 | `CutOrder` | How cuts are ordered: as listed, inner first in each layer (LightBurn's default), or inner first across layers |
 | `CutItem` | One placed cut path with its pen and nesting depth |
 | `EngraveArea` | One pen's picture placed on the page, or a band of it when engraving front to back |

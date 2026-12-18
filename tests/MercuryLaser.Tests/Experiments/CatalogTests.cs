@@ -1,6 +1,7 @@
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
+using MercuryLaser.Experiments.Catalog;
 using MercuryLaser.Machine;
 using MercuryLaser.Tests.Support;
 
@@ -155,6 +156,28 @@ public class CatalogTests
         Assert.DoesNotContain("LightBurn", error.Message);
         Assert.IsType<InvalidOperationException>(error.InnerException);
         Assert.Contains("off the", error.InnerException!.Message);
+    }
+
+    [Fact]
+    public void Only_experiments_dad_runs_with_Chris_still_have_a_placeholder()
+    {
+        // Experiment 12's panel steps are a placeholder that is allowed: Chris is on the phone for that step.
+        foreach (Experiment experiment in ExperimentCatalog.All)
+        {
+            if (experiment.OnlyWhenChrisAsks) continue;
+            for (int i = 0; i < experiment.Steps.Count; i++)
+            {
+                ExperimentStep step = experiment.Steps[i];
+                IEnumerable<string> dadReads = new[] { step.Title, step.Material }
+                    .Concat(step.SetUp).Concat(step.WatchFor).Concat(step.IfSomethingGoesWrong ?? []);
+                foreach (string line in dadReads)
+                {
+                    if (experiment.Number == 12 && line == CornersExperiment.PanelRampSteps) continue;
+                    Assert.False(line.Contains("(Chris will tell you", StringComparison.Ordinal),
+                        $"Experiment {experiment.Number} step {i + 1} has a placeholder but is not only-when-Chris-asks: {line}");
+                }
+            }
+        }
     }
 
     [Fact]

@@ -127,6 +127,8 @@ Chris will be on the phone and tell you which one.
    the laser, unless the step says not to. Some steps send nothing: they ask you to look, measure, or change
    something on the laser's panel.
 5. Watch, and tell Chris what you see. Then click **Next >**.
+6. When you are finished, click **Close experiments** at the top right. You
+   are back in Laser Send.
 
 If anything looks wrong while the laser runs, press Stop on the laser and tell
 Chris. Nothing is sent until you click Send.

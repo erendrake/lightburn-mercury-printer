@@ -115,7 +115,7 @@ public static class AirExperiment
             pen.Fills.Add(new FillRegion([ExperimentShapes.Rectangle(context.Settings, left, corner.Y, SquareMm, SquareMm)], EvenOdd: false));
             pens.Add(pen);
         }
-        JobOptions? options = mask is int m ? new JobOptions { AirMask = m } : null;
+        JobOptions options = mask is int m ? new JobOptions { AirMask = m } : JobOptions.Default;
         return JobBuilder.Build(context.Settings, Self.Value.JobName(step, word), pens, [], allowMove: false, options: options);
     }
 
