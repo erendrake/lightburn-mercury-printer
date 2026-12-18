@@ -1,4 +1,5 @@
 using MercuryLaser.Geometry;
+using MercuryLaser.Machine;
 
 namespace MercuryLaser.Imaging;
 
@@ -124,8 +125,10 @@ public static class ImageRasterizer
     /// <paramref name="whiteLevel"/>, evenly in between. With white at 0 this is exactly what
     /// the old driver's 3D mode does (checked against captured jobs).
     /// </summary>
-    /// <param name="whiteLevel">The level for white, 0 to <see cref="DepthBitmap.FullLevel"/>. Not burned outside the picture.</param>
-    public static void DrawDepth(DepthBitmap bitmap, int left, int top, GrayImage image, Affine imageToPage, byte whiteLevel)
+    /// <param name="whiteLevel">The level for white, 0 to <see cref="MercuryMachine.DeepestLevel"/>. Not burned outside the picture.</param>
+    /// <param name="penPower">The pen's power in percent, which scales every level.</param>
+    public static void DrawDepth(GrayBitmap bitmap, int left, int top, GrayImage image, Affine imageToPage, byte whiteLevel,
+                                 int penPower)
     {
         Affine pageToImage = imageToPage.Inverse();
         int samples = SamplesFor(pageToImage);
@@ -137,8 +140,8 @@ public static class ImageRasterizer
             for (int x = 0; x < bitmap.Width; x++)
             {
                 if (!inside[x]) continue;
-                double level = whiteLevel + darkness[x] * (DepthBitmap.FullLevel - whiteLevel) / 255.0;
-                bitmap.Deepen(x, y, (byte)Math.Round(level, MidpointRounding.AwayFromZero));
+                double level = whiteLevel + darkness[x] * (MercuryMachine.DeepestLevel - whiteLevel) / 255.0;
+                bitmap.Deepen(x, y, MercuryMachine.DepthByte((int)Math.Round(level, MidpointRounding.AwayFromZero), penPower));
             }
         }
     }

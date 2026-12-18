@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 using MercuryLaser.Geometry;
 
@@ -13,12 +14,16 @@ namespace MercuryLaser.LightBurn;
 /// </summary>
 public static class LbrnReader
 {
-    public static LbrnProject Read(string path) => Read(XDocument.Load(path));
+    /// <param name="page">
+    /// The page to read, counting from 0. Null means the page that was showing in LightBurn
+    /// when the file was saved. A page the file does not have throws <see cref="PageNotFoundException"/>.
+    /// </param>
+    public static LbrnProject Read(string path, int? page = null) => Read(XDocument.Load(path), page);
 
     /// <summary>Reads a project from XML text. Used by tests.</summary>
-    public static LbrnProject Parse(string xml) => Read(XDocument.Parse(xml));
+    public static LbrnProject Parse(string xml, int? page = null) => Read(XDocument.Parse(xml), page);
 
-    private static LbrnProject Read(XDocument document)
+    private static LbrnProject Read(XDocument document, int? page)
     {
         XElement root = document.Root ?? throw new InvalidDataException("The file is empty.");
         if (root.Name.LocalName != "LightBurnProject")
@@ -26,14 +31,24 @@ public static class LbrnReader
         if (root.Attribute("FormatVersion")?.Value == "0")
             throw new NotSupportedException("This is an old-style .lbrn file. In LightBurn, save it as .lbrn2.");
 
+        LbrnPageLayout pages = LbrnPageLayout.Of(root);
+        int chosen = page ?? pages.Saved;
+        if (chosen < 0 || chosen >= pages.Count) throw new PageNotFoundException(NoSuchPage(chosen, pages));
+
         LbrnProject project = new()
         {
             AppVersion = root.Attribute("AppVersion")?.Value ?? "?",
             DeviceName = root.Attribute("DeviceName")?.Value ?? "",
-            PageNames = ReadPageNames(root),
+            PageNames = pages.Names,
+            Page = chosen,
+            SavedPage = pages.Saved,
+            PageShapesKnown = pages.ShapesKnown,
             MirrorX = IsTrue(root.Attribute("MirrorX")?.Value),
             MirrorY = IsTrue(root.Attribute("MirrorY")?.Value),
             Thumbnail = ReadThumbnail(root),
+            InnerShapesFirst = Optimization(root, "Optimize_InnerToOuter") is not double inner || inner != 0,
+            // Order-by settings hold their place in LightBurn's list of orderings, -1 when off.
+            OrderByLayer = Optimization(root, "Optimize_ByLayer") is not double byLayer || byLayer >= 0,
         };
 
         // Image layers keep their settings in their own element, with mostly the same children.
@@ -44,10 +59,21 @@ public static class LbrnReader
                 project.Notes.Add($"Layer {Value(cutSetting, "name")} has sub-layers. Only its main settings are used.");
         }
 
-        LbrnShapeWalker walker = new(project);
+        // Every page is walked, because a copy on one page can use the points spelled out on
+        // another, but only the chosen page's shapes are kept. With the layout unknown, all are kept.
+        XElement? chosenGroup = pages.ShapesKnown && chosen > 0 ? pages.Groups[chosen - 1] : null;
+        LbrnShapeWalker walker = new(project, chosenGroup, keepTopLevel: !pages.ShapesKnown || chosen == 0,
+                                     keepEveryPage: !pages.ShapesKnown);
         foreach (XElement shape in root.Elements("Shape")) walker.Walk(shape, Affine.Identity);
         walker.Finish();
         return project;
+    }
+
+    /// <summary>A number from the UIPrefs element, where LightBurn keeps its Optimization Settings. Null if absent.</summary>
+    private static double? Optimization(XElement root, string name)
+    {
+        string? text = root.Element("UIPrefs")?.Element(name)?.Attribute("Value")?.Value;
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ? value : null;
     }
 
     /// <summary>The picture is a PNG, base64-coded in the Source attribute of the Thumbnail element.</summary>
@@ -101,29 +127,9 @@ public static class LbrnReader
     private static double Number(XElement cutSetting, string name, double fallback) =>
         Value(cutSetting, name) is string text ? LbrnPathParser.Number(text) : fallback;
 
-    /// <summary>
-    /// The pages, as LightBurn 2.2.02 saves them (seen in a real two-page file): the first
-    /// page's name is the root's Page0Name attribute and its shapes sit at the top level;
-    /// every further page is a group with SubType="Page" and its name in Name.
-    /// See docs/lightburn-file-format.md.
-    /// </summary>
-    private static List<string> ReadPageNames(XElement root)
-    {
-        List<string> names = [];
-        while (root.Attribute($"Page{names.Count}Name") is XAttribute listed) names.Add(listed.Value);
-        foreach (XElement page in root.Descendants("Shape").Where(IsPage))
-            names.Add(page.Attribute("Name")?.Value is { Length: > 0 } given ? given : $"page {names.Count + 1}");
-
-        // A net under a layout not seen yet: the page being looked at cannot be past the last page.
-        if (int.TryParse(root.Attribute("CurrentPage")?.Value, out int current) && current > 0)
-        {
-            while (names.Count <= current) names.Add($"page {names.Count + 1}");
-        }
-        return names;
-    }
-
-    private static bool IsPage(XElement shape) =>
-        shape.Attribute("Type")?.Value == "Group" && shape.Attribute("SubType")?.Value == "Page";
+    private static string NoSuchPage(int page, LbrnPageLayout pages) => pages.Names.Count > 1
+        ? $"This LightBurn file has {pages.Count} pages ({string.Join(", ", pages.Names)}). There is no page {page + 1}."
+        : $"This LightBurn file has one page. There is no page {page + 1}.";
 
     private static bool IsTrue(string? text) => string.Equals(text, "True", StringComparison.OrdinalIgnoreCase);
 }

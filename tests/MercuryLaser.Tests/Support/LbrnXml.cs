@@ -32,6 +32,10 @@ internal static class LbrnXml
         return Project(all).Replace(" FormatVersion=\"1\"", $" FormatVersion=\"1\"{first}");
     }
 
+    /// <summary>The same project, saved while the given page (counting from 0) was showing in LightBurn.</summary>
+    public static string SavedOnPage(string projectXml, int page) =>
+        projectXml.Replace(" CurrentPage=\"0\"", $" CurrentPage=\"{page}\"");
+
     /// <summary>A page after the first: a group marked as a page, holding that page's shapes.</summary>
     public static string PageGroup(string name, params string[] shapes) =>
         $"""
@@ -161,4 +165,18 @@ internal static class LbrnXml
     private static string Id(string name, int? value) => value is null ? "" : $" {name}=\"{value}\"";
 
     private static string N(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// LightBurn's Optimization Settings as it saves them. An order-by value is its place in the
+    /// list of orderings, -1 when off; LightBurn's default is by layer (0), then by priority (1).
+    /// </summary>
+    public static string OptimizationSettings(bool innerToOuter = true, int byLayer = 0) =>
+        $"""
+        <UIPrefs>
+          <Optimize_ByLayer Value="{byLayer}"/>
+          <Optimize_ByGroup Value="-1"/>
+          <Optimize_ByPriority Value="1"/>
+          <Optimize_InnerToOuter Value="{(innerToOuter ? 1 : 0)}"/>
+        </UIPrefs>
+        """;
 }

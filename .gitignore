@@ -11,3 +11,20 @@ __pycache__/
 
 # Written by "python tools/make_icon.py preview"
 tools/icon-preview.png
+
+# Personal editor and OS files
+.idea/
+.DS_Store
+
+# Claude Code's local state: its worktrees and per-person settings
+.claude/
+
+# Third-party or personal files kept beside the test files, never published:
+# GCC's driver package, a material settings sheet and library, LightBurn
+# device exports, and working files (the DEgg drawing and its SVGs)
+lightburnTestFiles/*.zip
+lightburnTestFiles/*.pdf
+lightburnTestFiles/*.clb
+lightburnTestFiles/*.lbzip
+lightburnTestFiles/*.svg
+lightburnTestFiles/DEgg.lbrn2

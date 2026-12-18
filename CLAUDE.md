@@ -38,7 +38,8 @@ format, the LightBurn file format, architecture, and testing.
 4. **Do not present unverified behavior as verified.** As of the last update to
    this file, nothing here has run on the real laser. See `docs/testing.md` and
    keep its status table current when something gets tested.
-5. Do not commit or push unless asked.
+5. Do not commit or push unless asked. **Merging to `main` is releasing** (D63): dad's
+   Laser Send installs it by itself. Never merge unless asked.
 
 ## Layout
 
@@ -52,9 +53,11 @@ format, the LightBurn file format, architecture, and testing.
       Conversion/                PenWork, JobBuilder (shared back end), DrawingConverter (entry point)
       Sending/                   JobSender, LprClient, RawTcpClient
       Calibration/               TestPattern
+      Experiments/               the guided experiments (D62): catalog, overrides, limit check, stamp
       Configuration/             LaserSettings and its parts
-    src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send
-    src/LaserSend/               Windows Forms window for dad
+      Release/                   AppVersion, ReleaseInfo (two values that must never change, D63)
+    src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send, experiment
+    src/LaserSend/               Windows Forms window for dad, and its Experiments window. UpdateCheck updates it (Velopack)
     tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
@@ -62,6 +65,10 @@ format, the LightBurn file format, architecture, and testing.
     lightburn/Mercury.lbzip      the LightBurn device to import (597 x 410 mm, origin front left)
     pattern.json                 settings (print server, DPI, test pattern, workspace)
     docs/                        notes: read these before changing behavior
+    GitVersion.yml               how the version is worked out from git (D63)
+    .config/dotnet-tools.json    GitVersion, and only that: "dotnet tool restore" mixes up two tools on a fresh machine
+    .gitleaks.toml               rules for the secret scan
+    .github/workflows/           ci.yml (pull requests), gate.yml (the checks), release.yml (every merge to main)
 
 `docs/architecture.md` lists every type and what it is for.
 
@@ -72,9 +79,17 @@ format, the LightBurn file format, architecture, and testing.
 
     dotnet run --project src/MercuryLaser.Cli -- make                 # test pattern -> test-pattern.prn
     dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2   # -> file.prn next to the input
+    dotnet run --project src/MercuryLaser.Cli -- experiment 7         # experiment 7's jobs -> E7S<m>.prn (never sends)
+    dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2 --page 2   # one page of a multi-page file
     dotnet run --project src/MercuryLaser.Cli -- send file.prn        # SENDS TO THE LASER (rule 1)
     dotnet run --project src/MercuryLaser.Cli -- lightburn            # what LightBurn has open and whether its machine matches (asks LightBurn for permission once)
     dotnet run --project src/LaserSend                                # the window (Windows only)
+    dotnet run --project src/MercuryLaser.Cli -- --version            # 0.0.0-dev on your own machine
+
+Releases (D63): each merge to `main` that touches more than docs goes out as the next
+version. `+semver: minor` or `+semver: major` in a commit message takes a bigger step;
+`=semver: none` in a commit inside the pull request means do not release. Actions >
+Release > Run workflow packs without releasing.
 
 ## Code style
 
@@ -100,7 +115,7 @@ The ones that matter most:
 
 Other conventions:
 
-- No NuGet packages in `src/`. Ask before adding one.
+- No NuGet packages in `src/`, except Velopack in LaserSend (D63). Ask before adding one.
 - Coordinates: LightBurn side is millimetres. Job side is pixels at the job DPI,
   top-left origin, Y down ("page pixels"). `JobWriter` adds the machine X offset.
 - Errors the user can cause are `InvalidOperationException` (or
@@ -127,7 +142,8 @@ Other conventions:
    and `lightburnTestFiles/SimpleShaleTestFile.lbrn2` and requires `bad 0` from
    `tools/render_job.py`. Locally, the build half is
    `dotnet build lightburn-mercury.slnx -c Release -warnaserror -p:EnableWindowsTargeting=true`.
-   CI never sends to the laser.
+   CI never sends to the laser. It also scans every pull request for secrets with
+   Gitleaks; locally that is `gitleaks git -v .`.
 
 ## Working in a cloud sandbox
 
@@ -163,9 +179,11 @@ The window has a Settings page for the laser's address, queue name, send
 method and bed size (in inches, D52; the bed drives the LightBurn size check,
 the table-edge check and the picture), saved per Windows user (LocalState),
 which wins over pattern.json.
-Send is blocked while more than one LightBurn window is open, and a file with
-more than one LightBurn page is refused (D40, rebuilt on real files in D47:
-pages after the first are groups with SubType="Page"). The Settings page can read the queue name off the print server's web pages
+Send is blocked while more than one LightBurn window is open (D40). A file
+with more than one LightBurn page sends one page: the page showing when it
+was saved, or the one picked in the window's Page list or with `--page N`
+(D59; pages after the first are groups with SubType="Page", D47). Pages
+stored in any other way are still refused. The Settings page can read the queue name off the print server's web pages
 (built without ever seeing those pages). Before sending, the window shows the
 job drawn on the table, flags skipped work, asks once about unsaved changes or
 a repeat send, and logs every send (D46). On 2026-12-08 the command line on a
@@ -184,12 +202,26 @@ LightBurn file's DPI comes from its Fill layers' line interval (default 0.1 mm,
 so 250 DPI); a DPI the laser lacks, layers that disagree, and PPI or frequency
 switched on are flagged (D50). The LightBurn device dad imports is in the repo
 (`lightburn/Mercury.lbzip`, D58). Pictures on LightBurn Image layers are
-engraved as dots by the layer's Image Mode (D59, our own PNG decoder and
-dithers); Grayscale burns darker parts deeper through the old driver's 3D mode, and
-our writer reproduces two captured 3D jobs byte for byte (`docs/job-format.md`, section 6). No picture has been
-engraved on the laser yet. About 800 unit tests pass under `dotnet test`
-on a Mac (point it at the test project, since the window only builds on Windows,
-though it compiles from a Mac with `-p:EnableWindowsTargeting=true`) and on
-Windows in CI. Not done yet: the window has not sent to the laser or been seen with
-the origin mark or the bed size, no file saved by dad's LightBurn has been cut,
+engraved as dots by the layer's Image Mode (D64, our own PNG decoder and
+dithers). Grayscale burns darker parts deeper through the old driver's 3D mode,
+and our writer reproduces two captured 3D jobs byte for byte (job-format.md
+section 6). Engraving can run front to back, with the laser's airflow (D60,
+`engraveOrder` or `--front-to-back`): rows step back toward home and fills go
+front edge first across layers. The default stays back to front until both have
+been cut on scrap; a backward step in raster mode has never run on the laser.
+Cuts inside a closed outline go before it, following the file's LightBurn
+Optimization Settings (D61: inner shapes first, inside each layer while Order
+by Layer is on), and an outline cut before another layer's lines inside it is
+flagged; not run on the laser.
+An Experiments window (D62) opens from the
+main window: 25 guided experiments for dad, numbers changeable from
+`experiments.json`, speed capped at 90 and power at 100 by a check that reads
+each job before it is sent. It is compiled, not run on Windows, and nothing
+from it has been sent to the laser; its new job forms are guesses, driver
+code or captures, none run (job-format.md section 12). About 1240 unit tests pass under
+`dotnet test` on a Mac (point it at the test project, since the window only
+builds on Windows, though it compiles from a Mac with
+`-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
+choice and everything after it. Not done yet: the window has not sent to the laser or been seen with
+the origin mark, the bed size, the Page list or the Experiments window, no file saved by dad's LightBurn has been cut,
 a LightBurn text object has not been tried, and no picture has been engraved. See `docs/testing.md`.

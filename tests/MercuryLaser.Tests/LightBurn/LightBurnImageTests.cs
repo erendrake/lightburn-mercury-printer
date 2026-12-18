@@ -214,6 +214,34 @@ public class LightBurnImageTests
     }
 
     [Fact]
+    public void Grayscale_pictures_engrave_front_first_when_the_job_does()
+    {
+        LaserSettings frontToBack = new() { EngraveOrder = EngraveOrder.FrontToBack };
+        string file = LbrnXml.Project(
+            LbrnXml.ImageLayer(0, mode: "grayscale", power: 50, dpi: 500),
+            LbrnXml.Bitmap(0, PngWriter.Solid(4, 4, 0), 20, 10, "1 0 0 1 100 50"),
+            LbrnXml.Bitmap(0, PngWriter.Solid(4, 4, 128), 20, 10, "1 0 0 1 100 150"));
+
+        DecodedJob job = JobDecoder.Decode(LightBurnConverter.Convert(frontToBack, LbrnReader.Parse(file), "Test").Bytes);
+
+        Assert.All(job.Rows, row => Assert.True(row.Gray));
+        Assert.Equal(job.Rows.Select(r => r.Y).OrderDescending(), job.Rows.Select(r => r.Y));
+        Assert.Equal(99, job.Rows[0].Pixels.Max());           // the black one is at the front
+    }
+
+    [Fact]
+    public void Pictures_on_a_page_that_is_not_sent_are_left_out()
+    {
+        string file = LbrnXml.ProjectWithPages(
+            ["One", "Two"],
+            LbrnXml.ImageLayer(0, mode: "threshold", power: 50, dpi: 500),
+            LbrnXml.Bitmap(0, PngWriter.Solid(4, 4, 0), 20, 10, "1 0 0 1 100 50"));
+
+        Assert.Single(LbrnReader.Parse(file).Layers[0].Images);
+        Assert.Empty(LbrnReader.Parse(LbrnXml.SavedOnPage(file, 1)).Layers[0].Images);
+    }
+
+    [Fact]
     public void An_Image_Mode_we_cannot_do_is_skipped_with_a_note_naming_it()
     {
         LaserJob job = Convert([.. BlackPicture("newsprint"), LbrnXml.Layer(1), LbrnXml.Square(1, 200, 100, 10)]);

@@ -45,16 +45,81 @@ public class LbrnReaderTests
         Assert.Equal("Page 1", string.Join(" | ", LbrnReader.Parse(LbrnXml.ProjectWithPages(["Page 1"], group)).PageNames));
     }
 
+    /// <summary>Two pages, each with one square on layer 0: the first at (10, 10), the second at (50, 50).</summary>
+    private static string TwoPages() =>
+        LbrnXml.ProjectWithPages(["Page 1"], LbrnXml.Layer(0), LbrnXml.Square(0, 10, 10, 5),
+                                 LbrnXml.PageGroup("Page 2", LbrnXml.Square(0, 50, 50, 5)));
+
+    private static double LeftmostX(LbrnProject project) => project.Layers.Single().Paths.SelectMany(p => p.Points).Min(p => p.X);
+
     [Fact]
-    public void The_shapes_of_a_later_page_are_inside_its_group()
+    public void Only_the_chosen_page_is_read()
     {
+        LbrnProject first = LbrnReader.Parse(TwoPages(), page: 0);
+        LbrnProject second = LbrnReader.Parse(TwoPages(), page: 1);
+
+        Assert.Equal("Page 1 | Page 2", string.Join(" | ", second.PageNames));
+        Assert.Equal(10, LeftmostX(first));
+        Assert.Single(first.Layers.Single().Paths);
+        Assert.Equal(50, LeftmostX(second));
+        Assert.Single(second.Layers.Single().Paths);
+        Assert.Equal(1, second.Page);
+        Assert.True(second.PageShapesKnown);
+    }
+
+    [Fact]
+    public void Without_a_choice_the_page_showing_at_the_save_is_read()
+    {
+        LbrnProject savedOnFirst = LbrnReader.Parse(TwoPages());
+        LbrnProject savedOnSecond = LbrnReader.Parse(LbrnXml.SavedOnPage(TwoPages(), 1));
+
+        Assert.Equal((0, 0), (savedOnFirst.Page, savedOnFirst.SavedPage));
+        Assert.Equal((1, 1), (savedOnSecond.Page, savedOnSecond.SavedPage));
+        Assert.Equal(50, LeftmostX(savedOnSecond));
+    }
+
+    [Fact]
+    public void A_copy_on_a_later_page_uses_the_points_spelled_out_on_the_first()
+    {
+        // As in Chris's two-page file: page 2 holds copies that only name the lists page 1 spells out.
+        string corners = LbrnXml.Corners((0, 0), (5, 0), (5, 5), (0, 5));
+        string xml = LbrnXml.ProjectWithPages(["Page 1"], LbrnXml.Layer(0),
+            LbrnXml.Path(0, corners, "LineClosed", vertId: 3, primId: 4),
+            LbrnXml.PageGroup("Page 2", LbrnXml.Path(0, null, null, "1 0 0 1 80 80", vertId: 3, primId: 4)));
+
+        LbrnProject second = LbrnReader.Parse(xml, page: 1);
+
+        Assert.Equal(80, LeftmostX(second));
+        Assert.Empty(second.Notes);
+    }
+
+    [Fact]
+    public void Things_skipped_on_other_pages_are_not_reported()
+    {
+        string picture = """<Shape Type="Bitmap" CutIndex="0"><XForm>1 0 0 1 0 0</XForm></Shape>""";
         string xml = LbrnXml.ProjectWithPages(["Page 1"], LbrnXml.Layer(0), LbrnXml.Square(0, 10, 10, 5),
-                                              LbrnXml.PageGroup("Page 2", LbrnXml.Square(0, 50, 50, 5)));
+                                              LbrnXml.PageGroup("Page 2", picture, LbrnXml.Square(0, 50, 50, 5)));
 
-        LbrnProject project = LbrnReader.Parse(xml);
+        Assert.Empty(LbrnReader.Parse(xml, page: 0).Notes);
+        Assert.Equal("Skipped 1 picture(s) saved without the picture itself.", string.Join("|", LbrnReader.Parse(xml, page: 1).Notes));
+    }
 
-        Assert.Equal("Page 1 | Page 2", string.Join(" | ", project.PageNames));
-        Assert.Equal(2, project.Layers.Single().Paths.Count);       // read together, which is why it must be refused
+    [Theory]
+    [InlineData(2)]
+    [InlineData(-1)]
+    public void A_page_the_file_does_not_have_is_refused_by_name(int page)
+    {
+        PageNotFoundException error = Assert.Throws<PageNotFoundException>(() => LbrnReader.Parse(TwoPages(), page));
+
+        Assert.Equal($"This LightBurn file has 2 pages (Page 1, Page 2). There is no page {page + 1}.", error.Message);
+    }
+
+    [Fact]
+    public void A_file_with_one_page_has_only_page_one()
+    {
+        Assert.Single(LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Square(0, 10, 10, 5)), page: 0).Layers.Single().Paths);
+        PageNotFoundException error = Assert.Throws<PageNotFoundException>(() => LbrnReader.Parse(LbrnXml.Project(), page: 1));
+        Assert.Equal("This LightBurn file has one page. There is no page 2.", error.Message);
     }
 
     [Fact]
@@ -64,6 +129,7 @@ public class LbrnReaderTests
         string xml = LbrnXml.Project().Replace(" FormatVersion=\"1\"", " FormatVersion=\"1\" Page0Name=\"A\" Page1Name=\"B\"");
 
         Assert.Equal("A | B", string.Join(" | ", LbrnReader.Parse(xml).PageNames));
+        Assert.False(LbrnReader.Parse(xml).PageShapesKnown);             // which shapes are on page B is not known
     }
 
     [Fact]
@@ -72,6 +138,18 @@ public class LbrnReaderTests
         string xml = LbrnXml.Project().Replace(" FormatVersion=\"1\"", " FormatVersion=\"1\" CurrentPage=\"2\" Page0Name=\"Page 1\"");
 
         Assert.Equal("Page 1 | page 2 | page 3", string.Join(" | ", LbrnReader.Parse(xml).PageNames));
+        Assert.False(LbrnReader.Parse(xml).PageShapesKnown);
+    }
+
+    [Fact]
+    public void A_page_group_without_a_first_page_name_is_a_layout_not_seen()
+    {
+        string xml = LbrnXml.Project(LbrnXml.Layer(0), LbrnXml.Square(0, 10, 10, 5), LbrnXml.PageGroup("Other", LbrnXml.Square(0, 50, 50, 5)));
+
+        LbrnProject project = LbrnReader.Parse(xml);
+
+        Assert.False(project.PageShapesKnown);
+        Assert.Equal(2, project.Layers.Single().Paths.Count);           // everything read together, so it will be refused
     }
 
     [Fact]

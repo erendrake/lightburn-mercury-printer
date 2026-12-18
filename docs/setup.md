@@ -20,12 +20,16 @@ of this and stays off the internet.
 
 ## One-time setup on the PC
 
-1. **.NET.** To build: the .NET 10 SDK. To only run a published copy: nothing,
-   if published self-contained (`dotnet publish -c Release -r win-x64
-   --self-contained`), otherwise the .NET 10 Desktop Runtime.
-2. **LaserSend.** Build or publish `src/LaserSend`, put a shortcut on the desktop.
-   `pattern.json` must sit beside `LaserSend.exe` (the build copies it there
-   from the repo root).
+1. **LaserSend.** Download `MercuryLaserSend-win-Setup.exe` from the newest release at
+   https://github.com/erendrake/lightburn-mercury-printer/releases and run it. It
+   needs no administrator and nothing else installed, and puts a shortcut on the
+   desktop. Windows may say "Windows protected your PC", because the program is not
+   signed: click More info, then Run anyway.
+   - From then on it keeps itself up to date (D63): it looks for a newer version when
+     it opens and installs it after the window is closed.
+   - Coming from the older single `LaserSend.exe`: delete that one, so there is only
+     one Laser Send. The settings and the send history carry over.
+2. **.NET.** Only needed to build from source: the .NET 10 SDK.
 3. **Where the laser is: the Settings button in LaserSend.**
    - Queue name: click Find it for me. If that finds nothing, it is the Port
      Name on the print server's System page, or in the old printer's port settings. Until this is set,
@@ -109,6 +113,49 @@ of this and stays off the internet.
 
 To stop a job: the laser's own panel. The PC cannot stop it.
 
+## When Chris asks you to run an experiment
+
+Chris will be on the phone and tell you which one.
+
+1. In Laser Send, click **Experiments...** (next to Settings).
+2. Pick the experiment Chris names from the list at the top. Its number and the
+   step you are on are always shown in big letters: read them out to Chris.
+3. Read the step. It says what material you need, how to set it up, and what
+   to look for. The picture on the right shows where on the table the work
+   will go: put the material there.
+4. Click the Send button (**Send step N to laser**), then press **Start** on
+   the laser, unless the step says not to. Some steps send nothing: they ask you to look, measure, or change
+   something on the laser's panel.
+5. Watch, and tell Chris what you see. Then click **Next >**.
+
+If anything looks wrong while the laser runs, press Stop on the laser and tell
+Chris. Nothing is sent until you click Send.
+
+### For Chris: changing an experiment's numbers
+
+Every number an experiment uses has a default in the code. To change one
+without a new build, put `experiments.json` beside `pattern.json` (beside
+`LaserSend.exe`, over remote access to the 64-bit PC; rule 2). The window reads
+it when it opens, so dad closes and opens the Experiments window again.
+Comments and trailing commas are allowed. Example, from the design:
+
+    { "limits": { "maxPower": 100, "maxSpeed": 90 },
+      "9": { "speeds": [2, 1.5, 1, 0.8], "power": 100 } }
+
+- `limits` caps power and speed for every experiment: 100 and 90 by default
+  (D62). Every job is checked against them before it is sent, defaults
+  included.
+- Each other key is an experiment number. `mercury experiment list` prints
+  every number's name, meaning and current value, and marks the changed ones.
+- A mistake (an unknown name, a value out of range, a DPI the laser lacks,
+  speed 0, too many values) shows as one plain message at the top of the
+  window, and that experiment keeps its defaults. Invalid JSON means every
+  experiment uses its defaults. Numbers that pass but make a job too big for
+  the table or for 16 settings give a plain message on that step instead, and
+  Send stays off.
+- `mercury experiment <n> [<step>]` writes the jobs as `E<n>S<m>.prn` with the
+  same file, for `tools/render_job.py`. It never sends.
+
 ## Rules of thumb for drawings
 
 - Stay inside the 597 x 410 mm workspace. Anything outside is refused.
@@ -138,13 +185,17 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | "Not sent: The print server refused the job ..." | Queue name wrong. Fix it under Settings. |
 | "Not sent: The print server's queue name has not been set yet. ..." | Type the queue name under Settings. |
 | "Sent at 3:42 PM. Press Start on the laser." | Done. |
+| "Wait until the job has gone to the laser, then close this window." | The window was being closed in the middle of sending. Wait for the line that says it was sent. |
+| Green "A newer Laser Send (...) is ready. It will be installed when you close this window." | Nothing to do. Close the window when finished, as always. |
+| "Laser Send is installing a newer version of itself. Open it again in a minute." | It was opened again right after closing. Wait a minute and open it. |
 | "LightBurn has unsaved changes to ... Save there to include them." | What would be sent is the last saved version. Save in LightBurn first. |
 | "LightBurn is not answering. ..." | LightBurn is closed, or older than 2.2. |
 | "The drawing in LightBurn has not been saved yet. ..." | Save it in LightBurn. |
 | "LightBurn has "..." open, but its folder is not known here. ..." | Open that file once with the Open button. |
 | "LightBurn no longer recognises this program. ..." | Tick Follow LightBurn again and click Allow in LightBurn. |
 | Red note: "2 LightBurn windows are open. ..." and the Send button is gray | Close all but one LightBurn window. Sending comes back by itself. |
-| "This LightBurn file has 2 pages (...). ..." | Save the page to be cut as a file of its own, with one page. |
+| A Page list in the bar | The file has more than one page. Laser Send sends one: the page showing in LightBurn when the file was saved, unless another is picked in the list (D59). |
+| "This LightBurn file has pages (...) stored in a way Laser Send has not seen before ..." | Rare. Put the work to be sent in a file with a single page. |
 | Amber "Not ready to send. The print server's queue name has not been set yet. Click Settings." | Type the queue name under Settings (print-server.md says where to find it). |
 | The purple origin mark is not in the front left corner | The file was saved while the LightBurn device had its origin in another corner (back left, for a while). The job still matches LightBurn's screen. To move the origin: set it in LightBurn's Device Settings, check the drawing is the right way up, save it again. |
 | "This job has a Grayscale picture ..." | Nobody has run one on the laser yet. Use scrap the first time. |
@@ -184,9 +235,14 @@ system's own error text after a `|`. The window shows dad plain words; this is
 where the technical cause is. Ask for this file first. Each line of
 `sends.jsonl` also says how many tries a send took and how long.
 
+Which version he has is in the window's title. If it is not the newest one on the
+Releases page: close every Laser Send window, open it, wait for the green line that
+says a newer one is ready, and close it again. `activity.log` says what went wrong if
+that line never comes.
+
 ## Not done yet
 
-- Publish and install on dad's PC.
+- Install on dad's PC from a release.
 - The LightBurn device profile, exported and kept in the repo, and the template file.
 - A one-page process sheet to keep by the laser.
 - Retiring the 32-bit setup, after a trial period.

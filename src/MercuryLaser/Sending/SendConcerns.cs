@@ -23,13 +23,14 @@ public static class SendConcerns
             concerns.Add($"LightBurn has changes to {fileName} that have not been saved. " +
                          "The laser would get the drawing as it was last saved.");
         }
-        if (sentJustNow is not null)
-        {
-            concerns.Add($"This same job was already sent at {sentJustNow.When:t}, and the drawing has not changed since. " +
-                         "Sending it again puts a second copy on the laser.");
-        }
+        if (sentJustNow is not null) concerns.Add(SentAgain(sentJustNow.When));
         return concerns;
     }
+
+    /// <summary>The concern for sending the very same job again, sent before at <paramref name="when"/>.</summary>
+    public static string SentAgain(DateTimeOffset when) =>
+        $"This same job was already sent at {when:t}, and the drawing has not changed since. " +
+        "Sending it again puts a second copy on the laser.";
 
     /// <summary>The question to ask. Only meaningful when there is at least one concern.</summary>
     public static string Question(IReadOnlyList<string> concerns)

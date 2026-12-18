@@ -61,7 +61,7 @@ Min Power is ignored. The Mercury has one power value per pen.
 ### D9. Line = cut, Fill = engrave, Offset Fill = engrave as normal Fill
 Image layers and images are skipped with a note (photos are out of scope). Tool
 layers are ignored silently, as in LightBurn.
-**Replaced by D59** for images: dithered Image Modes are engraved.
+**Replaced by D64** for images: dithered Image Modes are engraved.
 
 ### D10. Engrave everything first, then cut
 Within each group, layers go in LightBurn's order (priority, then index).
@@ -817,7 +817,215 @@ front left), exported it from the Devices window, and it is in the repo as
   on a PC set up from this bundle, look there first.
 Not verified: nobody has imported this file into another LightBurn yet.
 
-### D59. LightBurn pictures are engraved as dots, or as depth in Grayscale (dad, Chris)
+### D59. Choose the page to send (Chris)
+Chris is starting layered work: one LightBurn file with a page per piece. D40
+and D47 refused any file with more than one page. Now one page is sent, and
+the person can choose which.
+- **Which page by default:** the page LightBurn was showing when the file was
+  saved (`CurrentPage`). It is the page LightBurn's own picture shows, and
+  usually the one just worked on. D47 named this as the likely next step.
+- **Window:** a Page list in the bar, shown only for a file with more than one
+  page. Picking a page reads the file again for that page alone. The choice
+  holds while the file is saved again from the same page in LightBurn. If it
+  is saved from another page, or the chosen page is deleted, the list goes
+  back to LightBurn's page: a save from another tab says that tab is the one
+  being worked on. A page with nothing to send is refused by name and the
+  list stays, so another page can be picked.
+- **Command line:** `convert FILE --page N`, counting from 1 as LightBurn's
+  tabs do. Without it, the saved page. A page the file lacks is an error that
+  lists the pages.
+- **What the person sees:** the report's "Read as" line says "page 2 of 3,
+  "Back" only". It is not a warning, so it does not light the amber strip.
+  The send log keeps the report, and the activity log names the page.
+  LightBurn's picture is hidden when another page is chosen, because it only
+  shows the saved page.
+- **Reading one page:** every page is still walked, because a copy on one page
+  names point lists spelled out on another (every path on page 2 of Chris's
+  two-page file does). Only the chosen page's shapes are kept, and only its
+  skipped items are noted.
+- **Still refused:** pages stored in a way no real file has shown
+  (`Page1Name`, a `CurrentPage` past the pages found, a page group with no
+  `Page0Name` or not at the top level). Which shapes are on which page is not
+  known there, so choosing a page would be a guess.
+- **Not built:** sending several pages as one job, or one after another.
+  LightBurn's API (2.2.02) does not say which tab is showing now, only the file
+  does at its last save.
+Chris confirmed both defaults on 2026-12-17: LightBurn's page unless one is
+picked, and a save from another page in LightBurn wins over a pick. In his
+words, the aim is to infer what we can from LightBurn, so Laser Send stays
+mostly a Send button with settings.
+Not verified: the window's Page list has not been seen running, and no page
+other than the first has been sent to the laser.
+
+### D60. Engraving can go from the front of the table to the back (Chris and dad)
+The laser's air blows from the front to the back. Our jobs, like the old
+driver's, engrave from the back edge forward, so the smoke from each row blows
+back over rows already done and stains them. Dad's instinct was to run fills
+with the airflow; Chris added that a set of filled boxes should go front to
+back as a whole too. This is the usual advice for a laser with its exhaust at
+the back (Trotec calls it bottom-up engraving).
+- **Setting:** `engraveOrder` in `pattern.json`, `backToFront` (default) or
+  `frontToBack`. `mercury make` and `mercury convert` take `--front-to-back`
+  to build the other way without touching the file. Not on the Settings page:
+  once it is proven, it becomes the default and dad never sees it.
+- **Inside a fill:** `JobWriter` sends the rows bottom up, stepping `PR0,-1;`.
+  Rows still start from the end nearer the head.
+- **Across fills:** `JobBuilder` cuts each pen's picture at its blank rows and
+  engraves the pieces front edge first, whatever their layer, then in pen
+  order where front edges line up. A grid of boxes on different layers goes
+  front row first, left to right. Each piece gets all its passes before the
+  next. The test pattern sorts its squares the same way.
+- **What it guarantees:** nothing is burned in front of finished work in the
+  same columns (`JobAssert.SmokeNeverCrossesFinishedWork`). Two boxes side by
+  side are done one after the other, not row by row across both: the smoke
+  from the second goes behind it, not over the first, and it saves a pen change
+  on every row. Shapes of different layers that overlap front to back (lettering
+  of one layer inside a box of another) are not interleaved row by row; the one
+  whose piece reaches further forward goes first.
+- **Same job otherwise:** the same pixels, the same cuts, the same report.
+  With the default the bytes are unchanged (`CapturedJobTests`).
+Not verified: the laser has never been sent a backward Y step inside raster
+mode. It may take it, refuse the job, or show backlash as rows out of line.
+Cut `mercury make` both ways on scrap and compare before changing the default.
+
+### D61. Cuts inside an outline go before it, as LightBurn does (Chris)
+Chris pointed out that in many designs the cut-out has to run last, and that
+LightBurn sees to this in its cut planner. Our jobs cut layer by layer and each
+layer's paths as drawn, so an outline drawn before the holes in it was cut
+first: the piece can shift or drop before the holes are cut. Chris's two ideas
+were to sort the heaviest power and speed last, or to warn when it is not last.
+We went with where shapes sit instead of power, because that is what LightBurn
+does and power guesses wrong (a deep score line would be pushed after the
+cut-out it belongs inside).
+- **What LightBurn does:** its Optimization Settings sort first by the Order by
+  choices (default: layer, then priority), and then apply "Cut inner shapes
+  first" inside each of those sets. So layer order wins over inner-first. The
+  file saves the settings in `UIPrefs` (lightburn-file-format.md). Source:
+  LightBurn's Optimization Settings docs; how its forum users describe layer
+  order winning agrees.
+- **What we do:** `LbrnReader` reads `Optimize_InnerToOuter` and
+  `Optimize_ByLayer`, and the converter picks a `CutOrder`:
+  `InnerFirstInEachLayer` (LightBurn's default), `InnerFirst` (Order by Layer
+  off: across layers), or `AsListed` (inner shapes first off). XPS printouts
+  get `InnerFirstInEachLayer`. Paths equally deep keep their order: layer, then
+  as drawn. Each run of one pen's paths still gets that pen's passes.
+- **Inside or not (`CutNesting`):** only a closed path (ends where it started)
+  can surround anything. A path is inside one when its box fits inside the
+  outline's box and is smaller, and more than half its points are inside the
+  outline (even-odd). Counting a majority lets a tab touching the outline count
+  as inside. Shapes that cross, and identical shapes, are inside neither. Open
+  score lines inside an outline count as inside (inferred: not checked against
+  LightBurn's Preview).
+- **The warning (Chris's second idea, by shape):** after ordering, any outline
+  cut before something inside it gives one note per pair of layers, telling dad
+  to drag the inner layer above the outer one in Cuts / Layers, or to turn on
+  Cut inner shapes first. With LightBurn's default this is the case where layer
+  order keeps a cut-out ahead of another layer's lines inside it. LightBurn
+  would do the same there, so we warn rather than reorder.
+- **Not done:** LightBurn's travel reduction, direction, start points, group
+  and shape-priority ordering.
+Checked: the three sample LightBurn files have nothing nested and come out byte
+for byte as before. Not run on the laser.
+
+### D62. An Experiments window, with numbers Chris can change from a file (Chris)
+Most of what the laser does with our jobs is still unknown: per-pen power on
+lines, the line-only start, air, other DPIs, passes, where the table ends, and
+a set of driver commands read from its code but never sent. Each answer needs a
+job on the real laser and dad watching, with Chris on the phone. Design:
+`docs/superpowers/specs/2026-12-17-experiments-design.md`.
+- **Approach A: experiments in code, in their own window.** An
+  Experiments... button after Settings opens one window with a dropdown of 25
+  experiments in five groups (Everyday, Measuring the machine, Fill settings,
+  Only when Chris asks, Stamps). Each has numbered steps: what material, how to
+  set up, Send, what to look for. Some steps send nothing. The experiment and
+  step numbers are big and always on screen. Rejected: LightBurn files plus
+  text (cannot express air, line-only starts, row order, 3D, relative start),
+  and experiments wholly in JSON (each new kind still needs code).
+- **Numbers from a file, not a build.** Each experiment declares named numbers
+  with defaults. `experiments.json`, beside `pattern.json`, overrides them, so
+  Chris can rerun an experiment with other numbers without dad installing a
+  build. Comments and trailing commas are allowed. Bad content never stops the
+  window: one plain message at the top, and the experiment it touches keeps its
+  defaults. New kinds of experiment still need a build.
+- **Dad picks no numbers,** with one exception Chris asked for: the stamp test
+  (25) has its text, font, shoulder angle, depth and a mirror tick, each from a
+  short list with a default.
+- **Speed at most 90%, power at most 100** (Chris: an older machine, not a
+  production shop). Both are in `experiments.json` under `limits`. Override
+  values above a limit are refused like any bad value. The real gate is
+  `JobLimitCheck`, which reads the finished job's bytes, so defaults and
+  overrides are both covered, and fails closed: a speed or power it cannot
+  read, a pen with no setting, or unusable limits each refuse the step.
+- **Dad's text rules.** Step titles, material, setup, what to look for and
+  what to do if something goes wrong never say pen, DPI, raster, vector, mask,
+  RS, PPI, run-up or HP-GL (`DadText`, checked over the whole catalog by a
+  test). They say "fill" and "line" or "outline"; "cut" only where pieces
+  really come out (9, 10). No step depends on hearing: dad does not hear well,
+  so every "did it happen?" has something to see, feel or measure. Our terms go
+  in a small "For Chris" line, which also shows the numbers in use and marks
+  the ones changed in `experiments.json`.
+- **One send path.** `JobSendRunner` is shared with the main window: the
+  settings check, retries, the send log and the diary. The Experiments window
+  asks only the repeat-send question, from its own memory and the send log.
+  Experiment 21 tells dad not to press Start (`StartAfterSending`).
+- **Ordinary jobs do not change.** New job-format forms sit behind
+  `JobOptions` and a few `JobWriter` calls only experiments make; defaults are
+  byte for byte the old output (`CapturedJobTests`). Each form is in
+  job-format.md section 12 with its marker. A form becomes a real feature only
+  after an experiment shows it works, as a separate change.
+- **`mercury experiment <n> [<step>]`** writes the `.prn` files of an
+  experiment and never sends. `mercury experiment list` prints the catalog and
+  the numbers in use.
+Cost: a lot of code that ordinary jobs never use, and a
+window dad must learn. The catalog is fixed per build.
+Not verified: the window has been compiled, never seen running, and nothing
+from it has been sent to the laser. What must come from Chris first is in
+testing.md, "Experiments".
+
+### D63. Merging is releasing, and Laser Send updates itself (Chris)
+Until now a new copy meant running a script on the Mac, putting a zip on Google
+Drive, and dad swapping a 52 MB exe on his desktop. Chris wanted a version on
+every build and updates that need nothing from dad.
+- **Version:** GitVersion works it out from git (`GitVersion.yml`). Each merge to
+  `main` adds one to the last number. `+semver: minor` or `+semver: major` in a
+  commit or merge message takes a bigger step. `=semver: none` in a commit inside
+  the pull request keeps the number, and then nothing is released (`+semver: none`
+  does not work, and neither does putting it only in the merge message). A build on
+  someone's own machine says `0.0.0-dev`. The version is in the window's title, at
+  the start of every session in `activity.log`, and in `mercury --version`.
+- **Merging to `main` releases** (`.github/workflows/release.yml`), unless the merge
+  only touched docs or sample files. It runs the same gate as a pull request, packs,
+  tags the commit `vX.Y.Z`, and publishes on this repo's Releases page. So a merge
+  reaches dad: what he should not have yet should not be merged yet.
+- **Velopack** does the installing and updating, and is the one NuGet package in
+  `src/`, in LaserSend only. It installs for one Windows user without an
+  administrator, and an update carries only what changed (151 KB in a trial, against
+  54 MB for everything). Rejected: ClickOnce (made for Visual Studio, awkward in CI)
+  and an updater of our own (locked files and half-done updates, on a PC Chris cannot
+  easily reach).
+- **When it updates:** Laser Send looks once, when it opens, downloads quietly, and
+  installs after the window has closed. It asks nothing. It does not install while
+  another copy of Laser Send or `mercury` is running, because Velopack closes those,
+  maybe in the middle of a send. For the same reason the window cannot be closed while
+  a job is being sent, and a Laser Send opened while an install is still going on says
+  so and steps aside (`InstallMarker`). A failed check is a line in `activity.log` and
+  nothing else.
+- **Two things that must never change** (`ReleaseInfo`, pinned by a test). The package
+  ID is `MercuryLaserSend`: Velopack deletes `%LocalAppData%\<package ID>` when it is
+  uninstalled, and `%LocalAppData%\LaserSend` is where the settings and the send
+  history are. And the address of this repo: installed copies look only there and
+  without a token, so renaming it, moving it or making it private again stops every
+  installed copy from updating, without a word.
+- **Secrets:** the repo has to be public for this, so every pull request is scanned
+  with Gitleaks (`.gitleaks.toml`). The two made-up values in the LightBurn tests are
+  allowed by value, not by file. The whole history was scanned on 2026-12-18 and had
+  nothing else.
+- **A bad release:** merge a fix or a revert. It goes out as the next version; nothing
+  goes backwards by itself.
+Not verified: packing was tried on a Mac. Nothing has been installed, no update has
+arrived, and the workflows have not run. See testing.md.
+
+### D64. LightBurn pictures are engraved as dots, or as depth in Grayscale (dad, Chris)
 Dad wants to engrave pictures (handoff-bitmap-engraving.md). The dithered Image
 Modes need nothing new from the laser: a dithered picture is a 1-bit raster,
 which is what Fill layers already send. So they come first, and Grayscale (gray

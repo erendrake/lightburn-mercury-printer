@@ -100,10 +100,20 @@ public sealed class SendLog(string folder, Func<DateTimeOffset>? clock = null)
     /// </summary>
     public SendRecord? SentJustNow(byte[] job, TimeSpan window)
     {
-        SendRecord? last = Read().LastOrDefault(record => record.Sent);
-        if (last is null || last.JobHash != HashOf(job)) return null;
+        SendRecord? last = LastSuccessful(job);
+        if (last is null) return null;
         TimeSpan age = _clock() - last.When;
         return age >= TimeSpan.Zero && age <= window ? last : null;
+    }
+
+    /// <summary>
+    /// The latest successful send, if it was exactly this job, however long ago. Null when the
+    /// last successful send was a different job, or nothing has been sent.
+    /// </summary>
+    public SendRecord? LastSuccessful(byte[] job)
+    {
+        SendRecord? last = Read().LastOrDefault(record => record.Sent);
+        return last is not null && last.JobHash == HashOf(job) ? last : null;
     }
 
     /// <summary>Removes the oldest kept jobs and the oldest log lines once there are too many.</summary>

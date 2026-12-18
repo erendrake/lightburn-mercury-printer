@@ -36,6 +36,35 @@ public sealed class MonoBitmap
 
     public ReadOnlySpan<byte> Row(int y) => Bits.AsSpan(y * Stride, Stride);
 
+    /// <summary>
+    /// The runs of rows that have something to burn, top to bottom. Blank rows separate
+    /// them, so two boxes one behind the other come out as two bands.
+    /// </summary>
+    public List<RowRange> InkedBands()
+    {
+        List<RowRange> bands = [];
+        int start = -1;
+        for (int y = 0; y <= Height; y++)
+        {
+            bool inked = y < Height && Row(y).IndexOfAnyExcept((byte)0) >= 0;
+            if (inked && start < 0) start = y;
+            if (inked || start < 0) continue;
+            bands.Add(new RowRange(start, y - start));
+            start = -1;
+        }
+        return bands;
+    }
+
+    /// <summary>A copy of some of the rows, at full width.</summary>
+    public MonoBitmap Rows(RowRange rows)
+    {
+        if (rows.First < 0 || rows.Count <= 0 || rows.First + rows.Count > Height)
+            throw new ArgumentOutOfRangeException(nameof(rows), "The rows must lie inside the bitmap.");
+        MonoBitmap copy = new(Width, rows.Count);
+        Bits.AsSpan(rows.First * Stride, rows.Count * Stride).CopyTo(copy.Bits);
+        return copy;
+    }
+
     /// <summary>A bitmap with every pixel set.</summary>
     public static MonoBitmap Solid(int width, int height)
     {

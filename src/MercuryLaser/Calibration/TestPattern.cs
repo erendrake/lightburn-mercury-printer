@@ -61,8 +61,11 @@ public static class TestPattern
         }
 
         (double widthMm, double heightMm) = Size(settings);
-        JobWriter job = new(settings.Dpi, "MercuryTest", pens);
+        JobWriter job = new(settings.Dpi, "MercuryTest", pens, JobOptions.For(settings.EngraveOrder));
 
+        // Front to back: the front row of squares first, so smoke drifts over squares still to come.
+        if (settings.EngraveOrder == EngraveOrder.FrontToBack)
+            fills = [.. fills.OrderByDescending(f => f.Ymm).ThenBy(f => f.Pen)];
         foreach ((int pen, double xMm, double yMm) in fills)
             job.FillRect(pen, Px(settings.OriginXmm + xMm), Px(settings.OriginYmm + yMm), cell, cell);
         foreach ((int pen, double xMm, double yMm) in outlines)

@@ -2,7 +2,7 @@
 
 Written 2026-12-17 at the end of a brainstorming and disassembly session.
 
-**Status, 2026-12-18:** steps 1 to 4 are built (decisions D59). Pictures are
+**Status, 2026-12-18:** steps 1 to 4 are built (decisions D64). Pictures are
 engraved as dots, or as depth in Grayscale through 3D mode. Dad made the captures
 section 4 asked for; `job-format.md` section 6 has what they show, and it
 **replaces section 4 where they differ**: the gray is not cut into 15 steps, it
@@ -224,7 +224,7 @@ In the order I would build it. Each step has its own tests and is useful alone.
   CLAUDE.md's "look at it" check cannot be done. Show depth as gray in the
   picture.
 - Update `job-format.md` with the 3D mode section and honest markers, and add a
-  decision (next free number is D60; D59 is the dithered pictures).
+  decision (D64 covers both).
 
 ### Step 5: on the laser (only when Chris asks, CLAUDE.md rule 1)
 

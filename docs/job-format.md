@@ -61,8 +61,10 @@ ESC%NUntitled-1 ESC IN; VS500;FS50; (x16) RS65535;PIAuto;IP0,0,2032,2032;SC0,500
 - `VS` = speed, `FS` = power. Driver UI speed 50.0 gives `VS500`, power 50 gives
   `FS50`, so speed is in 0.1% steps and power in whole percent. [verified for the
   default values only]
-- `RS65535` with default settings. It is a per-pen bit mask; most likely the "air
-  assist (raster)" checkbox. [inferred]
+- `RS65535` with default settings. It is the sum of `2^(pen-1)` over the pens with
+  "air while engraving" on [code, from the driver's header writer at 0x410c5f].
+  Ours writes it from `PenWork.AirWhileEngraving` (default all on). Whether the
+  laser obeys it is open until experiment 7.
 - `PIAuto;` when PPI is on Auto. `PI<number>;` for a PPI between 30 and 1500.
   [code for the numeric form]
 
@@ -132,6 +134,12 @@ Bitmap rules:
   in each byte reversed, followed by a negative `PR`.
 - Blank bands are skipped with one combined move, for example `PR120,501;` in
   place of `PR0,1;`, which also shifts X to the next band's row start.
+- Rows go from the back of the table to the front: Y grows by one each row.
+  That is all the old driver does. With `engraveOrder` set to `frontToBack`
+  we send the rows bottom up instead, stepping `PR0,-1;` (and a negative Y
+  across blank bands), so smoke blown to the back drifts over wood still to be
+  engraved. [code, not run on the laser: a backward Y step inside raster mode
+  has never been seen in a real job]
 - A row is as wide as its own content plus padding. In the capture that gives
   five widths (576, 832, 1600, 1792 and 1856 px), one per band of the drawing.
 
@@ -199,7 +207,7 @@ byte  = level * FS / 100                     rounded down; FS = the pen's power
   area gets a sloped edge inside its outline: bytes 19, 39, 59, 79 over the
   first four pixels, then 100 (at power 50). It did not swap burned and unburned.
 
-`JobWriter.EngraveDepth` with `ImageRasterizer.DrawDepth` makes both 3D captures
+`JobWriter.EngraveGray` with `ImageRasterizer.DrawDepth` makes both 3D captures
 from the PNG, byte for byte from the header to `ESC %E;` (`CapturedDepthJobTests`).
 
 ## 7. Vector section
@@ -274,7 +282,7 @@ drawing:
 | Unused pens in the header | defaults, `VS500;FS50;` | `VS500;FS0;` (zero power) |
 | End-of-job park | to the page's right edge, top (`PR4001,-248;` in the capture) | 10 mm right of the work, top, if `parkTopRight` is on |
 | PPI | Auto or a number | always `PIAuto;` |
-| `RS` | from checkboxes | always `RS65535;` |
+| `RS` | from checkboxes | from `PenWork.AirWhileEngraving`, default all on (`RS65535;`) |
 
 **What the capture cannot tell us**, because it does not contain it:
 
@@ -282,6 +290,7 @@ drawing:
 |---|---|---|
 | Several engrave pens | `SP<n>;` between rows, one pen's area after another | driver code. Ran on the laser 2026-12-08: 6 and then 15 engrave pens in one job, and the squares differed |
 | Passes on engraving | the same area is sent again, row by row | our choice. Not run on the laser |
+| Rows from the front edge back (`frontToBack`) | `PR0,-1;` between rows; areas of all pens sorted front edge first, each one finished before the next | our choice (D60). Not run on the laser |
 | A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code. Not run on the laser |
 | Pen settings other than speed 50, power 50 | `VS` = speed x 10, `FS` = power | driver UI defaults only. Ran on the laser 2026-12-08 with speeds 1 to 100 and powers 10 to 100: harder settings burned harder. That the units are exactly 0.1% and 1% is not measured |
 
@@ -295,10 +304,96 @@ drawing:
    with different settings came out different, and the order was as expected.
 3. `VS` / `FS` values other than the defaults: they work (item 2). Whether the
    units are exactly 0.1% and 1% has not been measured.
-4. Meaning of `RS`.
+4. Whether the laser obeys `RS` (the mask is known from the driver code; experiment 7 tests it).
 5. The vector-only start sequence (section 7, second form).
 6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
 7. DPIs other than 500.
 8. 3D mode on the laser: whether it is accepted, whether the bytes are absolute
    or relative to `FS`, and how deep a level burns.
 9. Whether one job can switch between `ESC %A;` and `ESC %D;`. We never do.
+
+## 12. Experimental forms
+
+Row forms for the fill experiments, chosen with `JobOptions` (in
+`src/MercuryLaser/Machine`). Each one defaults to the old driver's form, so a job
+written with default options is the same, byte for byte, as before
+(`CapturedJobTests`). They only change engraved areas, never cuts.
+
+Markers used only in this table:
+
+- **[verified form]** every command it writes is a form seen in the capture
+- **[code-shaped]** built from forms in the capture, in an order the capture does not show
+- **[code formula]** the driver's own formula with one factor added
+- **[guess]** a natural form; how the driver does it is not traced
+- **[not run]** no job using it has run on the laser
+
+| Option | Default | What changes | Marker |
+|---|---|---|---|
+| `OneDirection` | off | Every row runs left to right. After a row's `PR<w>,0;` the head comes back and down in one move, laser off, `PR-<w>,<step>;` for rows of the same width (in general `PR<next row start - x>,<dy>;`). After an area's last row there is no return move: the head stays at that row's right end. | [code-shaped: the combined move `PR120,501;` is verified in the capture] [not run] |
+| `RowStep` | 1 | 2 or 4 sends rows 0, step, 2 x step, ... of the picture, each at full detail along X, with `PR0,<step>;` between them. Anything else is refused. | [verified form: moves of more than one row are the capture's blank-band skip] [not run] |
+| `BottomUp` | off | The same rows as top down (with the same `RowStep`), sent last to first, with `PR0,-<step>;` between them. The driver's INI lists `DIR_BU`, but how it writes it is not traced. If the laser refuses a negative row step the area may come out squashed. This is also the form `frontToBack` (D60) sends inside each fill, through `JobOptions.For(EngraveOrder)`; experiment 17 tries it. | [guess] [not run] |
+| `AirMask` | 65535 | The `RS` value in the header, from each pen's `PenWork.AirWhileEngraving` (the sum of `2^(pen-1)` over pens with air on; unused pens keep their bit). Experiment 7 sends 0, 65535 and 65533. Only the header changes. | [code: the driver's header writer at `0x410c5f`] [not run: whether the laser obeys it is what experiment 7 asks] |
+| `RunUpScale` | 1.0 | Padding bytes on each side of a row = `max(1, round(bytes x scale))`, with `bytes` from the run-up formula in section 6. Halves round to even (.NET `Math.Round`): 18 bytes at 0.25 gives 4. 0.25 to 1.0; anything else is refused. The row's burning pixels stay where they were; only the blank margin shrinks, and the X offset keeps the full 24 mm, so rows stay on the table. Below 1.0 the run-up can be shorter than the driver's `LEN_MIN` of 3 mm, which the driver never sends. | [code formula] [not run] |
+
+Options combine. With `OneDirection` and `BottomUp` the return is `PR-<w>,-<step>;`.
+
+Both decoders (`tests/MercuryLaser.Tests/Support/JobDecoder.cs` and
+`tools/render_job.py`) read these forms without special cases: only the `PR`
+straight after a row belongs to the row, and every other relative move is travel.
+
+### Probe forms
+
+Forms for the "only when Chris asks" experiments (18 to 22): commands the old
+driver never sends, or a start the bed check cannot protect. Like the row forms,
+each is off unless asked for, so a default job is unchanged. Every coordinate is
+in pixels at the job DPI, machine X as usual unless the job starts relative.
+
+| Form | How it is asked for | What it writes | Marker |
+|---|---|---|---|
+| Relative start | `JobOptions.RelativeStart` | Line work only. The cut-only start of section 7 with `PU;PR<x>,<y>;` in place of `PU;PA<X>,<Y>;`, so `PU;PR<x>,<y>;SP<pen>;ESC %E;SP<pen>;PR;` after the usual `ESC *t...` setup. x, y are the page position measured from wherever the head is, with no machine X offset. No end-of-job park (`PU;PG;`), since where the top of the table is, relative to the head, is not known. Fill work, a park, and shape probes are refused. Whether the laser homes before the job, wiping out the start, is the main unknown. Only `PU;PR%d,%d;` itself is in the driver for this start, and "no machine X offset" is attested only for the raster form (`PR<x-1>,<y>`); the device setup and `SP;ESC %E;SP;PR;` around it, and its arguments carrying no offset, are inferred from the absolute cut-only form. | [code: the driver's start switch at `0x41109f` and the cut-only pair `PU;PA%d,%d;` / `PU;PR%d,%d;` at `0x4114bd` / `0x411473`; the surrounding bytes inferred] [not run] |
+| A 17th pen | `JobOptions.ExtraHeaderPens` | Extra `VS<speed>;FS<power>;` pairs straight after the usual 16, before `RS`. With one extra pair `SP17;` is accepted; without it, pen 17 is refused. The driver's `PENMAX` is 16 everywhere. | [guess] [not run] |
+| Settings sent again partway | `JobWriter.RedefinePens` | In the line part only: `PU;` then one `VS;FS;` pair or a full block of 16. The next cut or probe sends `SP<pen>;` again, even for the pen already selected. The driver only writes pairs in the header. Not `ESC IN;`, which starts a job. | [guess] [not run] |
+| Shape probes | `JobWriter.Probe` | Travel there with the laser off (`PR;PU<dx>,<dy>;`), `SP<pen>;` if the pen changes, then one shape, size r: `PD;CI<r>;` (circle round the head), `PD;AA<X+r>,<Y>,90;` (quarter arc, absolute centre), `PD;AR<r>,0,90;` (the same arc, centre measured from the head), `EA<X+r>,<Y+r>;` and `ER<r>,<r>;` (square outlines, no `PD` first), `PD;EW<r>,0,90;` (quarter wedge), `PD;BZ<X>,<Y-k>,<X+r-k>,<Y-r>,<X+r>,<Y-r>;` and `PD;BR0,-k,r-k,-r,r,-r;` (a quarter circle as one cubic curve, k = round(0.5523 r)). Then `PU;PA<X>,<Y>;PR;`: where the laser leaves the head after a shape is not known (HP-GL's `CI` returns to the centre, the arcs do not), so the head goes back to the start with an absolute move and relative moves resume. That return is itself unseen: in the capture and in the driver's cut-only start, `PA` only comes before `ESC %E`. If the laser ignores it, everything after the probe, the park included, is offset by wherever the shape left the head. Each shape stays within r of the start on each axis if drawn as HP-GL defines (the square corners and arc ends are r x 1.41 away); an arc drawn wrong can reach 2r to the right. The Mercury's command table in the driver has none of these. | [guess] [not run] |
+
+After a probe, both decoders need a `PA` before the next relative move or row
+and treat anything else as malformed (`JobDecoder` throws, `tools/render_job.py`
+counts it as bad). Otherwise these forms are not bad: `render_job.py` lists them
+under "experimental" in its summary (each probe, header pairs other than 16,
+pairs sent after the header, a first move that is a `PR`), and draws each probe
+as a ringed cross where it was sent, since what the laser draws for it is
+unknown. `JobDecoder` records them in `DecodedJob.Probes`,
+`DecodedJob.Redefinitions` and `DecodedJob.StartsRelative`, and counts every
+header pair in `DecodedJob.Pens`.
+
+### Gray rows (3D mode)
+
+Experiments 23 (a gray ramp) and 25 (the stamp) send these with
+`JobWriter.EngraveGray`, as Grayscale pictures do. The form is the old driver's, from
+captured jobs: section 6, "3D and stamp mode". It has not run on the laser. What is
+ours on top of it:
+
+| Part | What we write | Marker |
+|---|---|---|
+| `JobOptions` with gray rows | `OneDirection`, `RowStep` and `BottomUp` apply the same way. `RunUpScale` scales the padding in pixels, never below 8 | [guess] [not run] |
+| Row length | A row over 65,535 bytes is refused, the most the 2-byte length can say. What length the firmware accepts is unknown | [our choice] |
+| Mixing | A job holds gray rows or black-and-white rows, not both. The first fill call fixes which, even when its picture is blank and sends no rows | [our choice] |
+
+Both decoders treat rows after `ESC %D;` as gray (`DecodedRow.Gray` in
+`JobDecoder`); `tools/render_job.py` lists them under "experimental" with the levels
+it saw and draws them in shades of gray, darker for a higher level.
+
+### Stamp shoulder (experiment 25, step 2)
+
+Step 2 of the stamp test sends gray rows (above) made by `StampShoulder.Burn`
+from the standing picture (text and oval ring). Step 1 sends the same picture,
+inverted, as ordinary black and white rows, a form that has run.
+
+| Part | What we write | Marker |
+|---|---|---|
+| Levels | Standing pixels 0. Each background pixel gets one of the driver's 16 steps by its distance to the nearest standing pixel (a 3-4 chamfer distance): rising evenly from 0 to 15 across the shoulder (step = round(15 x d / width), d in pixels), 15 beyond it. Bytes from `MercuryMachine.GrayLevel` at the pen's power | [our choice: the driver's own stamp mode slopes over 4 pixels, inside the burned edge (section 6)] [not run] |
+| Shoulder width | depth / tan(angle), in pixels, rounded, at least 1. 45 degrees and 1 mm at 500 DPI is 20 px | [guess: the spec's formula, not the driver's] [not run] |
+| Depth | Sets only the shoulder width, never the power. How deep the laser burns at a level is not known | [our choice] |
+| Ring | Diagonal distances are about 6% short with the 3-4 chamfer, so the ring and shoulder are slightly thinner on diagonals | [our choice] |
+
+The captured stamp job (section 6) shows `ESC %D;`, not `ESC %S;`, and a narrower slope
+than this one.

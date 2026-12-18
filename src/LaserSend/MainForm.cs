@@ -2,7 +2,9 @@ using System.Drawing;
 using System.Windows.Forms;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
+using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
+using MercuryLaser.Release;
 using MercuryLaser.Sending;
 using Timer = System.Windows.Forms.Timer;
 
@@ -23,6 +25,9 @@ namespace LaserSend;
 /// with LightBurn's own picture under it. Anything skipped or changed in the drawing shows
 /// in an amber strip. Before sending, one question covers whatever needs a second thought
 /// (<see cref="SendConcerns"/>), and every send is written to a log (<see cref="SendLog"/>).
+///
+/// A LightBurn file with more than one page shows a Page list in the bar. It starts on the
+/// page LightBurn was showing when the file was saved, and only the chosen page is sent.
 ///
 /// While following, it also checks that the machine set up in LightBurn matches the
 /// laser. If it does not, a red strip says so and Send asks before going ahead. If more
@@ -61,10 +66,16 @@ internal sealed class MainForm : Form
         Text = "Open LightBurn file...", AutoSize = true, Padding = new Padding(10, 3, 10, 3), Font = Theme.BoldFont,
     };
     private readonly Button _settings = new() { Text = "Settings...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
+    private readonly Button _experiments = new() { Text = "Experiments...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
     private readonly CheckBox _follow = new() { Text = "Follow LightBurn", AutoSize = true, Margin = new Padding(16, 9, 0, 0) };
     private readonly Label _fileLabel = new()
     {
         Text = "No file open", AutoSize = true, Margin = new Padding(20, 11, 0, 0), Font = Theme.BoldFont, UseMnemonic = false,
+    };
+    private readonly Label _pageLabel = new() { Text = "Page:", AutoSize = true, Margin = new Padding(20, 11, 0, 0), Visible = false };
+    private readonly ComboBox _page = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList, Width = 220, Margin = new Padding(6, 7, 0, 0), Visible = false,
     };
     private readonly Panel _barEdge = new() { Dock = DockStyle.Top, Height = 1 };
 
@@ -81,6 +92,9 @@ internal sealed class MainForm : Form
 
     /// <summary>Ready, sending, sent or not sent. Always there, just above the Send button.</summary>
     private readonly MessageStrip _status = new(DockStyle.Bottom, MessageStrip.OneLine, hideWhenEmpty: false);
+
+    /// <summary>Says a newer Laser Send is ready. A strip of its own, so it never covers what happened to a job.</summary>
+    private readonly MessageStrip _updateNote = new(DockStyle.Bottom, MessageStrip.OneLine, hideWhenEmpty: true);
 
     // ---- the body ----
     private readonly PenListView _pens = new() { Dock = DockStyle.Fill };
@@ -120,20 +134,27 @@ internal sealed class MainForm : Form
     private bool _jobReady;                 // a file is loaded and converted without trouble
     private bool _sending;                  // a job is on its way to the laser
     private string? _blockReason;           // why nothing may be sent right now, if so
-    private string? _notReadyReason;        // what is missing from the settings before anything can be sent
+    private string? _notReadyStatus;        // what is missing from the settings before anything can be sent
     private string? _setupProblem;          // what is wrong with LightBurn's machine, if anything is
     private bool _unsavedChanges;           // LightBurn has changes to the drawing that are not in the file
+    private bool _fillingPageList;          // we are filling the page list ourselves, not the person choosing
+    private int? _chosenPage;               // the page the person chose, counting from 0; null means LightBurn's page
+    private int _chosenWhileSavedOn;        // the page LightBurn was showing at the save, when the choice was made
     private readonly SendLog _sendLog = new(SendLog.DefaultFolder);
     private readonly ActivityLog _activity = new(ActivityLog.DefaultPath);
+    private readonly UpdateCheck _updates;
+    private readonly JobSendRunner _sender;
 
     public MainForm(string? initialFile)
     {
+        _sender = new JobSendRunner(_sendLog, _activity, this);
         _follower = new LightBurnFollower(_lightBurnApi, LightBurnWindows.Count);
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = ApplicationName;
+        _updates = new UpdateCheck(_activity);
+        Text = $"{ApplicationName} {AppVersion.Of(typeof(MainForm).Assembly)}";
         Icon = LoadIcon() ?? Icon;
         Font = Theme.BodyFont;
         ClientSize = new Size(1200, 800);
@@ -146,8 +167,11 @@ internal sealed class MainForm : Form
         FlowLayoutPanel bar = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(OuterMargin - 4, 10, OuterMargin, 10) };
         bar.Controls.Add(_open);
         bar.Controls.Add(_settings);
+        bar.Controls.Add(_experiments);
         bar.Controls.Add(_follow);
         bar.Controls.Add(_fileLabel);
+        bar.Controls.Add(_pageLabel);
+        bar.Controls.Add(_page);
 
         // The pictures sit on a white card with an edge, like a sheet of paper. From the top:
         // a heading, the job on the laser's table, then LightBurn's own picture and its caption.
@@ -172,7 +196,7 @@ internal sealed class MainForm : Form
 
         // Everything under the bar sits inside a margin, so nothing touches the window's edge.
         // Docked controls claim their edges in reverse order of adding: the Send button
-        // along the bottom, the status line above it, the three message strips at the top
+        // along the bottom, the status line and the update note above it, the three message strips at the top
         // (the machine warning first, then LightBurn, then things to check in the drawing),
         // the pictures on the right, the details under the list. The pen list fills what is left.
         Panel body = new() { Dock = DockStyle.Fill, Padding = new Padding(OuterMargin, PanelGap, OuterMargin, OuterMargin) };
@@ -182,6 +206,7 @@ internal sealed class MainForm : Form
         body.Controls.Add(_warningNote);
         body.Controls.Add(_lightBurnNote);
         body.Controls.Add(_setupNote);
+        body.Controls.Add(_updateNote);
         body.Controls.Add(_status);
         body.Controls.Add(sendHolder);
 
@@ -195,8 +220,10 @@ internal sealed class MainForm : Form
 
         _open.Click += (_, _) => ChooseFile();
         _settings.Click += (_, _) => OpenSettings();
+        _experiments.Click += (_, _) => OpenExperiments();
         _send.Click += async (_, _) => await SendAsync();
         _follow.CheckedChanged += async (_, _) => await FollowBoxChangedAsync();
+        _page.SelectedIndexChanged += (_, _) => PageChosen();
         _followTimer.Tick += async (_, _) => await AskLightBurnAsync();
         DragEnter += (_, e) =>
         {
@@ -208,16 +235,33 @@ internal sealed class MainForm : Form
         };
         Shown += async (_, _) =>
         {
-            _activity.Write($"Laser Send started, version {Application.ProductVersion}.");
+            _activity.Write($"Laser Send started, version {AppVersion.Of(typeof(MainForm).Assembly)}.");
+            _ = LookForUpdateAsync();   // on the side: opening a file must not wait for it
             if (initialFile is not null) OpenByHand(initialFile);
             else if (_state.FollowLightBurn && _state.LightBurnSecret is not null) await StartFollowingAsync();
         };
-        FormClosed += (_, _) =>
+        FormClosing += (_, e) =>
+        {
+            if (!_sending) return;
+            e.Cancel = true;            // closing would cut the job off, and the laser could get half of it
+            ShowStatus("Wait until the job has gone to the laser, then close this window.", MessageKind.Warning);
+        };
+        FormClosed += (_, e) =>
         {
             _followTimer.Dispose();
             _lightBurnApi.Dispose();
             _thumbnail.Image?.Dispose();
+            // Not when Windows is shutting down: it could stop the updater halfway. Next time, then.
+            if (e.CloseReason != CloseReason.WindowsShutDown) _updates.ApplyAfterExit();
         };
+    }
+
+    /// <summary>Gets a newer Laser Send if there is one, and says so. It is installed when the window closes.</summary>
+    private async Task LookForUpdateAsync()
+    {
+        string? version = await _updates.DownloadNewerAsync();
+        if (version is null || IsDisposed) return;
+        _updateNote.ShowMessage($"A newer Laser Send ({version}) is ready. It will be installed when you close this window.", MessageKind.Good);
     }
 
     /// <summary>Lets the picture grow with the window: a share of the width, within limits.</summary>
@@ -261,6 +305,7 @@ internal sealed class MainForm : Form
 
     private void Open(string path)
     {
+        if (!string.Equals(path, _path, StringComparison.OrdinalIgnoreCase)) _chosenPage = null;
         _path = path;
         _fileLabel.Text = Path.GetFileName(path);
         _state.LastFolder = Path.GetDirectoryName(Path.GetFullPath(path));
@@ -280,8 +325,8 @@ internal sealed class MainForm : Form
             _loadedFileTime = File.GetLastWriteTimeUtc(_path);
             LaserSettings settings = LaserSettings.Load(null);
             _state.ApplyTo(settings);           // where the laser is and the bed size, if set on the Settings page
-            LaserJob job = DrawingConverter.ConvertFile(settings, _path, SavedUnits());
-            _notReadyReason = JobSender.WhyNotReady(settings);
+            LaserJob job = ConvertChosenPage(settings, _path);
+            _notReadyStatus = SendReadiness.NotReadyStatus(settings);
             ShowJob(job);
             return (settings, job);
         }
@@ -290,6 +335,56 @@ internal sealed class MainForm : Form
             ShowProblem(e.Message);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Converts the page the person chose, or the page LightBurn was showing at the save if they
+    /// chose none. A choice is dropped when it no longer fits the file: that page is gone, or the
+    /// file was saved again from another page in LightBurn, which then is the page meant.
+    /// </summary>
+    private LaserJob ConvertChosenPage(LaserSettings settings, string path)
+    {
+        if (_chosenPage is int page)
+        {
+            try
+            {
+                LaserJob chosen = DrawingConverter.ConvertFile(settings, path, SavedUnits(), page);
+                if (chosen.Pages?.Saved == _chosenWhileSavedOn) return chosen;
+            }
+            catch (PageNotFoundException)
+            {
+                // that page was deleted in LightBurn: go back to LightBurn's page, below
+            }
+            _chosenPage = null;
+        }
+        return DrawingConverter.ConvertFile(settings, path, SavedUnits());
+    }
+
+    /// <summary>The person picked a page from the list: show that page's job.</summary>
+    private void PageChosen()
+    {
+        if (_fillingPageList || _page.SelectedIndex < 0) return;
+        if (_page.Tag is not DrawingPages pages || _page.SelectedIndex == pages.Sent) return;
+        _chosenPage = _page.SelectedIndex;
+        _chosenWhileSavedOn = pages.Saved;
+        Prepare();
+    }
+
+    /// <summary>Fills the page list for a file with several pages, or hides it.</summary>
+    private void ShowPages(DrawingPages? pages)
+    {
+        _fillingPageList = true;
+        _page.Tag = pages;
+        _page.BeginUpdate();
+        _page.Items.Clear();
+        if (pages is not null)
+        {
+            foreach (string name in pages.Names) _page.Items.Add(name);
+            _page.SelectedIndex = pages.Sent;
+        }
+        _page.EndUpdate();
+        _pageLabel.Visible = _page.Visible = pages is not null;
+        _fillingPageList = false;
     }
 
     /// <summary>The units LightBurn last said it uses, or null if it never said.</summary>
@@ -319,11 +414,12 @@ internal sealed class MainForm : Form
 
         _jobPicture.ShowPicture(job.Picture);
         ShowThumbnail(job.Thumbnail);
+        ShowPages(job.Pages);
         _preview.Visible = true;
         _jobReady = true;
         UpdateSendButton();
         if (_blockReason is not null) ShowStatus(BlockedStatus, MessageKind.Error);
-        else if (_notReadyReason is not null) ShowStatus($"Not ready to send. {_notReadyReason} Click Settings.", MessageKind.Warning);
+        else if (_notReadyStatus is not null) ShowStatus(_notReadyStatus, MessageKind.Warning);
         else ShowStatus("Ready. Check the list, then click Send to laser.", MessageKind.Ready);
     }
 
@@ -336,6 +432,7 @@ internal sealed class MainForm : Form
         _warningNote.ShowMessage("", MessageKind.Warning);
         _jobPicture.ShowPicture(null);
         ShowThumbnail(null);
+        if (_chosenPage is null) ShowPages(null);       // after a chosen page fails, the list stays, to choose another
         _preview.Visible = false;
         _jobReady = false;
         UpdateSendButton();
@@ -388,40 +485,18 @@ internal sealed class MainForm : Form
             _sendLog.SentJustNow(job.Bytes, SendConcerns.JustSentWindow));
         if (concerns.Count > 0 && !Confirm(SendConcerns.Question(concerns))) return;
 
-        string target = $"{settings.Host} ({JobSender.Describe(settings)})";
-
         _sending = true;
         UpdateSendButton();
         _open.Enabled = false;
         _settings.Enabled = false;
-        ShowStatus("Sending...", MessageKind.Neutral);
-        _activity.Write($"Sending {Path.GetFileName(path)}, {job.Bytes.Length:N0} bytes, to {target}.");
-        DateTime started = DateTime.Now;
-
-        // A try that failed and is about to be repeated: say so, and write down why.
-        void Report(SendProgress progress)
-        {
-            _activity.Write(progress.Message, progress.Detail);
-            if (!IsDisposed) BeginInvoke(() => ShowStatus(progress.Message, MessageKind.Warning));
-        }
+        _experiments.Enabled = false;
+        _page.Enabled = false;
+        // The diary names the page sent from a file with more than one (D59).
+        string page = job.Pages is DrawingPages pages ? $" ({pages.Describe()})" : "";
 
         try
         {
-            SendOutcome outcome = await Task.Run(() => JobSender.Send(settings, job.Bytes, Report));
-            string tries = outcome.Tries > 1 ? $" on try {outcome.Tries}" : "";
-            _sendLog.Record(path, job.Bytes, job.Report, target, sent: true, "Sent", outcome.Tries, outcome.Took.TotalSeconds);
-            _activity.Write($"Sent{tries}, in {outcome.Took.TotalSeconds:0.0} seconds.");
-            ShowStatus($"Sent at {DateTime.Now:t}{tries}. Press Start on the laser.", MessageKind.Good);
-        }
-        catch (Exception e)
-        {
-            // The message is ours and written for the person. The system's own wording goes to the logs.
-            SendFailedException? failure = e as SendFailedException;
-            string detail = failure?.Detail ?? e.GetType().Name;
-            double seconds = (DateTime.Now - started).TotalSeconds;
-            _sendLog.Record(path, job.Bytes, job.Report, target, sent: false, e.Message, failure?.Tries ?? 1, seconds, detail);
-            _activity.Write("Not sent: " + e.Message, detail);
-            ShowStatus("Not sent: " + e.Message, MessageKind.Error);
+            await _sender.SendAsync(settings, job, Path.GetFileName(path) + page, ShowStatus, logFile: path);
         }
         finally
         {
@@ -429,6 +504,8 @@ internal sealed class MainForm : Form
             UpdateSendButton();
             _open.Enabled = true;
             _settings.Enabled = true;
+            _experiments.Enabled = true;
+            _page.Enabled = true;
         }
     }
 
@@ -449,13 +526,15 @@ internal sealed class MainForm : Form
         else Prepare();                         // read again with the new settings: Ready, or what is still missing
     }
 
-    /// <summary>Asks a yes-or-no question about sending. No is the default, so sending is always on purpose.</summary>
-    private bool Confirm(string question)
+    /// <summary>Shows the Experiments window: step-by-step test jobs, each with its own Send button.</summary>
+    private void OpenExperiments()
     {
-        DialogResult answer = MessageBox.Show(this, question, ApplicationName,
-            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-        return answer == DialogResult.Yes;
+        using ExperimentsForm experiments = new(_state, _sendLog, _activity) { Icon = Icon };
+        experiments.ShowDialog(this);
     }
+
+    /// <summary>Asks a yes-or-no question about sending. No is the default, so sending is always on purpose.</summary>
+    private bool Confirm(string question) => SendQuestion.Ask(this, question);
 
     // ---- following LightBurn ----
 
@@ -636,7 +715,7 @@ internal sealed class MainForm : Form
     /// </summary>
     private void UpdateSendButton()
     {
-        bool enabled = _jobReady && !_sending && _blockReason is null && _notReadyReason is null;
+        bool enabled = _jobReady && !_sending && _blockReason is null && _notReadyStatus is null;
         _send.Enabled = enabled;
         _send.BackColor = enabled ? Theme.SendBack : Theme.SendDisabledBack;
         _send.ForeColor = enabled ? Theme.SendText : Theme.SendDisabledText;
@@ -662,6 +741,7 @@ internal sealed class MainForm : Form
         _setupNote.Recolor();
         _lightBurnNote.Recolor();
         _status.Recolor();
+        _updateNote.Recolor();
         UpdateSendButton();
     }
 

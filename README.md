@@ -11,10 +11,18 @@ Nothing here has run on the real laser yet.
 - The job format was decoded from the 32-bit driver. Our writer reproduces one
   real job captured from that driver byte for byte.
 - The LightBurn reader was checked against real files from LightBurn 0.9 to 2.2.
-- About 800 unit tests pass under `dotnet test`, on a Mac and on Windows.
+- About 1240 unit tests pass under `dotnet test`, on a Mac and on Windows.
   CI (`.github/workflows/ci.yml`) runs them on Windows for every pull request.
 - "Follow LightBurn" uses LightBurn 2.2's local API. Following a file and
   reading the device's size have been seen working on one PC.
+
+## Install
+
+Download `MercuryLaserSend-win-Setup.exe` from the newest
+[release](https://github.com/erendrake/lightburn-mercury-printer/releases) and run it.
+It needs no administrator, and from then on Laser Send keeps itself up to date. It is
+not signed, so Windows may ask once: More info, then Run anyway. Every merge to `main`
+that changes code is released this way (`docs/decisions.md`, D63).
 
 ## Layout
 

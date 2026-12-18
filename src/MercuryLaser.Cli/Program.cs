@@ -4,9 +4,11 @@ using System.Xml;
 using MercuryLaser.Calibration;
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
+using MercuryLaser.Experiments;
 using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Machine;
+using MercuryLaser.Release;
 using MercuryLaser.Sending;
 
 namespace MercuryLaser.Cli;
@@ -18,11 +20,16 @@ namespace MercuryLaser.Cli;
 ///   mercury make --send          the same, then send it to the laser
 ///   mercury convert FILE         turn a LightBurn project (.lbrn2) or an XPS printout (.oxps) into a job
 ///   mercury convert FILE --send
+///   mercury convert FILE --page 2  send page 2 of a LightBurn file with several pages
+///                                (without it, the page showing when the file was saved)
 ///   mercury send FILE.prn        send any existing job file as-is
+///   mercury experiment list | <n> [<step>]   write the job files of an experiment (never sends)
 ///   mercury lightburn            show which file LightBurn has open and whether its machine is set up right
 ///                                (asks LightBurn for permission the first time)
+///   mercury --version            print the version
 ///
 /// Options:  --config pattern.json   -o output.prn
+///           --front-to-back          engrave from the front of the table to the back (with the airflow)
 ///
 /// Without --config, the laser's address, queue name and send method come from the
 /// window's Settings page if they were set there on this computer.
@@ -33,10 +40,13 @@ public static class Program
 {
     private const string Usage = """
         Usage:
-          mercury make [--send] [--config pattern.json] [-o test-pattern.prn]
-          mercury convert <file.lbrn2 | file.oxps> [--send] [--config pattern.json] [-o job.prn]
+          mercury make [--send] [--front-to-back] [--config pattern.json] [-o test-pattern.prn]
+          mercury convert <file.lbrn2 | file.oxps> [--page N] [--send] [--front-to-back] [--config pattern.json] [-o job.prn]
           mercury send <file.prn> [--config pattern.json]
           mercury lightburn [--config pattern.json]
+          mercury experiment list
+          mercury experiment <n> [<step>] [--config pattern.json] [-o E<n>S<m>.prn]   (writes files only)
+          mercury --version
         """;
 
     public static int Main(string[] args)
@@ -64,6 +74,10 @@ public static class Program
 
         switch (command)
         {
+            case "--version" or "version":
+                Console.WriteLine($"mercury {AppVersion.Of(typeof(Program).Assembly)}");
+                return 0;
+
             case "make":
             {
                 LaserSettings settings = LoadSettings(args);
@@ -79,7 +93,7 @@ public static class Program
             case "convert" when file is not null:
             {
                 LaserSettings settings = LoadSettings(args);
-                LaserJob job = DrawingConverter.ConvertFile(settings, file);
+                LaserJob job = DrawingConverter.ConvertFile(settings, file, page: PageOption(args));
                 outputPath ??= Path.ChangeExtension(file, ".prn");
                 File.WriteAllBytes(outputPath, job.Bytes);
                 Console.WriteLine(job.Report);
@@ -92,6 +106,25 @@ public static class Program
                 LaserSettings settings = LoadSettings(args);
                 SendAndReport(settings, File.ReadAllBytes(file));
                 return 0;
+            }
+            case "experiment":
+            {
+                if (send)
+                {
+                    Console.WriteLine("Experiments are sent from the Experiments window, not from here.");
+                    return 2;
+                }
+
+                List<string> words = Positionals(args);
+                if (words.Count == 0 || words.Count > 2 || (words[0] == "list" && words.Count > 1))
+                {
+                    Console.WriteLine(Usage);
+                    return 2;
+                }
+
+                ExperimentOverrides overrides = ExperimentOverrides.Load(null);
+                if (words[0] == "list") return ExperimentCommand.List(overrides);
+                return ExperimentCommand.Write(LoadSettings(args), overrides, words[0], words.Count > 1 ? words[1] : null, outputPath);
             }
             case "lightburn":
                 ShowWhatLightBurnHasOpen(LoadSettings(args));
@@ -227,13 +260,38 @@ public static class Program
     /// <summary>
     /// The settings file, with where the laser is taken from the window's Settings page if
     /// that has been filled in on this computer. Naming a file with --config uses that file alone.
+    /// --front-to-back overrides the file's engrave order.
     /// </summary>
     private static LaserSettings LoadSettings(string[] args)
     {
         string? configPath = Option(args, "--config");
         LaserSettings settings = LaserSettings.Load(configPath);
         if (configPath is null) LocalState.Load().ApplyTo(settings);
+        if (args.Contains("--front-to-back")) settings.EngraveOrder = EngraveOrder.FrontToBack;
         return settings;
+    }
+
+    /// <summary>The words after the command that are not options or option values, wherever they stand.</summary>
+    private static List<string> Positionals(string[] args)
+    {
+        List<string> words = new();
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] is "--config" or "-o" or "--page") i++;
+            else if (!args[i].StartsWith('-')) words.Add(args[i]);
+        }
+
+        return words;
+    }
+
+    /// <summary>The --page option as LightBurn numbers its pages (from 1), turned into a count from 0. Null when not given.</summary>
+    private static int? PageOption(string[] args)
+    {
+        if (!args.Contains("--page")) return null;
+        string text = Option(args, "--page") ?? "";
+        if (!int.TryParse(text, out int page) || page < 1)
+            throw new ArgumentException($"--page needs a page number, 1 for the first page. \"{text}\" is not one.");
+        return page - 1;
     }
 
     /// <summary>The value that follows a named option, or null if the option is not there.</summary>

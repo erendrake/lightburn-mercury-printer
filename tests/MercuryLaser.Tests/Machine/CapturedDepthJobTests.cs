@@ -28,10 +28,10 @@ public class CapturedDepthJobTests
         DecodedJob capture = JobDecoder.Decode(real);
         Assert.Equal(new PenSetting(500, power), capture.Pens[0]);
 
-        DepthBitmap levels = new(Ramp.Width, Ramp.Height);
-        ImageRasterizer.DrawDepth(levels, 0, 0, Ramp, Affine.Identity, whiteLevel: 0);
+        GrayBitmap levels = new(Ramp.Width, Ramp.Height);
+        ImageRasterizer.DrawDepth(levels, 0, 0, Ramp, Affine.Identity, whiteLevel: 0, penPower: power);
         JobWriter writer = new(500, capture.Name, capture.Pens);
-        writer.EngraveDepth(1, PictureLeft - XOffset, PictureTop, levels);
+        writer.EngraveGray(1, PictureLeft - XOffset, PictureTop, levels);
 
         // Everything but the final park, which depends on the page in CorelDRAW.
         Assert.Equal(UpToRasterEnd(real), UpToRasterEnd(writer.Finish(parkAtPageX: null)));

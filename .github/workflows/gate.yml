@@ -1,0 +1,103 @@
+# The checks every change has to pass: format, strict build, tests, and a smoke test that
+# turns the test pattern and a real LightBurn file into jobs and decodes them. Pull
+# requests run it from ci.yml; a release runs exactly the same checks from release.yml.
+# Nothing here ever sends to the laser: `make` and `convert` only write .prn files.
+name: Gate
+
+on:
+  workflow_call:
+    outputs:
+      semver:
+        description: The version GitVersion gave this commit
+        value: ${{ jobs.build-and-test.outputs.semver }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DO_NOT_TRACK: 1   # GitVersion sends usage data unless told not to
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  build-and-test:
+    # Windows, because LaserSend is net10.0-windows (Windows Forms) and dad runs on Windows.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      semver: ${{ steps.version.outputs.semver }}
+
+    steps:
+      # The captured-job test compares bytes, so check files out exactly as committed.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # GitVersion works the version out from the whole history
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          # No packages.lock.json in the repo; the project files carry the package versions.
+          cache-dependency-path: '**/*.csproj'
+
+      # What this build is called: X.Y.Z on main, X.Y.Z-PullRequestN.M on a pull request.
+      # The rules are in GitVersion.yml.
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool restore
+          semver=$(dotnet dotnet-gitversion --show-variable SemVer | tr -d '\r\n')
+          echo "Version: $semver"
+          echo "semver=$semver" >> "$GITHUB_OUTPUT"
+
+      - name: Restore
+        run: dotnet restore lightburn-mercury.slnx
+
+      - name: Lint (dotnet format)
+        run: dotnet format lightburn-mercury.slnx --verify-no-changes --no-restore
+
+      # EnforceCodeStyleInBuild (Directory.Build.props) makes the .editorconfig warning rules
+      # part of the build, so -warnaserror is the style and analyzer gate.
+      - name: Build (warnings are errors)
+        env:
+          VERSION: ${{ steps.version.outputs.semver }}
+        shell: bash
+        run: dotnet build lightburn-mercury.slnx -c Release --no-restore -warnaserror -p:Version="$VERSION"
+
+      - name: Test
+        run: >
+          dotnet test lightburn-mercury.slnx -c Release --no-build
+          --logger "trx;LogFileName=results.trx" --results-directory TestResults
+
+      - name: Smoke test (convert, then decode with tools/render_job.py)
+        env:
+          VERSION: ${{ steps.version.outputs.semver }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mercury="dotnet $PWD/src/MercuryLaser.Cli/bin/Release/net10.0/mercury.dll"
+          mkdir -p smoke && cp lightburnTestFiles/SimpleShaleTestFile.lbrn2 smoke/ && cd smoke
+          # The program must say the version this build was given.
+          [ "$($mercury --version | tr -d '\r')" = "mercury $VERSION" ]
+          $mercury make
+          $mercury convert SimpleShaleTestFile.lbrn2
+          for prn in test-pattern.prn SimpleShaleTestFile.prn; do
+            summary=$(python ../tools/render_job.py "$prn" | head -1)
+            echo "$prn: $summary"
+            grep -q ' bad 0 ' <<< "$summary" || { echo "::error::$prn decoded with bad rows: $summary"; exit 1; }
+          done
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
+          if-no-files-found: ignore
+          retention-days: 14

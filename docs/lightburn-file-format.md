@@ -50,11 +50,17 @@ XML. One root element, then settings, layers, and shapes as siblings.
   - The `Thumbnail` shows only the current page.
   - Copies on another page share point lists by `VertID` / `PrimID` like any
     other copy.
-  Our reader reads every page's shapes into the layers together, so a file
-  with more than one page is refused (decisions D40, D47). The page count is
+  - In the two-page file, every path on page 2 is a copy that spells out no
+    points of its own: its `VertID` / `PrimID` name lists spelled out on page 1.
+  Our reader reads one page (decisions D59): the one asked for, or else
+  `CurrentPage`. It walks every page, so shared lists are known wherever they
+  are spelled out, and keeps only that page's shapes. The page count is
   `Page0Name` plus the page groups. Two nets sit under that: `Page1Name`,
   `Page2Name`, ... count if they ever appear, and a `CurrentPage` past the
-  pages found counts as more pages.
+  pages found counts as more pages. Either, or a page group with no
+  `Page0Name` or not at the top level, means a layout not seen in a real
+  file: which shapes are on which page is not known, and such a file is
+  refused (D40, D47).
 - `DeviceName` is the LightBurn device the file was saved with. "No Machine"
   means LightBurn had no device set up (seen in Chris's first file). The
   converter adds a note for that, because the drawing's place on the table
@@ -66,8 +72,14 @@ XML. One root element, then settings, layers, and shapes as siblings.
   file was saved: a PNG (256 x 256 in Chris's file), base64-coded in the
   `Source` attribute. LaserSend shows it. It includes every layer, whether or
   not that layer is sent to the laser.
-- `VariableText` and `UIPrefs` (LightBurn's optimization settings) are ignored.
-  We do our own ordering.
+- `VariableText` is ignored.
+- `UIPrefs` holds LightBurn's Optimization Settings as `<Optimize_Name Value="..."/>`.
+  We read two (D61). `Optimize_InnerToOuter` is 1 for "Cut inner shapes first".
+  `Optimize_ByLayer` is the place of "Order by Layer" in the list of orderings,
+  -1 when it is off. That reading is inferred: every sample has `ByLayer 0`,
+  `ByPriority 1`, `ByGroup -1`, which matches LightBurn's documented default of
+  by layer, then by priority. A file without them gets LightBurn's defaults
+  (both on). The rest (travel, direction, groups, shape priority) are ignored.
 
 ## Layers: `<CutSetting>`
 
@@ -75,7 +87,7 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 
 | Item | Meaning | Used as |
 |---|---|---|
-| `type` attribute | `Cut` (Line), `Scan` (Fill), `Offset` (Offset Fill), `Image`, `Tool` | cut / engrave / engrave / engrave as dots (D59) / ignored |
+| `type` attribute | `Cut` (Line), `Scan` (Fill), `Offset` (Offset Fill), `Image`, `Tool` | cut / engrave / engrave / engrave as dots or depth (D64) / ignored |
 | `index` | layer number; shapes point at it with `CutIndex` | lookup key |
 | `name` | `C00`, `C02`, or whatever the user typed | pen name in the report |
 | `maxPower` | Max Power, percent | pen power |
@@ -329,7 +341,7 @@ Done in `LightBurnConverter.Convert(settings, project, name)`:
 5. `Image` layer: each picture is placed with its transform, resampled to the
    job DPI (averaged when the picture is finer than the job), and dithered into
    dots by its layer's Image Mode. The dots go out as ordinary engraving, at the
-   layer's Max Power, like a Fill (D59).
+   layer's Max Power, like a Fill (D64).
 5. Curves were already flattened by the reader at 0.15 mm steps.
 6. The shared back end engraves all fills (in pen order), then makes all cuts
    (in pen order). See [architecture.md](architecture.md).

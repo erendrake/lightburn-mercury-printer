@@ -301,4 +301,46 @@ public class JobWriterTests
 
         Assert.Throws<InvalidOperationException>(() => writer.Finish(null));
     }
+
+    // ---- engrave order ----
+
+    [Fact]
+    public void Front_to_back_sends_the_rows_from_the_bottom_up_with_the_same_pixels()
+    {
+        JobWriter backToFront = NewWriter();
+        backToFront.FillRect(1, 100, 50, 20, 4);
+        JobWriter frontToBack = new(500, "Job", TwoPens, JobOptions.For(EngraveOrder.FrontToBack));
+        frontToBack.FillRect(1, 100, 50, 20, 4);
+
+        DecodedJob usual = JobDecoder.Decode(backToFront.Finish(null));
+        DecodedJob reversed = JobDecoder.Decode(frontToBack.Finish(null));
+
+        Assert.Equal([50, 51, 52, 53], usual.Rows.Select(r => r.Y));
+        Assert.Equal([53, 52, 51, 50], reversed.Rows.Select(r => r.Y));
+        Assert.Equal(usual.BurnedPixels(1), reversed.BurnedPixels(1));
+        Assert.Contains("PR0,-1", reversed.Commands);         // each row steps back toward home
+    }
+
+    [Fact]
+    public void Front_to_back_rows_still_go_back_and_forth()
+    {
+        JobWriter writer = new(500, "Job", TwoPens, JobOptions.For(EngraveOrder.FrontToBack));
+        writer.FillRect(1, 100, 50, 20, 4);
+
+        Assert.Equal([true, false, true, false], JobDecoder.Decode(writer.Finish(null)).Rows.Select(r => r.LeftToRight));
+    }
+
+    [Fact]
+    public void Front_to_back_skips_a_blank_band_with_one_move_back()
+    {
+        MonoBitmap bitmap = new(16, 6);
+        bitmap.SetRun(0, 0, 15);
+        bitmap.SetRun(5, 0, 15);
+        JobWriter writer = new(500, "Job", TwoPens, JobOptions.For(EngraveOrder.FrontToBack));
+        writer.EngraveBitmap(1, 100, 50, bitmap);
+
+        DecodedJob job = JobDecoder.Decode(writer.Finish(null));
+
+        Assert.Equal([55, 50], job.Rows.Select(r => r.Y));
+    }
 }

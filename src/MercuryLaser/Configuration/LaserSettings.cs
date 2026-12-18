@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MercuryLaser.Machine;
 
 namespace MercuryLaser.Configuration;
@@ -26,6 +27,13 @@ public sealed class LaserSettings
     public int Dpi { get; set; } = 500;
     public bool ParkTopRight { get; set; } = true;
 
+    /// <summary>
+    /// Which way engraving works across the table: "backToFront" (the old driver's way) or
+    /// "frontToBack" (with the airflow, so smoke drifts over wood not yet engraved).
+    /// Front to back also does the engraved areas front first, whatever their layer.
+    /// </summary>
+    public EngraveOrder EngraveOrder { get; set; } = EngraveOrder.BackToFront;
+
     // ---- the test pattern ----
     public double OriginXmm { get; set; } = 30;
     public double OriginYmm { get; set; } = 20;
@@ -38,7 +46,8 @@ public sealed class LaserSettings
 
     // ---- XPS printouts ----
     // The order here is the order things are done: engraving first (in pen order),
-    // then cuts (in pen order), so list the outer cut last.
+    // then cuts (in pen order), so list the outer cut last. Inside each pen, cuts
+    // inside an outline go before it; an outline cut before another pen's lines inside it is flagged.
     public List<PenSpec> Pens { get; set; } = PenSpec.Defaults();
 
     // By default the printed page's top-left corner is the table's home corner. Set both
@@ -86,6 +95,7 @@ public sealed class LaserSettings
             PropertyNameCaseInsensitive = true,
             ReadCommentHandling = JsonCommentHandling.Skip,
             AllowTrailingCommas = true,
+            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
         };
         return JsonSerializer.Deserialize<LaserSettings>(json, options)
                ?? throw new InvalidOperationException($"{source} is empty.");
