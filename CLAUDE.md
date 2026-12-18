@@ -53,7 +53,7 @@ format, the LightBurn file format, architecture, and testing.
       Calibration/               TestPattern
       Experiments/               the guided experiments (D62): catalog, overrides, limit check, stamp
       Configuration/             LaserSettings and its parts
-    src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send
+    src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send, experiment
     src/LaserSend/               Windows Forms window for dad, and its Experiments window
     tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
     tools/render_job.py          decode a .prn back into a summary and a picture
@@ -72,7 +72,7 @@ format, the LightBurn file format, architecture, and testing.
 
     dotnet run --project src/MercuryLaser.Cli -- make                 # test pattern -> test-pattern.prn
     dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2   # -> file.prn next to the input
-    dotnet run --project src/MercuryLaser.Cli -- experiment 7        # experiment 7's jobs -> E7S<m>.prn (never sends)
+    dotnet run --project src/MercuryLaser.Cli -- experiment 7         # experiment 7's jobs -> E7S<m>.prn (never sends)
     dotnet run --project src/MercuryLaser.Cli -- convert file.lbrn2 --page 2   # one page of a multi-page file
     dotnet run --project src/MercuryLaser.Cli -- send file.prn        # SENDS TO THE LASER (rule 1)
     dotnet run --project src/MercuryLaser.Cli -- lightburn            # what LightBurn has open and whether its machine matches (asks LightBurn for permission once)

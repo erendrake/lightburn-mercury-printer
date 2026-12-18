@@ -29,9 +29,9 @@ row and add the date.
 | Engraving front to back (`engraveOrder: frontToBack`, D60) | **Not run on the laser.** Decodes with `bad 0` and the same picture as back to front for the test pattern and two LightBurn files | Build `mercury make` and `mercury make --front-to-back`, cut both on scrap, and compare how clean they are and whether the rows line up |
 | Stamp shoulder (experiment 25, step 2) | **Not run, never captured.** Rendered on a desk only | A guess built on the gray rows guess (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
 | Experiments window (D62) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-17. **Never seen running** | See "Experiments" below for what to look at first |
-| Experiment jobs on the laser (1 to 25) | **None sent, none run.** Every step that sends builds at the default settings and decodes with `bad 0` in both decoders (2026-12-17) | `CatalogTests`; the smoke run in "Experiments" below |
+| Experiment jobs on the laser (1 to 25) | **None sent, none run.** In the unit tests every step that sends builds at the default settings, except experiment 24 at `heightMm` 10, and decodes with `JobDecoder` (`CatalogTests`; 24's full size is only estimated there). Every step was also written by `mercury experiment` and decoded by `tools/render_job.py` with `bad 0`, 24 at full size included, on bac066f (2026-12-17) | `CatalogTests`; the smoke run in "Experiments" below |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
-| Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. Experiments 13, 15, 16, 17 |
+| Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
 | Probe forms: relative start, settings sent partway, a 17th pen, HP-GL shapes | **Not run** | All guesses but the relative start's `PU;PR`. Decoded on a desk only. Experiments 18 to 22, only when Chris asks |
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
 | Speeds and sizes shown in LightBurn's units (`/api/units`, fallback `units.speed` / `units.distance`) | **Not tried on a real LightBurn** | Fake API only. Check each of the four speed units, inches and mm, an old pairing (401 on `/api/units`) and a new one (decisions D49) |
@@ -129,8 +129,8 @@ small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
 does not build there). The latest run, 2026-12-17, passed all 1125 cases on a
-Mac. CI ran them on Windows up to 706 cases (2026-12-16); the experiments'
-tests have not run on Windows yet.
+Mac. CI ran them on Windows up to 706 cases (2026-12-16); the tests added
+since, for D59 to D61 and for the experiments, have not run on Windows yet.
 
 Line coverage has not been measured. `dotnet test --collect:"XPlat Code Coverage"`
 will produce it (coverlet is referenced).
@@ -402,11 +402,17 @@ Experiment 25, the stamp fields:
   comes back about half a second after typing stops.
 - Capitals come out about 15 mm tall.
 - `StampDrawing` disposes the `StringFormat` it gets from
-  `StringFormat.GenericTypographic` on each drawing. That getter is documented
-  to return a new copy each time; check that changing the text several times
-  in a row keeps drawing, with no error.
+  `StringFormat.GenericTypographic` on each drawing, and the font from
+  `using Font font = SystemFonts.DefaultFont;` when it looks up the default
+  font. Both getters are documented to return a new copy each time; check
+  that changing the text and the font several times in a row keeps drawing,
+  with no error.
 
 ### Known limits
+
+- **Not in CI.** The Windows CI smoke step converts only the test pattern and
+  SimpleShale. Adding the experiments needs a change to `.github`, which is
+  Chris's.
 
 - **The 20 second send limit covers the whole job.** The sender writes a job in
   one blocking write under a 20 second `SendTimeout`. Seen with a loopback test

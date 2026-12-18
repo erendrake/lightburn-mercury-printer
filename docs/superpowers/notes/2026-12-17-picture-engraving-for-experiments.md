@@ -1,5 +1,7 @@
 # Picture engraving: notes for the engraving experiments
 
+Decision numbers here are superseded: the experiments are D62; the picture work takes a later number.
+
 From the "bitmap-engraving-handoff" session, 2026-12-17, sent at Chris's request
 and saved here by the experiments session. Context, not a design change.
 Nothing here has run on the laser.

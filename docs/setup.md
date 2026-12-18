@@ -119,8 +119,8 @@ Chris will be on the phone and tell you which one.
 3. Read the step. It says what material you need, how to set it up, and what
    to look for. The picture on the right shows where on the table the work
    will go: put the material there.
-4. Click **Send**, then press **Start** on the laser, unless the step says not
-   to. Some steps send nothing: they ask you to look, measure, or change
+4. Click the Send button (**Send step N to laser**), then press **Start** on
+   the laser, unless the step says not to. Some steps send nothing: they ask you to look, measure, or change
    something on the laser's panel.
 5. Watch, and tell Chris what you see. Then click **Next >**.
 
