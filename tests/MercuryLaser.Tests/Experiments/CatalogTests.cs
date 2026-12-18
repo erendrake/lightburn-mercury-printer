@@ -23,9 +23,9 @@ public class CatalogTests
     private static LaserJob Build(Experiment experiment, ExperimentStep step) =>
         step.BuildJob(new ExperimentContext(new LaserSettings(), Values(experiment)));
 
+    // Experiment 24 is about 20 MB at its defaults; 10 mm tall keeps the suite fast. Its full size is
+    // checked by estimate in ChrisAsksExperiments2Tests.
     private static ExperimentValues Values(Experiment experiment) =>
-        // Experiment 24 is about 20 MB at its defaults; 10 mm tall keeps the suite fast. Its full size is
-        // checked by estimate in ChrisAsksExperiments2Tests.
         experiment.Number == 24
             ? new ExperimentValues(experiment, new Dictionary<string, IReadOnlyList<double>> { ["heightMm"] = [10] })
             : ExperimentValues.Defaults(experiment);
