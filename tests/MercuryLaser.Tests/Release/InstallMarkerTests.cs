@@ -1,5 +1,6 @@
 using MercuryLaser.Configuration;
 using MercuryLaser.Release;
+using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Release;
 
@@ -9,12 +10,12 @@ namespace MercuryLaser.Tests.Release;
 /// </summary>
 public sealed class InstallMarkerTests : IDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("install-marker-").FullName;
+    private readonly TempFolder _folder = new();
     private DateTimeOffset _now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public void Dispose() => _folder.Dispose();
 
-    private string MarkerPath => Path.Combine(_folder, "installing.txt");
+    private string MarkerPath => _folder.File("installing.txt");
 
     private InstallMarker Marker() => new(MarkerPath, () => _now);
 

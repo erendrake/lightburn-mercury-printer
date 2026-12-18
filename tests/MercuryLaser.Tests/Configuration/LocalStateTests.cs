@@ -1,14 +1,15 @@
 using MercuryLaser.Configuration;
+using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Configuration;
 
 public sealed class LocalStateTests : IDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("state-").FullName;
+    private readonly TempFolder _folder = new();
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public void Dispose() => _folder.Dispose();
 
-    private string StatePath => Path.Combine(_folder, "nested", "state.json");
+    private string StatePath => Path.Combine(_folder.Path, "nested", "state.json");
 
     [Fact]
     public void A_missing_file_means_starting_fresh()
@@ -46,7 +47,7 @@ public sealed class LocalStateTests : IDisposable
     public void Saving_somewhere_impossible_returns_false_instead_of_throwing()
     {
         // A file where the folder should be.
-        string blocker = Path.Combine(_folder, "blocker");
+        string blocker = _folder.File("blocker");
         File.WriteAllText(blocker, "x");
 
         Assert.False(new LocalState().Save(Path.Combine(blocker, "state.json")));
@@ -161,7 +162,7 @@ public sealed class LocalStateTests : IDisposable
     [Fact]
     public void State_is_saved_to_the_file_it_was_read_from()
     {
-        string path = Path.Combine(_folder, "state.json");
+        string path = _folder.File("state.json");
         LocalState state = LocalState.Load(path);
         state.LightBurnSecret = "secret";
 
@@ -181,7 +182,7 @@ public sealed class LocalStateTests : IDisposable
     [Fact]
     public void State_saved_by_an_older_version_still_gives_the_send_method()
     {
-        string path = Path.Combine(_folder, "state.json");
+        string path = _folder.File("state.json");
         File.WriteAllText(path, """{ "LightBurnSecret": "secret", "Host": "10.0.0.7", "SendMethod": "raw" }""");
         LocalState state = LocalState.Load(path);
         Assert.Equal(("secret", SendMethod.Raw), (state.LightBurnSecret, state.SendMethod));

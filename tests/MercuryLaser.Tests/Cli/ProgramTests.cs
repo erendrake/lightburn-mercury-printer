@@ -15,7 +15,7 @@ namespace MercuryLaser.Tests.Cli;
 /// </summary>
 public sealed class ProgramTests : IDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("mercury-cli-").FullName;
+    private readonly TempFolder _folder = new();
     private readonly TextWriter _realOut = Console.Out;
     private readonly TextWriter _realError = Console.Error;
     private readonly StringWriter _out = new();
@@ -31,13 +31,13 @@ public sealed class ProgramTests : IDisposable
     {
         Console.SetOut(_realOut);
         Console.SetError(_realError);
-        Directory.Delete(_folder, recursive: true);
+        _folder.Dispose();
     }
 
     /// <summary>Runs a command with its settings, logs and history in this test's own folder.</summary>
     private int Run(string[] args) => Program.Run(args, new AppPaths(InFolder("app")));
 
-    private string InFolder(string name) => Path.Combine(_folder, name);
+    private string InFolder(string name) => _folder.File(name);
 
     [Fact]
     public void No_arguments_prints_the_usage_and_returns_2()
@@ -271,9 +271,9 @@ public sealed class ProgramTests : IDisposable
         Experiment experiment = ExperimentCatalog.Get(3);
         int sending = experiment.Steps.Count(s => s.Build is not null);
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "3", null, null, _folder));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "3", null, null, _folder.Path));
 
-        string[] files = Directory.GetFiles(_folder, "E3S*.prn");
+        string[] files = Directory.GetFiles(_folder.Path, "E3S*.prn");
         Assert.Equal(sending, files.Length);
         foreach (string file in files) Assert.NotEmpty(JobDecoder.Decode(File.ReadAllBytes(file)).PenSelections);
         Assert.DoesNotContain("Sending", _out.ToString());
@@ -345,7 +345,7 @@ public sealed class ProgramTests : IDisposable
     {
         ExperimentOverrides limits = Overrides("""{ "limits": { "maxSpeed": 0.1, "maxPower": 1 } }""");
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), limits, "1", "1", null, _folder));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), limits, "1", "1", null, _folder.Path));
 
         string text = _out.ToString();
         Assert.True(File.Exists(InFolder("E1S1.prn")));
@@ -361,12 +361,12 @@ public sealed class ProgramTests : IDisposable
         ExperimentStep sends = new("Burn", "", [], [], _ => new LaserJob(new JobWriter(250, "T1S2Test", [new PenSetting(500, 10)]).Finish(null), "report"));
         Experiment experiment = new(900, ExperimentGroup.Everyday, "Test only", "", false, [], [nothing, sends]);
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, "1", null, _folder));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, "1", null, _folder.Path));
         Assert.Contains("Step 1 sends nothing.", _out.ToString());
-        Assert.Empty(Directory.GetFiles(_folder, "*.prn"));
+        Assert.Empty(Directory.GetFiles(_folder.Path, "*.prn"));
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, null, null, _folder));
-        Assert.Equal(["E900S2.prn"], Directory.GetFiles(_folder, "*.prn").Select(Path.GetFileName));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, null, null, _folder.Path));
+        Assert.Equal(["E900S2.prn"], Directory.GetFiles(_folder.Path, "*.prn").Select(Path.GetFileName));
     }
 
     [Fact]

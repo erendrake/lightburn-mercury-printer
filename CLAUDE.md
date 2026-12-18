@@ -45,12 +45,13 @@ format, the LightBurn file format, architecture, and testing.
 
     src/MercuryLaser/            class library: ALL of the logic, no NuGet packages
       Machine/                   job format: JobWriter, RasterRowEncoder, PenSetting, MercuryMachine
-      Geometry/                  Point2, PixelPoint, Affine, Subpath, MonoBitmap, PolygonRasterizer, PathSimplifier
+      Geometry/                  Length, Point2, PixelPoint, Affine, Subpath, MonoBitmap, PolygonRasterizer, PathSimplifier
       LightBurn/                 .lbrn2 reader and LightBurnConverter
       LightBurn/Api/             LightBurn's local HTTP API: which file is open (Follow LightBurn)
       Xps/                       XPS printout reader and XpsConverter (parked route, still works)
-      Conversion/                PenWork, JobBuilder (shared back end), DrawingConverter (entry point)
-      Sending/                   JobSender, LprClient, RawTcpClient
+      Conversion/                PenWork, JobBuilder (shared back end)
+      Workflow/                  DrawingConverter (entry point), and what the window decides: SendGate, SendApprover, FollowPlan (D64)
+      Sending/                   SendRunner (every send goes through it), JobSender, LprClient, RawTcpClient
       Calibration/               TestPattern
       Experiments/               the guided experiments (D62): catalog, overrides, limit check, stamp
       Configuration/             LaserSettings and its parts
@@ -208,12 +209,13 @@ Cuts inside a closed outline go before it, following the file's LightBurn
 Optimization Settings (D61: inner shapes first, inside each layer while Order
 by Layer is on), and an outline cut before another layer's lines inside it is
 flagged; not run on the laser.
-An Experiments window (D62) opens from the
+The rules for sending and following live in the library (D64), not in the window; the
+window with them has been compiled, not run. An Experiments window (D62) opens from the
 main window: 25 guided experiments for dad, numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
 each job before it is sent. It is compiled, not run on Windows, and nothing
 from it has been sent to the laser; its new job forms are guesses or driver
-code, none run (job-format.md section 12). About 1143 unit tests pass under
+code, none run (job-format.md section 12). About 1207 unit tests pass under
 `dotnet test` on a Mac (point it at the test project, since the window only
 builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page

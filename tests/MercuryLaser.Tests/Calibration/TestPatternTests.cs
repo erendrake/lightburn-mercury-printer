@@ -9,7 +9,7 @@ namespace MercuryLaser.Tests.Calibration;
 
 public class TestPatternTests
 {
-    private const int XOffset = 490;
+    private const int XOffset = JobDecoder.XOffsetAt500Dpi;
 
     private static int Px(double mm) => (int)Math.Round(mm * 500 / 25.4);
 

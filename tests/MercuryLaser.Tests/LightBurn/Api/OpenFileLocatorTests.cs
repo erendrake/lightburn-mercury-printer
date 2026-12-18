@@ -1,14 +1,15 @@
 using MercuryLaser.LightBurn.Api;
+using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.LightBurn.Api;
 
 public sealed class OpenFileLocatorTests : IDisposable
 {
-    private readonly string _root = Directory.CreateTempSubdirectory("locator-").FullName;
+    private readonly TempFolder _root = new();
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => _root.Dispose();
 
-    private string Folder(string name) => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
+    private string Folder(string name) => Directory.CreateDirectory(_root.File(name)).FullName;
 
     private static string FileIn(string folder, string name)
     {
@@ -78,7 +79,7 @@ public sealed class OpenFileLocatorTests : IDisposable
         string folder = Folder("docs");
         string path = FileIn(folder, "sign.lbrn2");
 
-        Assert.Equal(path, OpenFileLocator.Find("sign.lbrn2", [null, "", Path.Combine(_root, "no-such-folder"), folder]));
+        Assert.Equal(path, OpenFileLocator.Find("sign.lbrn2", [null, "", _root.File("no-such-folder"), folder]));
     }
 
     [Fact]
@@ -95,7 +96,7 @@ public sealed class OpenFileLocatorTests : IDisposable
     [InlineData("   ")]
     public void No_name_means_nothing_to_find(string reported)
     {
-        Assert.Null(OpenFileLocator.Find(reported, [_root]));
+        Assert.Null(OpenFileLocator.Find(reported, [_root.Path]));
     }
 
     [Fact]

@@ -8,7 +8,7 @@ namespace MercuryLaser.Tests.Machine;
 
 public class JobWriterTests
 {
-    private const int XOffset = 490;        // machine X = page X + 490 at 500 DPI
+    private const int XOffset = JobDecoder.XOffsetAt500Dpi;
     private const string DeviceSetup = "ESC*t500R;ESC*U200R;ESC*U200V;ESC*M4300F;ESC*b1M;";
 
     private static readonly PenSetting[] TwoPens = [new(500, 50), new(20, 100)];

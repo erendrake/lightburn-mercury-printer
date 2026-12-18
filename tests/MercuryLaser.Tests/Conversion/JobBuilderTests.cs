@@ -8,7 +8,7 @@ namespace MercuryLaser.Tests.Conversion;
 
 public class JobBuilderTests
 {
-    private const int XOffset = 490;
+    private const int XOffset = JobDecoder.XOffsetAt500Dpi;
 
     private static List<Point2> Square(double left, double top, double size) =>
         [new(left, top), new(left + size, top), new(left + size, top + size), new(left, top + size), new(left, top)];

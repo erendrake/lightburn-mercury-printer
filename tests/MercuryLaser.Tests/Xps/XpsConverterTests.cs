@@ -9,7 +9,7 @@ namespace MercuryLaser.Tests.Xps;
 
 public class XpsConverterTests
 {
-    private const int XOffset = 490;
+    private const int XOffset = JobDecoder.XOffsetAt500Dpi;
 
     private static readonly Rgb Black = new(0, 0, 0);
     private static readonly Rgb Red = new(255, 0, 0);
