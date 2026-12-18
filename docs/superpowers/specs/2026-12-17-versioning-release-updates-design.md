@@ -58,7 +58,7 @@ that to be one deliberate step on his side and no steps on dad's.
 
 Consequence to be aware of: every merged code change reaches dad the next time
 he opens and closes Laser Send. A pull request that should not reach him yet
-should not be merged yet, or carries `+semver: none` (see below).
+should not be merged yet, or carries `=semver: none` (see below).
 
 ## Constraints
 
@@ -111,12 +111,13 @@ Chris pushes by hand (the first draft). Chris chose merge.
   a `-PullRequestN` label and are never released.
 - Bigger steps come from the commit message, following GitVersion's defaults:
   `+semver: minor` (or `feature`) and `+semver: major` (or `breaking`).
-  `+semver: none` (or `skip`) keeps the number, which means that merge does not
-  release (see the release job). Putting it in the merge commit's message or
-  any commit in the PR works.
+  `=semver: none` in a commit inside the pull request keeps the number, which
+  means that merge does not release (see the release job). Checked with
+  GitVersion 7.0.2: `+semver: none` does not keep it, and neither does putting
+  it only in the merge message, because `main` adds its own step.
 - `Directory.Build.props`: `Version` defaults to `0.0.0-dev` when nothing passes
   one in, so a local build can never be mistaken for a release. CI runs
-  `dotnet gitversion` and passes `-p:Version=<SemVer>` (and
+  `dotnet dotnet-gitversion` and passes `-p:Version=<SemVer>` (and
   `InformationalVersion=<SemVer>+<short sha>`) to build and publish.
 - Every checkout that runs GitVersion uses `fetch-depth: 0`.
 - First release: `0.1.0`, set with `next-version: 0.1.0` in `GitVersion.yml`
@@ -170,7 +171,7 @@ on `ubuntu-latest`, beside the Windows job, on `pull_request` and pushes to
 - Job 2, after it passes:
   1. GitVersion on the merge commit gives `X.Y.Z`.
   2. If a release `vX.Y.Z` already exists, stop with a notice, not
-     an error. That covers `+semver: none` and a re-run of a run that already
+     an error. That covers `=semver: none` and a re-run of a run that already
      finished.
   3. `dotnet publish src/LaserSend -c Release -r win-x64 --self-contained` and
      `dotnet publish src/MercuryLaser.Cli` with the same settings into the same

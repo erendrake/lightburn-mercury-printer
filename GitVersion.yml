@@ -1,0 +1,8 @@
+# The version of every build comes from git. On main each merge adds one to the last
+# number (0.1.0, 0.1.1, ...). "+semver: minor" or "+semver: major" in a commit or merge
+# message takes a bigger step. "=semver: none" in a commit inside the pull request (not
+# in the merge message) keeps the number, so that merge does not release.
+# See docs/decisions.md, D63.
+workflow: TrunkBased/preview1
+calculation:
+  next-version: 0.1.0

@@ -6,6 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
 
+    <!-- A build on someone's own machine says 0.0.0-dev, so it is never mistaken for a
+         release. The workflows pass the real number, worked out by GitVersion. -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+
     <!-- Report .editorconfig style rules during build, not only in the IDE. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest</AnalysisLevel>

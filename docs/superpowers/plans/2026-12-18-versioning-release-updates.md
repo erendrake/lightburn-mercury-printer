@@ -29,7 +29,7 @@
 1. **Update check with no network or GitHub down:** the window starts and works normally, nothing shown, one `activity.log` line. (Task 5, manual check list.)
 2. **Window closed while a download is still running:** no update is applied, nothing hangs on close, the next start checks again. (Task 5.)
 3. **Running from a build folder or `dotnet run`:** no update check at all, no error. (Task 5.)
-4. **`+semver: none` merge or a re-run of a finished release:** the release job stops with a notice and publishes nothing twice. (Task 6, dry-run check.)
+4. **`=semver: none` merge or a re-run of a finished release:** the release job stops with a notice and publishes nothing twice. (Task 6, dry-run check.)
 5. **InformationalVersion forms the version helper meets:** `0.4.0+abc123`, `0.4.1-PullRequest12.3+sha.abc`, empty, null. (Task 2 tests.)
 
 ---
@@ -46,7 +46,7 @@
 - Modify: `Directory.Build.props`
 
 **Interfaces:**
-- Produces: `dotnet tool restore` then `dotnet gitversion /showvariable SemVer` prints the version; MSBuild property `Version` defaults to `0.0.0-dev`; CI passes `-p:Version=<SemVer> -p:InformationalVersion=<SemVer>+<ShortSha>`.
+- Produces: `dotnet tool restore` then `dotnet dotnet-gitversion --show-variable SemVer` prints the version; MSBuild property `Version` defaults to `0.0.0-dev`; CI passes `-p:Version=<SemVer> -p:InformationalVersion=<SemVer>+<ShortSha>`.
 
 - [ ] **Step 1:** `dotnet new tool-manifest`, then `dotnet tool install GitVersion.Tool` and `dotnet tool install vpk`, each at the latest stable version (check with Context7). Versions are pinned by the manifest. The `vpk` version must equal the Velopack package version used in Task 5.
 - [ ] **Step 2:** `GitVersion.yml`:
@@ -55,7 +55,7 @@
   next-version: 0.1.0
   ```
 - [ ] **Step 3:** In `Directory.Build.props` add `<Version Condition="'$(Version)' == ''">0.0.0-dev</Version>` with a one-line comment: local builds are never mistaken for releases; CI passes the real number.
-- [ ] **Step 4: Verify.** `dotnet tool restore && dotnet gitversion /showvariable SemVer` prints a `0.1.0` pre-release on this branch (for example `0.1.0-worktree-release-pipeline.1`). The `0.0.0-dev` default is proven by Task 2's `mercury --version` test.
+- [ ] **Step 4: Verify.** `dotnet tool restore && dotnet dotnet-gitversion --show-variable SemVer` prints a `0.1.0` pre-release on this branch (for example `0.1.0-worktree-release-pipeline.1`). The `0.0.0-dev` default is proven by Task 2's `mercury --version` test.
 - [ ] **Step 5: Commit** `Version numbers from GitVersion; local builds are 0.0.0-dev`.
 
 ### Task 2: Show the version; pin the release constants
@@ -161,7 +161,7 @@
 - [ ] **Step 1:** Triggers `push: branches: [main]` with `paths-ignore: ['docs/**', '**/*.md', 'lightburnTestFiles/**']`, and `workflow_dispatch`. Top-level `permissions: contents: read`; `concurrency: { group: release, cancel-in-progress: false }`.
 - [ ] **Step 2:** Job `gate: uses: ./.github/workflows/gate.yml`.
 - [ ] **Step 3:** Job `release`, `needs: gate`, `runs-on: windows-latest`, `permissions: contents: write`, checkout `fetch-depth: 0`, setup-dotnet 10, `dotnet tool restore`. `VERSION=${{ needs.gate.outputs.semver }}`. Steps in this order, each a step of its own:
-  1. **Already released?** Push runs only: `gh release view v$VERSION` succeeds means stop all following steps with a `::notice::` (covers `+semver: none` and re-runs). Use a step output and `if:` on the rest.
+  1. **Already released?** Push runs only: `gh release view v$VERSION` succeeds means stop all following steps with a `::notice::` (covers `=semver: none` and re-runs). Use a step output and `if:` on the rest.
   2. **Publish** both projects: `dotnet publish src/LaserSend -c Release -r win-x64 --self-contained -p:Version=$VERSION -p:InformationalVersion=$VERSION+<short-sha> -o publish`, then the same for `src/MercuryLaser.Cli` into `publish`. If the second publish overwrites a file with different content, use `-o publish/cli` instead and note it in setup.md.
   3. **Pack:** `dotnet vpk download github --repoUrl <url> --token ${{ secrets.GITHUB_TOKEN }}` (tolerate "no releases" on the first run), then `dotnet vpk pack --packId MercuryLaserSend --packVersion $VERSION --packDir publish --mainExe LaserSend.exe --icon src/LaserSend/LaserSend.ico --packTitle "Laser Send"`.
   4. **Dry run** (`workflow_dispatch`): upload `Releases/` with `actions/upload-artifact` and end.
