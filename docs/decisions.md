@@ -980,3 +980,44 @@ window dad must learn. The catalog is fixed per build.
 Not verified: the window has been compiled, never seen running, and nothing
 from it has been sent to the laser. What must come from Chris first is in
 testing.md, "Experiments".
+
+### D63. Merging is releasing, and Laser Send updates itself (Chris)
+Until now a new copy meant running a script on the Mac, putting a zip on Google
+Drive, and dad swapping a 52 MB exe on his desktop. Chris wanted a version on
+every build and updates that need nothing from dad.
+- **Version:** GitVersion works it out from git (`GitVersion.yml`). Each merge to
+  `main` adds one to the last number. `+semver: minor` or `+semver: major` in a
+  commit or merge message takes a bigger step. `=semver: none` in a commit inside
+  the pull request keeps the number, and then nothing is released (`+semver: none`
+  does not work, and neither does putting it only in the merge message). A build on
+  someone's own machine says `0.0.0-dev`. The version is in the window's title, at
+  the start of every session in `activity.log`, and in `mercury --version`.
+- **Merging to `main` releases** (`.github/workflows/release.yml`), unless the merge
+  only touched docs or sample files. It runs the same gate as a pull request, packs,
+  tags the commit `vX.Y.Z`, and publishes on this repo's Releases page. So a merge
+  reaches dad: what he should not have yet should not be merged yet.
+- **Velopack** does the installing and updating, and is the one NuGet package in
+  `src/`, in LaserSend only. It installs for one Windows user without an
+  administrator, and an update carries only what changed (151 KB in a trial, against
+  54 MB for everything). Rejected: ClickOnce (made for Visual Studio, awkward in CI)
+  and an updater of our own (locked files and half-done updates, on a PC Chris cannot
+  easily reach).
+- **When it updates:** Laser Send looks once, when it opens, downloads quietly, and
+  installs after the window has closed. It asks nothing. It does not install while
+  another copy of Laser Send or `mercury` is running, because Velopack closes those,
+  maybe in the middle of a send. A failed check is a line in `activity.log` and
+  nothing else.
+- **Two things that must never change** (`ReleaseInfo`, pinned by a test). The package
+  ID is `MercuryLaserSend`: Velopack deletes `%LocalAppData%\<package ID>` when it is
+  uninstalled, and `%LocalAppData%\LaserSend` is where the settings and the send
+  history are. And the address of this repo: installed copies look only there and
+  without a token, so renaming it, moving it or making it private again stops every
+  installed copy from updating, without a word.
+- **Secrets:** the repo has to be public for this, so every pull request is scanned
+  with Gitleaks (`.gitleaks.toml`). The two made-up values in the LightBurn tests are
+  allowed by value, not by file. The whole history was scanned on 2026-12-18 and had
+  nothing else.
+- **A bad release:** merge a fix or a revert. It goes out as the next version; nothing
+  goes backwards by itself.
+Not verified: packing was tried on a Mac. Nothing has been installed, no update has
+arrived, and the workflows have not run. See testing.md.

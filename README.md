@@ -16,6 +16,14 @@ Nothing here has run on the real laser yet.
 - "Follow LightBurn" uses LightBurn 2.2's local API. Following a file and
   reading the device's size have been seen working on one PC.
 
+## Install
+
+Download `MercuryLaserSend-win-Setup.exe` from the newest
+[release](https://github.com/erendrake/lightburn-mercury-printer/releases) and run it.
+It needs no administrator, and from then on Laser Send keeps itself up to date. It is
+not signed, so Windows may ask once: More info, then Run anyway. Every merge to `main`
+that changes code is released this way (`docs/decisions.md`, D63).
+
 ## Layout
 
 - `src/MercuryLaser` the library: job format, LightBurn and XPS readers,

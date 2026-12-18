@@ -20,12 +20,16 @@ of this and stays off the internet.
 
 ## One-time setup on the PC
 
-1. **.NET.** To build: the .NET 10 SDK. To only run a published copy: nothing,
-   if published self-contained (`dotnet publish -c Release -r win-x64
-   --self-contained`), otherwise the .NET 10 Desktop Runtime.
-2. **LaserSend.** Build or publish `src/LaserSend`, put a shortcut on the desktop.
-   `pattern.json` must sit beside `LaserSend.exe` (the build copies it there
-   from the repo root).
+1. **LaserSend.** Download `MercuryLaserSend-win-Setup.exe` from the newest release at
+   https://github.com/erendrake/lightburn-mercury-printer/releases and run it. It
+   needs no administrator and nothing else installed, and puts a shortcut on the
+   desktop. Windows may say "Windows protected your PC", because the program is not
+   signed: click More info, then Run anyway.
+   - From then on it keeps itself up to date (D63): it looks for a newer version when
+     it opens and installs it after the window is closed.
+   - Coming from the older single `LaserSend.exe`: delete that one, so there is only
+     one Laser Send. The settings and the send history carry over.
+2. **.NET.** Only needed to build from source: the .NET 10 SDK.
 3. **Where the laser is: the Settings button in LaserSend.**
    - Queue name: click Find it for me. If that finds nothing, it is the Port
      Name on the print server's System page, or in the old printer's port settings. Until this is set,
@@ -224,9 +228,14 @@ system's own error text after a `|`. The window shows dad plain words; this is
 where the technical cause is. Ask for this file first. Each line of
 `sends.jsonl` also says how many tries a send took and how long.
 
+Which version he has is in the window's title. If it is not the newest one on the
+Releases page: close every Laser Send window, open it, wait for the green line that
+says a newer one is ready, and close it again. `activity.log` says what went wrong if
+that line never comes.
+
 ## Not done yet
 
-- Publish and install on dad's PC.
+- Install on dad's PC from a release.
 - The LightBurn device profile, exported and kept in the repo, and the template file.
 - A one-page process sheet to keep by the laser.
 - Retiring the 32-bit setup, after a trial period.

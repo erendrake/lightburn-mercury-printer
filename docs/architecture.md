@@ -151,6 +151,13 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `RawTcpClient` | Connect, write, close |
 | `TcpConnection` | Connects with an 8 second limit. A failure names the address and says what it means in plain words; the system's error text goes to the log |
 
+### `Release`: what this build is called and where updates come from (D63)
+
+| Type | What it is for |
+|---|---|
+| `AppVersion` | The version a person sees, without the commit the build adds after a `+` |
+| `ReleaseInfo` | The package ID and this repo's address. Installed copies depend on both, so they never change |
+
 ### `Experiments`: the guided experiments (D62)
 
 | Type | Role |
@@ -253,6 +260,9 @@ when `--config` names a file.
   corner, engraved areas, cut lines in layer colors).
 - `LaserSend/PenListView`: the pen list. One row per pen, with the LightBurn
   layer's own color in the first cell.
+- `LaserSend/UpdateCheck`: gets a newer release when the window opens and installs
+  it after the window has closed, unless another copy is running (D63). The only
+  class that uses Velopack.
 - `LaserSend/MessageStrip`: a colored strip with one message and its own gap
   to the next thing. Used for the machine warning, the LightBurn note and the
   status line.
