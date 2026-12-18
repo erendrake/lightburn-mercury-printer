@@ -28,7 +28,7 @@ Written 2026-12-03, covering the work from late November 2026 to that date.
 - Status: jobs sent from the command line on a Mac have run on the laser
   (2026-12-08); the window has not sent to it yet. An Experiments window (D62)
   with 25 guided experiments is built and compiled, never seen running, and
-  none of its jobs has been sent. 1125 unit tests pass (Mac, 2026-12-17).
+  none of its jobs has been sent. 1143 unit tests pass (Mac, 2026-12-17).
   testing.md has the details.
 
 ## Terms

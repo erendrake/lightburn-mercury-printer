@@ -200,7 +200,7 @@ main window: 25 guided experiments for dad, numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
 each job before it is sent. It is compiled, not run on Windows, and nothing
 from it has been sent to the laser; its new job forms are guesses or driver
-code, none run (job-format.md section 12). About 1125 unit tests pass under
+code, none run (job-format.md section 12). About 1143 unit tests pass under
 `dotnet test` on a Mac (point it at the test project, since the window only
 builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page

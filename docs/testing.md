@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1125 pass under real xUnit on a Mac, 2026-12-17, with the page choice (D59), front-to-back engraving and inner cuts first (D60, D61) and the experiments (D62). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before all of them; none of those has been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1143 pass under real xUnit on a Mac, 2026-12-17, with the page choice (D59), front-to-back engraving and inner cuts first (D60, D61) and the experiments (D62). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before all of them; none of those has been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -128,7 +128,7 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there). The latest run, 2026-12-17, passed all 1125 cases on a
+does not build there). The latest run, 2026-12-17, passed all 1143 cases on a
 Mac. CI ran them on Windows up to 706 cases (2026-12-16); the tests added
 since, for D59 to D61 and for the experiments, have not run on Windows yet.
 
