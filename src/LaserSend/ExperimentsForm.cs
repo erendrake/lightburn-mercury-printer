@@ -297,8 +297,7 @@ internal sealed class ExperimentsForm : Form
             }
             else
             {
-                LaserSettings settings = LaserSettings.Load(null);
-                _state.ApplyTo(settings);       // where the laser is and the bed size, if set on the Settings page
+                LaserSettings settings = _state.SettingsInUse();
                 ExperimentValues values = _overrides.ValuesFor(experiment);
                 StampInput? stampInput = stamp ? StampFromFields(settings, values) : null;
                 LaserJob job = step.BuildJob(new ExperimentContext(settings, values, stampInput));

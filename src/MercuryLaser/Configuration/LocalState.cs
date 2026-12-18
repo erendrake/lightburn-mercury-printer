@@ -49,23 +49,56 @@ public sealed class LocalState
     /// <summary>The bed's depth, front to back, in inches. Overrides <see cref="LaserSettings.WorkspaceHeightMm"/>.</summary>
     public double? BedDepthInches { get; set; }
 
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaserSend", "state.json");
+    /// <summary>The file this was read from, which is where it is saved.</summary>
+    private string _path = DefaultPath;
+
+    public static string DefaultPath => AppPaths.Default.StateFile;
 
     /// <summary>Reads the state. A missing or damaged file just means starting fresh.</summary>
     public static LocalState Load(string? path = null)
     {
         path ??= DefaultPath;
+        LocalState state = ReadOrNull(path) ?? new LocalState();
+        state._path = path;
+        return state;
+    }
+
+    private static LocalState? ReadOrNull(string path)
+    {
         try
         {
-            return File.Exists(path)
-                ? JsonSerializer.Deserialize<LocalState>(File.ReadAllText(path)) ?? new LocalState()
-                : new LocalState();
+            return File.Exists(path) ? JsonSerializer.Deserialize<LocalState>(File.ReadAllText(path)) : null;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            return new LocalState();
+            return null;
         }
+    }
+
+    /// <summary>
+    /// The settings in use on this computer: the settings file, with what was set on the Settings
+    /// page on top. Read fresh each time, so a change to the file counts at once.
+    /// </summary>
+    public LaserSettings SettingsInUse()
+    {
+        LaserSettings settings = LaserSettings.Load(null);
+        ApplyTo(settings);
+        return settings;
+    }
+
+    /// <summary>Keeps the units LightBurn says it shows speeds and distances in, by its API names.</summary>
+    public void RememberUnits(string speedUnit, string distanceUnit)
+    {
+        LightBurnSpeedUnit = speedUnit;
+        LightBurnDistanceUnit = distanceUnit;
+        Save();
+    }
+
+    /// <summary>Drops LightBurn's permission, so that it is asked for again next time.</summary>
+    public void ForgetPermission()
+    {
+        LightBurnSecret = null;
+        Save();
     }
 
     /// <summary>
@@ -85,10 +118,10 @@ public sealed class LocalState
         }
     }
 
-    /// <summary>Writes the state. Failing to save is not worth interrupting anyone for, so it returns false instead.</summary>
+    /// <summary>Writes the state to where it was read from, unless another path is given. Failing to save is not worth interrupting anyone for, so it returns false instead.</summary>
     public bool Save(string? path = null)
     {
-        path ??= DefaultPath;
+        path ??= _path;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

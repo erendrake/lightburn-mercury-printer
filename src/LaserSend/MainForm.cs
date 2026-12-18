@@ -6,6 +6,7 @@ using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Release;
 using MercuryLaser.Sending;
+using MercuryLaser.Workflow;
 using Timer = System.Windows.Forms.Timer;
 
 namespace LaserSend;
@@ -132,10 +133,6 @@ internal sealed class MainForm : Form
     private bool _askingLightBurn;          // a question to LightBurn is in flight
     private bool _settingFollowBox;         // we are ticking the box ourselves, not the person
     private bool _showingProblem;           // the details box holds an error, not a job
-    private bool _jobReady;                 // a file is loaded and converted without trouble
-    private bool _sending;                  // a job is on its way to the laser
-    private string? _blockReason;           // why nothing may be sent right now, if so
-    private string? _notReadyStatus;        // what is missing from the settings before anything can be sent
     private string? _setupProblem;          // what is wrong with LightBurn's machine, if anything is
     private bool _unsavedChanges;           // LightBurn has changes to the drawing that are not in the file
     private bool _fillingPageList;          // we are filling the page list ourselves, not the person choosing
@@ -145,10 +142,13 @@ internal sealed class MainForm : Form
     private readonly ActivityLog _activity = new(ActivityLog.DefaultPath);
     private readonly UpdateCheck _updates;
     private readonly JobSendRunner _sender;
+    private readonly SendGate _gate = new();        // whether Send may be used, and why not
+    private readonly SendApprover _approver;
 
     public MainForm(string? initialFile)
     {
         _sender = new JobSendRunner(_sendLog, _activity, this);
+        _approver = new SendApprover(_gate, Prepare, LookForSeveralWindows, question => SendQuestion.Ask(this, question), _sendLog);
         _follower = new LightBurnFollower(_lightBurnApi, LightBurnWindows.Count);
 
         SuspendLayout();
@@ -243,7 +243,7 @@ internal sealed class MainForm : Form
         };
         FormClosing += (_, e) =>
         {
-            if (!_sending) return;
+            if (!_gate.Sending) return;
             e.Cancel = true;            // closing would cut the job off, and the laser could get half of it
             ShowStatus("Wait until the job has gone to the laser, then close this window.", MessageKind.Warning);
         };
@@ -322,18 +322,17 @@ internal sealed class MainForm : Form
     /// Reads the file and shows what it will do. Returns the settings and the job,
     /// or null if the file can't be used.
     /// </summary>
-    private (LaserSettings Settings, LaserJob Job)? Prepare()
+    private PreparedJob? Prepare()
     {
         if (_path is null) return null;
         try
         {
             _loadedFileTime = File.GetLastWriteTimeUtc(_path);
-            LaserSettings settings = LaserSettings.Load(null);
-            _state.ApplyTo(settings);           // where the laser is and the bed size, if set on the Settings page
+            LaserSettings settings = _state.SettingsInUse();
             LaserJob job = ConvertChosenPage(settings, _path);
-            _notReadyStatus = SendReadiness.NotReadyStatus(settings);
+            _gate.NotReadyStatus = SendReadiness.NotReadyStatus(settings);
             ShowJob(job);
-            return (settings, job);
+            return new PreparedJob(settings, job);
         }
         catch (Exception e)
         {
@@ -421,10 +420,10 @@ internal sealed class MainForm : Form
         ShowThumbnail(job.Thumbnail);
         ShowPages(job.Pages);
         _preview.Visible = true;
-        _jobReady = true;
+        _gate.JobReady = true;
         UpdateSendButton();
-        if (_blockReason is not null) ShowStatus(BlockedStatus, MessageKind.Error);
-        else if (_notReadyStatus is not null) ShowStatus(_notReadyStatus, MessageKind.Warning);
+        if (_gate.BlockReason is not null) ShowStatus(BlockedStatus, MessageKind.Error);
+        else if (_gate.NotReadyStatus is string notReady) ShowStatus(notReady, MessageKind.Warning);
         else ShowStatus("Ready. Check the list, then click Send to laser.", MessageKind.Ready);
     }
 
@@ -439,7 +438,7 @@ internal sealed class MainForm : Form
         ShowThumbnail(null);
         if (_chosenPage is null) ShowPages(null);       // after a chosen page fails, the list stays, to choose another
         _preview.Visible = false;
-        _jobReady = false;
+        _gate.JobReady = false;
         UpdateSendButton();
         ShowStatus("", MessageKind.Neutral);
     }
@@ -472,25 +471,14 @@ internal sealed class MainForm : Form
 
     private async Task SendAsync()
     {
-        // Look again right now: a second LightBurn window may have been opened since the last look.
-        if (_follow.Checked && LightBurnWindows.Count() is int windows and > 1)
-        {
-            BlockSending(LightBurnFollower.SeveralWindowsMessage(windows));
-            ShowLightBurnNote(_blockReason!, MessageKind.Error);
-        }
-        if (_blockReason is not null) return;
+        if (_path is not string path) return;
+        SendApproval approval = _approver.Approve(_setupProblem, _follow.Checked && _unsavedChanges, Path.GetFileName(path));
+        UpdateSendButton();
+        if (approval.WhyNot is string whyNot) ShowStatus(whyNot, MessageKind.Warning);
+        if (approval.Job is not PreparedJob prepared) return;
+        LaserJob job = prepared.Job;
 
-        (LaserSettings Settings, LaserJob Job)? prepared = Prepare();     // re-read, so we send what was last saved
-        if (prepared is null || _path is not string path) return;
-        (LaserSettings settings, LaserJob job) = prepared.Value;
-
-        // One question for everything worth a second thought, with No as the answer if Enter is hit.
-        IReadOnlyList<string> concerns = SendConcerns.For(
-            _setupProblem, _follow.Checked && _unsavedChanges, Path.GetFileName(path),
-            _sendLog.SentJustNow(job.Bytes, SendConcerns.JustSentWindow));
-        if (concerns.Count > 0 && !Confirm(SendConcerns.Question(concerns))) return;
-
-        _sending = true;
+        _gate.Sending = true;
         UpdateSendButton();
         _open.Enabled = false;
         _settings.Enabled = false;
@@ -501,17 +489,32 @@ internal sealed class MainForm : Form
 
         try
         {
-            await _sender.SendAsync(settings, job, Path.GetFileName(path) + page, ShowStatus, logFile: path);
+            await _sender.SendAsync(prepared.Settings, job, Path.GetFileName(path) + page, ShowStatus, logFile: path);
         }
         finally
         {
-            _sending = false;
+            _gate.Sending = false;
             UpdateSendButton();
             _open.Enabled = true;
             _settings.Enabled = true;
             _experiments.Enabled = true;
             _page.Enabled = true;
         }
+    }
+
+    /// <summary>
+    /// Looks right now whether a second LightBurn window has been opened since the last look.
+    /// Returns why sending is blocked, or null.
+    /// </summary>
+    private string? LookForSeveralWindows()
+    {
+        if (_follow.Checked && LightBurnWindows.Count() is int windows and > 1)
+        {
+            string reason = LightBurnFollower.SeveralWindowsMessage(windows);
+            BlockSending(reason);
+            ShowLightBurnNote(reason, MessageKind.Error);
+        }
+        return _gate.BlockReason;
     }
 
     // ---- settings ----
@@ -538,9 +541,6 @@ internal sealed class MainForm : Form
         experiments.ShowDialog(this);
     }
 
-    /// <summary>Asks a yes-or-no question about sending. No is the default, so sending is always on purpose.</summary>
-    private bool Confirm(string question) => SendQuestion.Ask(this, question);
-
     // ---- following LightBurn ----
 
     private async Task FollowBoxChangedAsync()
@@ -557,6 +557,7 @@ internal sealed class MainForm : Form
         // The first time, LightBurn has to be asked for permission. It shows its own dialog.
         if (_state.LightBurnSecret is null)
         {
+            if (_askingLightBurn) return;       // unticked and ticked again while the first question is still open
             ShowLightBurnNote("Asking LightBurn for permission. Switch to LightBurn and click Allow.", MessageKind.Warning);
             try
             {
@@ -565,6 +566,7 @@ internal sealed class MainForm : Form
             }
             catch (LightBurnApiException e)
             {
+                if (!_follow.Checked) return;   // no longer wanted, so nothing to say
                 StopFollowing(remember: false);
                 ShowLightBurnNote(e.Message, MessageKind.Warning);
                 return;
@@ -572,6 +574,11 @@ internal sealed class MainForm : Form
             finally
             {
                 _askingLightBurn = false;
+            }
+            if (!_follow.Checked)
+            {
+                _state.Save();                  // unticked while LightBurn was asking: keep its permission, do not follow
+                return;
             }
         }
 
@@ -600,7 +607,7 @@ internal sealed class MainForm : Form
     /// <summary>One look at LightBurn: load its file if that changed, and say what is going on.</summary>
     private async Task AskLightBurnAsync()
     {
-        if (_askingLightBurn || !_follow.Checked || !_open.Enabled || _state.LightBurnSecret is not string secret) return;
+        if (_askingLightBurn || !_follow.Checked || _gate.Busy || _state.LightBurnSecret is not string secret) return;
 
         FollowUpdate update;
         _askingLightBurn = true;
@@ -615,61 +622,40 @@ internal sealed class MainForm : Form
             _askingLightBurn = false;
         }
         if (!_follow.Checked) return;           // unticked while we were asking
+        if (_gate.Busy) return;                 // Send was clicked while we were asking: nothing on screen may change now
 
-        // LightBurn's units changed: show the same file again in the new units.
-        bool unitsChanged = update.Units is DisplayUnits units && units != SavedUnits();
-        if (unitsChanged)
+        FollowPlan plan = FollowPlan.For(update, _path, _loadedFileTime, SavedUnits());
+        if (plan.NewUnits is DisplayUnits units) _state.RememberUnits(units.Speed.Label, units.Distance.Label);
+        switch (plan.Action)
         {
-            _state.LightBurnSpeedUnit = update.Units!.Speed.Label;
-            _state.LightBurnDistanceUnit = update.Units.Distance.Label;
-            _state.Save();
-        }
-
-        switch (update.State)
-        {
-            case FollowState.FileFound when update.FilePath is string path:
-                bool differentFile = !string.Equals(path, _path, StringComparison.OrdinalIgnoreCase);
-                bool savedAgain = !differentFile && File.GetLastWriteTimeUtc(path) != _loadedFileTime;
-                if (differentFile || savedAgain) Open(path);
-                else if (unitsChanged) Prepare();
+            case FollowAction.Open when update.FilePath is string path:
+                Open(path);
                 break;
-
-            case FollowState.NotAuthorized:
-                // LightBurn forgot us (or a different copy of it answered). Ask again next time.
-                _state.LightBurnSecret = null;
-                _state.Save();
+            case FollowAction.ShowAgain:
+                Prepare();
+                break;
+            case FollowAction.ForgetPermission:
+                _state.ForgetPermission();
                 StopFollowing(remember: false);
                 break;
         }
-        _unsavedChanges = update.State == FollowState.FileFound && update.HasUnsavedChanges;
-        bool severalWindows = update.State == FollowState.SeveralWindows;
-        bool allIsWell = update.State == FollowState.FileFound && !update.HasUnsavedChanges;
-        ShowLightBurnNote(update.Message, severalWindows ? MessageKind.Error : allIsWell ? MessageKind.Good : MessageKind.Warning);
-        BlockSending(severalWindows ? update.Message : null);
-
-        // Only a real answer from LightBurn changes the verdict on its machine. If LightBurn
-        // has been closed since, the last verdict stands: the file was still drawn on that machine.
-        bool lightBurnAnswered = update.State is FollowState.FileFound or FollowState.NothingSaved or FollowState.FileNotFound;
-        if (lightBurnAnswered) ShowSetupProblem(update.SetupProblem);
+        _unsavedChanges = plan.UnsavedChanges;
+        ShowLightBurnNote(update.Message, plan.BlockReason is not null ? MessageKind.Error : plan.AllIsWell ? MessageKind.Good : MessageKind.Warning);
+        BlockSending(plan.BlockReason);
+        if (plan.MachineAnswered) ShowSetupProblem(update.SetupProblem);
     }
 
-    /// <summary>
-    /// The settings in use, with what was saved on the Settings page on top (the bed size, for
-    /// checking LightBurn's machine), or null if the settings file can't be read right now.
-    /// </summary>
-    private LaserSettings? SettingsInUseOrNull()
-    {
-        LaserSettings? settings = SettingsOrNull();
-        if (settings is not null) _state.ApplyTo(settings);
-        return settings;
-    }
+    /// <summary>The settings in use, for checking LightBurn's machine, or null if the settings file can't be read right now.</summary>
+    private LaserSettings? SettingsInUseOrNull() => ReadOrNull(_state.SettingsInUse);
 
     /// <summary>The settings file alone, or null if it can't be read right now.</summary>
-    private static LaserSettings? SettingsOrNull()
+    private static LaserSettings? SettingsOrNull() => ReadOrNull(() => LaserSettings.Load(null));
+
+    private static LaserSettings? ReadOrNull(Func<LaserSettings> read)
     {
         try
         {
-            return LaserSettings.Load(null);
+            return read();
         }
         catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
         {
@@ -704,9 +690,9 @@ internal sealed class MainForm : Form
     /// </summary>
     private void BlockSending(string? reason)
     {
-        if (reason == _blockReason) return;
-        bool wasBlocked = _blockReason is not null;
-        _blockReason = reason;
+        if (reason == _gate.BlockReason) return;
+        bool wasBlocked = _gate.BlockReason is not null;
+        _gate.BlockReason = reason;
         UpdateSendButton();
 
         if (reason is not null) ShowStatus(BlockedStatus, MessageKind.Error);
@@ -714,13 +700,10 @@ internal sealed class MainForm : Form
         else if (wasBlocked) ShowStatus("", MessageKind.Neutral);
     }
 
-    /// <summary>
-    /// The Send button works only with a good file loaded, settings that can reach the laser,
-    /// nothing blocking, and no job on its way.
-    /// </summary>
+    /// <summary>Turns the Send button on or off, as <see cref="SendGate"/> says.</summary>
     private void UpdateSendButton()
     {
-        bool enabled = _jobReady && !_sending && _blockReason is null && _notReadyStatus is null;
+        bool enabled = _gate.CanSend;
         _send.Enabled = enabled;
         _send.BackColor = enabled ? Theme.SendBack : Theme.SendDisabledBack;
         _send.ForeColor = enabled ? Theme.SendText : Theme.SendDisabledText;

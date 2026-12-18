@@ -4,6 +4,7 @@ using MercuryLaser.Geometry;
 using MercuryLaser.LightBurn;
 using MercuryLaser.Tests.Support;
 using MercuryLaser.Xps;
+using MercuryLaser.Workflow;
 
 namespace MercuryLaser.Tests.Conversion;
 

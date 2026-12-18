@@ -193,6 +193,9 @@ public static class JobSender
     private static bool QueueNameIsSet(LaserSettings settings) =>
         !string.IsNullOrWhiteSpace(settings.LprQueue) && !settings.LprQueue.Contains("XXXXXX");
 
+    /// <summary>Where a job would go, with the address, for the logs: "192.168.1.43 (LPR queue PS-123456-P1)".</summary>
+    public static string Target(LaserSettings settings) => $"{settings.Host} ({Describe(settings)})";
+
     /// <summary>Where a job would go, in words: "LPR queue PS-123456-P1" or "raw port 9100".</summary>
     public static string Describe(LaserSettings settings) =>
         settings.SendMethod.ToLowerInvariant() == "lpr"

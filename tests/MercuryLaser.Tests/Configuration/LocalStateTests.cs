@@ -157,4 +157,24 @@ public sealed class LocalStateTests : IDisposable
         Assert.Equal(24.5, loaded.BedWidthInches);
         Assert.Equal(12, loaded.BedDepthInches);
     }
+
+    [Fact]
+    public void State_is_saved_to_the_file_it_was_read_from()
+    {
+        string path = Path.Combine(_folder, "state.json");
+        LocalState state = LocalState.Load(path);
+        state.LightBurnSecret = "secret";
+
+        state.RememberUnits("in/s", "in");
+        Assert.Equal(("secret", "in/s", "in"), Kept(path));
+
+        state.ForgetPermission();
+        Assert.Equal((null, "in/s", "in"), Kept(path));
+    }
+
+    private static (string? Secret, string? Speed, string? Distance) Kept(string path)
+    {
+        LocalState state = LocalState.Load(path);
+        return (state.LightBurnSecret, state.LightBurnSpeedUnit, state.LightBurnDistanceUnit);
+    }
 }

@@ -62,10 +62,13 @@ public sealed class LaserSettings
     public double WorkspaceWidthMm { get; set; } = MercuryMachine.TableXmm;
     public double WorkspaceHeightMm { get; set; } = MercuryMachine.TableYmm;
 
+    /// <summary>A copy of these settings, to change without changing these. The copy shares the lists.</summary>
+    public LaserSettings Copy() => (LaserSettings)MemberwiseClone();
+
     /// <summary>A copy of these settings with a different job resolution. The copy shares the lists.</summary>
     public LaserSettings WithDpi(int dpi)
     {
-        LaserSettings copy = (LaserSettings)MemberwiseClone();
+        LaserSettings copy = Copy();
         copy.Dpi = dpi;
         return copy;
     }

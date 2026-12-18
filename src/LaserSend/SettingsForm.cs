@@ -183,11 +183,7 @@ internal sealed class SettingsForm : Form
     /// <summary>Fills the boxes with what is in use now: the settings file, with anything saved here before on top.</summary>
     private void ShowCurrentValues()
     {
-        LaserSettings inUse = new()
-        {
-            Host = _fromFile.Host, LprQueue = _fromFile.LprQueue, SendMethod = _fromFile.SendMethod,
-            WorkspaceWidthMm = _fromFile.WorkspaceWidthMm, WorkspaceHeightMm = _fromFile.WorkspaceHeightMm,
-        };
+        LaserSettings inUse = _fromFile.Copy();
         _state.ApplyTo(inUse);
 
         _bedWidth.Value = BedSize.InchesFromMillimetres(inUse.WorkspaceWidthMm);
@@ -263,15 +259,14 @@ internal sealed class SettingsForm : Form
             return;
         }
 
-        LaserSettings candidate = new()
-        {
-            Host = _host.Value.Trim(), LprQueue = _queue.Value.Trim(), SendMethod = ChosenMethod,
-            LprPort = _fromFile.LprPort, RawPort = _fromFile.RawPort,
-        };
+        LaserSettings candidate = _fromFile.Copy();
+        candidate.Host = _host.Value.Trim();
+        candidate.LprQueue = _queue.Value.Trim();
+        candidate.SendMethod = ChosenMethod;
         _check.Enabled = false;
         _result.ShowMessage("Checking...", MessageKind.Neutral);
         ActivityLog activity = new(ActivityLog.DefaultPath);
-        string target = $"{candidate.Host} ({JobSender.Describe(candidate)})";
+        string target = JobSender.Target(candidate);
         try
         {
             ConnectionCheck check = await Task.Run(() => JobSender.CheckConnection(candidate));
