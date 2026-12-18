@@ -3,6 +3,8 @@
 
     python tools/render_job.py job.prn             print a summary and the command list
     python tools/render_job.py job.prn out.png     also save a picture (needs Pillow)
+    python tools/render_job.py job.prn out.png 1   the picture at full size (default shrinks by 4),
+                                                   to see engraved pictures' dots
 
 This is the check used throughout the project: build a job, decode it back with
 this independent reader, and look at the picture. It also validates every
@@ -57,15 +59,19 @@ def reverse_bits(b):
 def decode(tokens):
     """Follow the head. Returns (rows, cuts, pen_order, bad, end_position).
 
-    rows: (x of leftmost pixel, y, row bytes left to right, pen)
+    rows: (x of leftmost pixel, y, row bytes left to right, pen, depth)
+          depth is True in 3D mode (ESC %D;): one byte per pixel, 0 to 199
     cuts: (x1, y1, x2, y2, pen)
     Coordinates are machine pixels (page x + the run-up offset, see docs/job-format.md).
     """
     x = y = 0
     pen = None
+    depth = False
     rows, cuts, pen_order, bad = [], [], [], 0
     for i, t in enumerate(tokens):
-        if t[0] == "CMD":
+        if t[0] == "ESC" and t[1] in ("%A;", "%D;", "%E;"):
+            depth = t[1] == "%D;"
+        elif t[0] == "CMD":
             op, args = t[1], t[2]
             if op == "PA":
                 x, y = map(int, args.split(","))
@@ -95,20 +101,23 @@ def decode(tokens):
                 bad += 1
                 continue
             dx = int(move[2].split(",")[0])
-            if abs(dx) != length * 8:
+            width = length if depth else length * 8
+            if abs(dx) != width:
                 bad += 1
             if dx < 0:                                      # right-to-left row: un-mirror it
-                out = bytes(reverse_bits(b) for b in reversed(out))
-                x0 = x - length * 8
+                out = bytes(b if depth else reverse_bits(b) for b in reversed(out))
+                x0 = x - width
             else:
                 x0 = x
-            rows.append((x0, y, bytes(out), pen))
+            rows.append((x0, y, bytes(out), pen, depth))
         elif t[0] == "BAD":
             bad += 1
     return rows, cuts, pen_order, bad, (x, y)
 
 
-def on_pixels(x0, data):
+def on_pixels(x0, data, depth):
+    if depth:
+        return [x0 + i for i, b in enumerate(data) if b]
     return [x0 + bi * 8 + k for bi, b in enumerate(data) if b for k in range(8) if b & (0x80 >> k)]
 
 
@@ -116,8 +125,8 @@ def summarize(tokens, rows, cuts, pen_order, bad, end):
     print(f"rows {len(rows)}  bad {bad}  cut segments {len(cuts)}  end position {end}")
     print("pen order:", pen_order)
     extent = defaultdict(lambda: [10**9, 10**9, -1, -1])
-    for x0, y, data, pen in rows:
-        on = on_pixels(x0, data)
+    for x0, y, data, pen, depth in rows:
+        on = on_pixels(x0, data, depth)
         if not on:
             continue
         e = extent[pen]
@@ -152,7 +161,7 @@ def list_commands(tokens):
 def render(rows, cuts, path, shrink=4):
     from PIL import Image, ImageDraw
 
-    lit = [(x0, y, data, on_pixels(x0, data)) for x0, y, data, _ in rows]
+    lit = [(x0, y, data if depth else None, on_pixels(x0, data, depth)) for x0, y, data, _, depth in rows]
     xs = [v for c in cuts for v in (c[0], c[2])] + [p for _, _, _, on in lit for p in (on[:1] + on[-1:])]
     ys = [v for c in cuts for v in (c[1], c[3])] + [y for _, y, _, on in lit if on]
     if not xs:
@@ -162,9 +171,9 @@ def render(rows, cuts, path, shrink=4):
     width, height = max(xs) - left + 100, max(ys) - top + 100
     image = Image.new("L", (width, height), 255)
     pixels = image.load()
-    for _, y, _, on in lit:
-        for x in on:
-            pixels[x - left, y - top] = 60
+    for x0, y, levels, on in lit:
+        for x in on:                                        # 3D mode: the deeper, the darker
+            pixels[x - left, y - top] = 60 if levels is None else 250 - levels[x - x0] * 250 // 199
     draw = ImageDraw.Draw(image)
     for x1, y1, x2, y2, _ in cuts:
         draw.line((x1 - left, y1 - top, x2 - left, y2 - top), fill=0, width=5)
@@ -180,7 +189,7 @@ def main():
     rows, cuts, pen_order, bad, end = decode(tokens)
     summarize(tokens, rows, cuts, pen_order, bad, end)
     if len(sys.argv) > 2:
-        render(rows, cuts, sys.argv[2])
+        render(rows, cuts, sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 4)
     else:
         list_commands(tokens)
 

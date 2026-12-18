@@ -1,11 +1,12 @@
 using System.Xml.Linq;
 using MercuryLaser.Geometry;
+using MercuryLaser.Imaging;
 
 namespace MercuryLaser.LightBurn;
 
 /// <summary>
-/// Walks the Shape elements of a LightBurn file and adds each shape's outlines to
-/// its layer. Holds the state that spans shapes: the shared point and segment lists,
+/// Walks the Shape elements of a LightBurn file and adds each shape's outlines, or
+/// picture, to its layer. Holds the state that spans shapes: the shared point and segment lists,
 /// and the count of things skipped.
 /// </summary>
 internal sealed class LbrnShapeWalker(LbrnProject project)
@@ -52,7 +53,7 @@ internal sealed class LbrnShapeWalker(LbrnProject project)
                 break;
 
             case "Bitmap":
-                Skip("image(s) (pictures are not supported)");
+                AddImage(shape, transform);
                 break;
 
             default:
@@ -69,16 +70,48 @@ internal sealed class LbrnShapeWalker(LbrnProject project)
 
     private void Skip(string what) => _skipped[what] = _skipped.GetValueOrDefault(what) + 1;
 
-    private void AddToLayer(XElement shape, List<Subpath> outlines)
+    private void AddToLayer(XElement shape, List<Subpath> outlines) =>
+        LayerOf(shape)?.Paths.AddRange(outlines.Where(o => o.Points.Count >= 2));
+
+    private LbrnLayer? LayerOf(XElement shape)
     {
         int index = (int)Attr(shape, "CutIndex");
         LbrnLayer? layer = project.Layers.FirstOrDefault(l => l.Index == index);
-        if (layer is null)
+        if (layer is null) Skip($"shape(s) on layer {index}, which has no settings in the file");
+        return layer;
+    }
+
+    /// <summary>A picture: the PNG LightBurn keeps in the Data attribute, with its size, place and adjustments.</summary>
+    private void AddImage(XElement shape, Affine transform)
+    {
+        string? data = shape.Attribute("Data")?.Value;
+        if (string.IsNullOrWhiteSpace(data))
         {
-            Skip($"shape(s) on layer {index}, which has no settings in the file");
+            Skip("picture(s) saved without the picture itself");
             return;
         }
-        layer.Paths.AddRange(outlines.Where(o => o.Points.Count >= 2));
+
+        GrayImage pixels;
+        try
+        {
+            pixels = PngDecoder.Decode(Convert.FromBase64String(data));
+        }
+        catch (Exception e) when (e is FormatException or InvalidDataException)
+        {
+            Skip($"picture(s) that could not be read ({e.Message.TrimEnd('.')})");
+            return;
+        }
+
+        double width = Attr(shape, "W"), height = Attr(shape, "H");
+        if (width <= 0 || height <= 0)
+        {
+            Skip("picture(s) with no size");
+            return;
+        }
+        ImageAdjustments adjustments = new(
+            Gamma: Attr(shape, "Gamma", 1), Brightness: Attr(shape, "Brightness"),
+            Contrast: Attr(shape, "Contrast"), EnhanceAmount: Attr(shape, "EnhanceAmount"));
+        LayerOf(shape)?.Images.Add(new LbrnImage(pixels, width, height, transform, adjustments));
     }
 
     private List<Subpath> PathOutlines(XElement path, Affine transform)
@@ -163,6 +196,6 @@ internal sealed class LbrnShapeWalker(LbrnProject project)
     private static Affine Transform(XElement element) =>
         element.Element("XForm")?.Value is { Length: > 0 } text ? Affine.Parse(text) : Affine.Identity;
 
-    private static double Attr(XElement element, string name) =>
-        element.Attribute(name)?.Value is string value ? LbrnPathParser.Number(value) : 0;
+    private static double Attr(XElement element, string name, double fallback = 0) =>
+        element.Attribute(name)?.Value is string value ? LbrnPathParser.Number(value) : fallback;
 }

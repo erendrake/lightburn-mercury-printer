@@ -116,7 +116,10 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 - Line layers cut. Fill layers engrave. Everything engraved is done before
   anything is cut.
 - Shapes on a Fill layer must be closed. A shape inside another makes a hole.
-- Pictures (photos, bitmaps) are skipped.
+- Pictures go on an Image layer. In LightBurn, pick the layer's Image Mode:
+  Stucki or Jarvis for dots, or Grayscale to burn darker parts deeper (Max Power
+  for black, Min Power for white). Neither has been tried on the laser yet. Set the Image layer's DPI to one the laser
+  has: 200, 250, 300, 500, 600 or 1000.
 - If the list says text was skipped, select the text in LightBurn and use
   Edit > Convert to Path, save, and try again.
 - Turn a layer's Output switch off in LightBurn to leave it out of the job.
@@ -144,6 +147,7 @@ To stop a job: the laser's own panel. The PC cannot stop it.
 | "This LightBurn file has 2 pages (...). ..." | Save the page to be cut as a file of its own, with one page. |
 | Amber "Not ready to send. The print server's queue name has not been set yet. Click Settings." | Type the queue name under Settings (print-server.md says where to find it). |
 | The purple origin mark is not in the front left corner | The file was saved while the LightBurn device had its origin in another corner (back left, for a while). The job still matches LightBurn's screen. To move the origin: set it in LightBurn's Device Settings, check the drawing is the right way up, save it again. |
+| "This job has a Grayscale picture ..." | Nobody has run one on the laser yet. Use scrap the first time. |
 | "This file was saved with LightBurn's origin at the front right (or back right) corner. ..." | Laser Send has never been checked with a right-hand origin. Compare the picture of the job with LightBurn's screen before sending, or change the device's origin to front left and save again. |
 | A question box before sending | It lists what is worth a second thought: unsaved changes in LightBurn, the same job sent a moment ago, or a LightBurn machine that does not match. No is the safe answer. |
 | Amber strip above the list | Something in the drawing was skipped or changed. Read it, or the lines marked "Check:" in the details, before sending. |

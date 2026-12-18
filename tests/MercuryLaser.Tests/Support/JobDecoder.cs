@@ -23,6 +23,7 @@ internal static class JobDecoder
         DecodedJob decoded = new();
         int x = 0, y = 0, pen = 0, i = 0;
         int? pendingSpeed = null;
+        bool depth = false;                 // between ESC%D and ESC%E: one byte per pixel
 
         while (i < job.Length)
         {
@@ -38,12 +39,13 @@ internal static class JobDecoder
                 if (!move.StartsWith("PR") || !move.EndsWith(",0"))
                     throw new InvalidDataException($"Row at byte {rowStart} is followed by \"{move}\", not a horizontal PR.");
                 int travel = int.Parse(move[2..^2]);
-                if (Math.Abs(travel) != pixels.Length * 8)
-                    throw new InvalidDataException($"Row at byte {rowStart} is {pixels.Length * 8} px but the head moves {travel}.");
+                int width = depth ? pixels.Length : pixels.Length * 8;
+                if (Math.Abs(travel) != width)
+                    throw new InvalidDataException($"Row at byte {rowStart} is {width} px but the head moves {travel}.");
 
                 bool leftToRight = travel > 0;
-                if (!leftToRight) pixels = Unmirror(pixels);
-                decoded.Rows.Add(new DecodedRow(leftToRight ? x : x + travel, y, pixels, pen, leftToRight, sent));
+                if (!leftToRight) pixels = depth ? [.. pixels.Reverse()] : Unmirror(pixels);
+                decoded.Rows.Add(new DecodedRow(leftToRight ? x : x + travel, y, pixels, pen, leftToRight, sent, depth));
                 x += travel;
                 continue;
             }
@@ -58,6 +60,7 @@ internal static class JobDecoder
 
             string command = ReadCommand(job, ref i);
             decoded.Commands.Add(command);
+            if (command is "ESC%A" or "ESC%D" or "ESC%E") depth = command == "ESC%D";
             if (command.StartsWith("ESC")) continue;
 
             string op = command[..2], args = command[2..];

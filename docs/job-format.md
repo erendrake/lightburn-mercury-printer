@@ -114,7 +114,9 @@ PR0,1;                      down one row
 Row payload (n bytes):
 
 1. Two bytes, big-endian: the uncompressed row length in bytes.
-2. Pairs of (count, value): `count` copies of byte `value`. Count is 1 to 255.
+2. Pairs of (count, value): `count` copies of byte `value`. Count is 1 to 128: the
+   driver splits longer runs [verified in the three 3D and stamp captures; the
+   first capture never has a run that long]. Our jobs before 2026-12-18 allowed 255.
 3. A final `00 00`.
 
 So `n` = 2 + 2 x pairs + 2.
@@ -162,9 +164,43 @@ At speed 50.0 (`vs` 500) and 500 DPI this gives 18 bytes, matching the capture.
 [verified at that one point, code for the formula]
 
 Not covered by the capture: more than one raster pen in a job, uncompressed rows
-(`ESC *b0M;`), stamp and 3D modes (`ESC %S;`, `ESC %D;`). [code / open]
+(`ESC *b0M;`), `ESC %S;`. [code / open]
 
 A pen change inside the raster section is a plain `SP<n>;` between rows. [code]
+
+### 3D and stamp mode: `ESC %D;` [verified]
+
+From three jobs dad printed to a file on 2026-12-18 (CorelDRAW, old driver, 500
+DPI, speed 50) of a picture with known grays, `gray-ramp-3d.png`. They are test
+fixtures: `ramp-3d-p50.bin`, `ramp-3d-p100.bin`, `ramp-stamp-p50.bin`. What the
+driver sends is verified. **What the laser does with it has not been tried.**
+
+Everything is as in an ordinary raster section, including `PIAuto`, the `ESC *U` /
+`ESC *M` values and the row commands, except:
+
+- `ESC %D;` in place of `ESC %A;`. One marker for the whole job.
+- One byte per pixel. The row length and `PR` both count pixels. The length is
+  still a multiple of 8. A right-to-left row has its bytes reversed, no bits.
+- Run-up padding is `px` from the formula above, not rounded to bytes: 138 at
+  speed 50 and 500 DPI.
+- 3D mode byte, all integer, matching every pixel of both captures:
+
+```
+level = round((255 - gray) * 199 / 255)      white 0, black 199
+byte  = level * FS / 100                     rounded down; FS = the pen's power
+```
+
+  So 0 is no burn, and the full 200 levels are used, not the 15 steps the code
+  reading suggested. Power 50 gives black 99.
+- The pen's `FS` is also in the header. Since the bytes are already scaled by it,
+  they are probably absolute power (byte / 199). [inferred] If the laser scales
+  by `FS` again, black at power 50 would burn like power 25.
+- Stamp mode: the picture is cut at middle gray to burn or not, and each burned
+  area gets a sloped edge inside its outline: bytes 19, 39, 59, 79 over the
+  first four pixels, then 100 (at power 50). It did not swap burned and unburned.
+
+`JobWriter.EngraveDepth` with `ImageRasterizer.DrawDepth` makes both 3D captures
+from the PNG, byte for byte from the header to `ESC %E;` (`CapturedDepthJobTests`).
 
 ## 7. Vector section
 
@@ -263,3 +299,6 @@ drawing:
 5. The vector-only start sequence (section 7, second form).
 6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
 7. DPIs other than 500.
+8. 3D mode on the laser: whether it is accepted, whether the bytes are absolute
+   or relative to `FS`, and how deep a level burns.
+9. Whether one job can switch between `ESC %A;` and `ESC %D;`. We never do.

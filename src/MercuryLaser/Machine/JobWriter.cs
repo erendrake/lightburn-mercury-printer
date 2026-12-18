@@ -21,6 +21,7 @@ public sealed class JobWriter
     private int _headX, _headY;        // head position, machine pixels
     private int _currentPen;
     private bool _rasterStarted, _vectorStarted, _finished;
+    private bool _depthMode;           // the raster section is in 3D mode (one byte per pixel)
 
     /// <param name="pens">Settings for pen 1, 2, ... Pens not listed are sent with zero power.</param>
     public JobWriter(int dpi, string name, IReadOnlyList<PenSetting> pens)
@@ -66,21 +67,60 @@ public sealed class JobWriter
             if (rowLeft - 1 < 0)
                 throw new InvalidOperationException(
                     "An engraved area is too close to the left edge for its run-up. Move the drawing right.");
-            int rowRight = rowLeft + length * 8;
-            int y = top + r;
-
-            if (!_rasterStarted) StartRaster(pen, rowLeft, y);
-            SelectPen(pen);
-
-            // Start from whichever end of the row the head is closer to.
-            bool leftToRight = Math.Abs(_headX - rowLeft) <= Math.Abs(_headX - rowRight);
-            MoveHeadTo(leftToRight ? rowLeft : rowRight, y);
-
-            _out.Write(RasterRowEncoder.Encode(leftToRight ? row : RasterRowEncoder.Mirror(row)));
-            int travel = leftToRight ? length * 8 : -length * 8;
-            Ascii($"PR{travel},0;");
-            _headX += travel;
+            SendRow(pen, rowLeft, top + r, row, depth: false);
         }
+    }
+
+    /// <summary>
+    /// Engrave a picture with a burn level per pixel (the laser's 3D mode), with its top-left
+    /// corner at (left, top) in page pixels. The laser takes one raster mode per job, so a job
+    /// with one of these cannot also use <see cref="EngraveBitmap"/>.
+    /// </summary>
+    public void EngraveDepth(int pen, int left, int top, DepthBitmap bitmap)
+    {
+        if (_vectorStarted) throw new InvalidOperationException("Engraving must come before cuts.");
+        PenSetting setting = SettingFor(pen);
+        int pad = MercuryMachine.RasterPadPixels(setting.SpeedTenths, _dpi);
+
+        byte[] source = new byte[bitmap.Width];
+        for (int r = 0; r < bitmap.Height; r++)
+        {
+            // The driver scales each level by the pen's power as well as sending the power in the header.
+            ReadOnlySpan<byte> levels = bitmap.Row(r);
+            for (int x = 0; x < source.Length; x++) source[x] = (byte)(levels[x] * setting.PowerPercent / 100);
+
+            int first = source.AsSpan().IndexOfAnyExcept((byte)0);
+            if (first < 0) continue;
+            int content = source.AsSpan().LastIndexOfAnyExcept((byte)0) - first + 1;
+
+            byte[] row = new byte[(pad + content + pad + 7) / 8 * 8];
+            source.AsSpan(first, content).CopyTo(row.AsSpan(pad));
+            int rowLeft = left + first + _xOffset - pad;
+            if (rowLeft - 1 < 0)
+                throw new InvalidOperationException(
+                    "An engraved area is too close to the left edge for its run-up. Move the drawing right.");
+            SendRow(pen, rowLeft, top + r, row, depth: true);
+        }
+    }
+
+    /// <summary>Sends one padded row, starting from whichever of its ends the head is closer to.</summary>
+    /// <param name="row">The row left to right: 8 pixels to a byte, or one when <paramref name="depth"/>.</param>
+    private void SendRow(int pen, int rowLeft, int y, byte[] row, bool depth)
+    {
+        if (!_rasterStarted) StartRaster(pen, rowLeft, y, depth);
+        if (_depthMode != depth) throw new InvalidOperationException("A job cannot mix ordinary engraving and 3D mode.");
+        SelectPen(pen);
+
+        int width = depth ? row.Length : row.Length * 8;
+        int rowRight = rowLeft + width;
+        bool leftToRight = Math.Abs(_headX - rowLeft) <= Math.Abs(_headX - rowRight);
+        MoveHeadTo(leftToRight ? rowLeft : rowRight, y);
+
+        byte[] travelled = leftToRight ? row : depth ? [.. row.Reverse()] : RasterRowEncoder.Mirror(row);
+        _out.Write(RasterRowEncoder.Encode(travelled));
+        int travel = leftToRight ? width : -width;
+        Ascii($"PR{travel},0;");
+        _headX += travel;
     }
 
     /// <summary>Cut along a path. Coordinates are page pixels. Repeated points are ignored.</summary>
@@ -130,11 +170,12 @@ public sealed class JobWriter
         Ascii($"RS65535;PIAuto;IP0,0,2032,2032;SC0,{_dpi},0,{_dpi};");
     }
 
-    private void StartRaster(int pen, int rowLeft, int y)
+    private void StartRaster(int pen, int rowLeft, int y, bool depth)
     {
         Ascii($"PA{rowLeft - 1},{y};SP{pen};PR1,0;");
         DeviceSetup();
-        Ascii($"{Esc}%A;");
+        Ascii(depth ? $"{Esc}%D;" : $"{Esc}%A;");
+        _depthMode = depth;
         _headX = rowLeft;
         _headY = y;
         _currentPen = pen;

@@ -6,8 +6,8 @@ namespace MercuryLaser.LightBurn;
 /// <summary>
 /// Reads a LightBurn project file (.lbrn2).
 ///
-/// The file is XML: a list of layers (CutSetting elements, with mode, power, speed,
-/// passes) and a list of shapes (Shape elements), each pointing at a layer by CutIndex.
+/// The file is XML: a list of layers (CutSetting elements, and CutSetting_Img for Image
+/// layers, with mode, power, speed, passes) and a list of shapes (Shape elements), each pointing at a layer by CutIndex.
 /// The format is not officially documented; docs/lightburn-file-format.md records what
 /// we know. Anything not recognised is reported in <see cref="LbrnProject.Notes"/>, never guessed.
 /// </summary>
@@ -36,7 +36,8 @@ public static class LbrnReader
             Thumbnail = ReadThumbnail(root),
         };
 
-        foreach (XElement cutSetting in root.Elements("CutSetting"))
+        // Image layers keep their settings in their own element, with mostly the same children.
+        foreach (XElement cutSetting in root.Elements().Where(e => e.Name.LocalName is "CutSetting" or "CutSetting_Img"))
         {
             project.Layers.Add(ReadLayer(cutSetting));
             if (cutSetting.Elements().Any(e => e.Name.LocalName == "SubLayer"))
@@ -74,12 +75,24 @@ public static class LbrnReader
         Passes = Math.Max(1, (int)Number(cutSetting, "numPasses", 1)),
         Priority = (int)Number(cutSetting, "priority", 0),
         Output = Value(cutSetting, "doOutput") != "0",
-        IntervalMm = Number(cutSetting, "interval", LbrnLayer.DefaultIntervalMm),
+        IntervalMm = IntervalOf(cutSetting),
+        MinPower = Number(cutSetting, "minPower", 0),
+        ImageMode = Value(cutSetting, "ditherMode"),
         PpiEnabled = Value(cutSetting, "enablePPI") == "1",
         Ppi = Number(cutSetting, "PPI", 200),
         FrequencyOverridden = Value(cutSetting, "overrideFrequency") == "1",
         FrequencyHz = Number(cutSetting, "frequency", 20000),
     };
+
+    /// <summary>
+    /// The line interval in mm. An Image layer sets its resolution as a DPI; a Fill layer as an
+    /// interval. LightBurn 0.9.24 writes both on every layer, so dpi is only read for Image layers.
+    /// </summary>
+    private static double IntervalOf(XElement cutSetting)
+    {
+        double dpi = cutSetting.Attribute("type")?.Value == "Image" ? Number(cutSetting, "dpi", 0) : 0;
+        return dpi > 0 ? 25.4 / dpi : Number(cutSetting, "interval", LbrnLayer.DefaultIntervalMm);
+    }
 
     // Layer settings are child elements with the number in a Value attribute: <speed Value="100"/>.
     private static string? Value(XElement cutSetting, string name) =>

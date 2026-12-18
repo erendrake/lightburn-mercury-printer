@@ -11,7 +11,7 @@ Nothing here has run on the real laser yet.
 - The job format was decoded from the 32-bit driver. Our writer reproduces one
   real job captured from that driver byte for byte.
 - The LightBurn reader was checked against real files from LightBurn 0.9 to 2.2.
-- About 706 unit tests pass under `dotnet test`, on a Mac and on Windows.
+- About 800 unit tests pass under `dotnet test`, on a Mac and on Windows.
   CI (`.github/workflows/ci.yml`) runs them on Windows for every pull request.
 - "Follow LightBurn" uses LightBurn 2.2's local API. Following a file and
   reading the device's size have been seen working on one PC.
@@ -52,8 +52,10 @@ real queue name. `host` is the TRENDnet TEW-P1PG (192.168.1.43).
 ## How LightBurn layers are used
 
 - One laser pen per LightBurn layer, 16 at most. Layers with Output off are skipped.
-- Line layers are cut. Fill and Offset Fill layers are engraved. Image and Tool
-  layers are skipped.
+- Line layers are cut. Fill and Offset Fill layers are engraved. Image layers'
+  pictures are engraved as dots, by the layer's Image Mode (Stucki, Jarvis,
+  Dither, Atkinson, Ordered, Threshold); in Grayscale, darker parts burn
+  deeper (not tried on the laser yet). Tool layers are skipped.
 - Power = the layer's Max Power. Speed = the layer's speed as LightBurn has it,
   turned into the laser's percent: 1067 mm/s (64,020 mm/min, 42 inches a second)
   is 100%. It does not matter which speed units LightBurn shows.

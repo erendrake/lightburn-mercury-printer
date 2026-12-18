@@ -45,6 +45,7 @@ format, the LightBurn file format, architecture, and testing.
     src/MercuryLaser/            class library: ALL of the logic, no NuGet packages
       Machine/                   job format: JobWriter, RasterRowEncoder, PenSetting, MercuryMachine
       Geometry/                  Point2, PixelPoint, Affine, Subpath, MonoBitmap, PolygonRasterizer, PathSimplifier
+      Imaging/                   pictures: PngDecoder, GrayImage, ImageAdjustments, ImageRasterizer (resample + dither)
       LightBurn/                 .lbrn2 reader and LightBurnConverter
       LightBurn/Api/             LightBurn's local HTTP API: which file is open (Follow LightBurn)
       Xps/                       XPS printout reader and XpsConverter (parked route, still works)
@@ -182,9 +183,13 @@ units, read from its API (D49; pairing asks for `project` and `state`). A
 LightBurn file's DPI comes from its Fill layers' line interval (default 0.1 mm,
 so 250 DPI); a DPI the laser lacks, layers that disagree, and PPI or frequency
 switched on are flagged (D50). The LightBurn device dad imports is in the repo
-(`lightburn/Mercury.lbzip`, D58). About 706 unit tests pass under `dotnet test`
+(`lightburn/Mercury.lbzip`, D58). Pictures on LightBurn Image layers are
+engraved as dots by the layer's Image Mode (D59, our own PNG decoder and
+dithers); Grayscale burns darker parts deeper through the old driver's 3D mode, and
+our writer reproduces two captured 3D jobs byte for byte (`docs/job-format.md`, section 6). No picture has been
+engraved on the laser yet. About 800 unit tests pass under `dotnet test`
 on a Mac (point it at the test project, since the window only builds on Windows,
 though it compiles from a Mac with `-p:EnableWindowsTargeting=true`) and on
 Windows in CI. Not done yet: the window has not sent to the laser or been seen with
 the origin mark or the bed size, no file saved by dad's LightBurn has been cut,
-and a LightBurn text object has not been tried. See `docs/testing.md`.
+a LightBurn text object has not been tried, and no picture has been engraved. See `docs/testing.md`.

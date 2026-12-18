@@ -37,7 +37,7 @@ and a text report.
 | `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
-| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. |
+| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect` or `EngraveDepth` (3D mode, never both in one job), `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. |
 
 ### `Geometry`: shapes and pixels
 
@@ -49,8 +49,19 @@ and a text report.
 | `Rgb` | A plain color: a shape's color in a printout, or a LightBurn layer's color |
 | `Subpath` | One outline, flattened to straight segments, open or closed |
 | `MonoBitmap` | A 1-bit picture in the laser's row layout |
+| `DepthBitmap` | A picture with a burn level (0 to 199) per pixel, for 3D mode |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
+
+### `Imaging`: pictures
+
+| Type | Role |
+|---|---|
+| `PngDecoder` | Reads the PNG LightBurn keeps in a picture into gray. No package: zlib from .NET, every PNG kind but interlaced. Color to gray by Rec. 601 luma, see-through counts as white |
+| `GrayImage` | A picture as one byte of gray per pixel, 0 black |
+| `ImageAdjustments` | LightBurn's Gamma, Brightness and Contrast on a picture, applied with the usual formulas (close, not exact); Enhance is only reported |
+| `DitherMethod` | Threshold, Ordered (Bayer), Floyd-Steinberg, Jarvis, Stucki, Atkinson |
+| `ImageRasterizer` | Draws a placed picture into a `MonoBitmap`: maps each job pixel back into the picture (several samples when the picture is finer), then dithers row by row (serpentine, three rows of error kept). `DrawDepth` fills a `DepthBitmap` instead, for Grayscale |
 
 ### `LightBurn`: reading `.lbrn2`
 
@@ -61,11 +72,13 @@ and a text report.
 | `LbrnPathParser` | Parses a path's two text lists |
 | `LbrnVertex`, `LbrnPrimitive` | A path point with its handles; a segment joining two points |
 | `LbrnOutlines` | Builds outlines for rectangles, ellipses and curves |
+| `LbrnImage` | One picture: its gray pixels, size, transform and adjustments, and how its pixels map onto the workspace |
+| `LightBurnImageMode` | An Image layer's Image Mode (`ditherMode`) to a `DitherMethod`, Grayscale, or a note saying why the layer is skipped |
 | `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, the page names, plus notes. The converter refuses a file with more than one page |
 | `LightBurnOrigin` | The corner LightBurn measures from. `LightBurnConverter.OriginOf` reads it from the file's mirror flags; it is not a setting |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
-| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D50) |
+| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval and the Image layers' DPI, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D50) |
 
 Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
@@ -98,9 +111,10 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
 | Type | Role |
 |---|---|
-| `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes |
+| `PenWork` | Everything one pen has to do: fills, pictures and cuts in page pixels, with power, speed, passes |
 | `FillRegion` | Outlines filled together, with their fill rule |
-| `JobBuilder` | Validates, checks the table bounds, engraves all fills, cuts all paths, writes the report, parks the head |
+| `PlacedImage` | A picture to engrave as dots: its adjusted gray pixels, the transform onto the page, and the dither |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills and pictures (one bitmap per pen), cuts all paths, writes the report, parks the head |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
 | `SpeedUnit` | One of LightBurn's four speed units: converts and writes a speed from mm/s for showing. Never changes the job |
 | `DistanceUnit` | mm or inches: writes a length or size from mm for showing. Never changes the job |

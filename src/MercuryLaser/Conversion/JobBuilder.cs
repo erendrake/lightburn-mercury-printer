@@ -1,6 +1,7 @@
 using System.Text;
 using MercuryLaser.Configuration;
 using MercuryLaser.Geometry;
+using MercuryLaser.Imaging;
 using MercuryLaser.Machine;
 
 namespace MercuryLaser.Conversion;
@@ -50,10 +51,12 @@ public static class JobBuilder
         JobWriter job = new(settings.Dpi, name, penTable);
         List<List<string>> workDone = pens.Select(_ => new List<string>()).ToList();
 
+        // The laser takes one raster mode per job, so one depth picture puts all the engraving in 3D mode.
+        bool depth = pens.Any(p => p.Images.Any(image => image.IsDepth));
         for (int i = 0; i < pens.Count; i++)
         {
-            if (pens[i].Fills.Count == 0) continue;
-            workDone[i].Add(Engrave(job, i + 1, pens[i], shift, mmPerPixel, distance));
+            if (!pens[i].Engraves) continue;
+            workDone[i].Add(Engrave(job, i + 1, pens[i], shift, mmPerPixel, distance, depth));
         }
         for (int i = 0; i < pens.Count; i++)
         {
@@ -96,6 +99,9 @@ public static class JobBuilder
         {
             foreach (FillRegion region in pens[i].Fills)
                 shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: true, region.EvenOdd, region.Rings.Select(OnTable).ToList()));
+            // A picture is shown as the area it covers, not its dots.
+            foreach (PlacedImage image in pens[i].Images)
+                shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: true, EvenOdd: true, [OnTable(image.Corners)]));
         }
         for (int i = 0; i < pens.Count; i++)
         {
@@ -141,7 +147,7 @@ public static class JobBuilder
     private static (Point2 Min, Point2 Max) Bounds(IReadOnlyList<PenWork> pens)
     {
         List<Point2> all = pens
-            .SelectMany(p => p.Fills.SelectMany(f => f.Rings).Concat(p.Cuts))
+            .SelectMany(p => p.Fills.SelectMany(f => f.Rings).Concat(p.Cuts).Concat(p.Images.Select(image => image.Corners)))
             .SelectMany(ring => ring).ToList();
         return (new Point2(all.Min(p => p.X), all.Min(p => p.Y)), new Point2(all.Max(p => p.X), all.Max(p => p.Y)));
     }
@@ -154,13 +160,15 @@ public static class JobBuilder
         return new Point2(xMm * settings.Dpi / 25.4 - topLeft.X, yMm * settings.Dpi / 25.4 - topLeft.Y);
     }
 
-    /// <summary>Draws all of a pen's fills into one bitmap and engraves it, once per pass.</summary>
+    /// <summary>Draws all of a pen's fills and pictures into one bitmap and engraves it, once per pass.</summary>
     private static string Engrave(JobWriter job, int penNumber, PenWork pen, Point2 shift, double mmPerPixel,
-                                  DistanceUnit distance)
+                                  DistanceUnit distance, bool depth)
     {
         List<FillRegion> placed = pen.Fills
             .Select(f => new FillRegion(f.Rings.Select(ring => Place(ring, shift)).ToList(), f.EvenOdd)).ToList();
-        List<Point2> points = placed.SelectMany(f => f.Rings).SelectMany(ring => ring).ToList();
+        List<PlacedImage> images = pen.Images.Select(image => image.MovedBy(shift)).ToList();
+        List<Point2> points = placed.SelectMany(f => f.Rings).SelectMany(ring => ring)
+            .Concat(images.SelectMany(image => image.Corners)).ToList();
 
         int left = Math.Max(0, (int)Math.Floor(points.Min(p => p.X)));
         int top = Math.Max(0, (int)Math.Floor(points.Min(p => p.Y)));
@@ -170,9 +178,27 @@ public static class JobBuilder
         MonoBitmap bitmap = new(width, height);
         foreach (FillRegion region in placed)
             PolygonRasterizer.Fill(bitmap, left, top, region.Rings, region.EvenOdd);
+        foreach (PlacedImage image in images)
+        {
+            if (image.Dither is DitherMethod dither)
+                ImageRasterizer.Draw(bitmap, left, top, image.Pixels, image.ImageToPage, dither);
+        }
+
+        DepthBitmap? levels = null;
+        if (depth)
+        {
+            // Fills and dots burn at the pen's full power, as they would in an ordinary job.
+            levels = new DepthBitmap(width, height);
+            levels.DeepenWhereSet(bitmap);
+            foreach (PlacedImage image in images.Where(image => image.IsDepth))
+                ImageRasterizer.DrawDepth(levels, left, top, image.Pixels, image.ImageToPage, image.WhiteLevel);
+        }
 
         for (int pass = 0; pass < pen.Passes; pass++)
-            job.EngraveBitmap(penNumber, left, top, bitmap);
+        {
+            if (levels is not null) job.EngraveDepth(penNumber, left, top, levels);
+            else job.EngraveBitmap(penNumber, left, top, bitmap);
+        }
         return $"engrave {distance.Size(width * mmPerPixel, height * mmPerPixel)}";
     }
 

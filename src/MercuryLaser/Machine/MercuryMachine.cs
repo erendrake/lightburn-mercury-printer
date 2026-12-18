@@ -49,12 +49,17 @@ public static class MercuryMachine
     /// 18 bytes at speed 50.0 and 500 DPI (matches a real captured job).
     /// </summary>
     /// <param name="speedTenths">Pen speed in 0.1% units, as in the job's VS command.</param>
-    public static int RasterPadBytes(int speedTenths, int dpi)
+    public static int RasterPadBytes(int speedTenths, int dpi) => (RasterPadPixels(speedTenths, dpi) + 7) >> 3;
+
+    /// <summary>
+    /// The same run-up in pixels, which is what 3D mode uses: 138 at speed 50.0 and 500 DPI
+    /// (matches three real captured jobs).
+    /// </summary>
+    public static int RasterPadPixels(int speedTenths, int dpi)
     {
         int v = SpeedMax * speedTenths / 1000;
         int d = v * v * 10 / (Acc * 19600);
         int mm = Math.Clamp((d + 5) / 10 + 2, LenMin, LenMax);
-        int px = (mm * dpi * 1000 / 2540 + 5) / 10;
-        return (px + 7) >> 3;
+        return (mm * dpi * 1000 / 2540 + 5) / 10;
     }
 }
