@@ -223,6 +223,8 @@ None of this has been seen running by its author.
 - **A drawing saved while the question is open (D64).** Not seen running. Leave a
   change unsaved, click Send, and with the question still open save in LightBurn, then
   click Yes. Nothing should be sent, and the status line should say so in amber.
+- **Dropping a file on the window during a send.** Not seen running. The window should
+  not take it until the job has gone.
 - **Unticking Follow LightBurn while LightBurn asks for permission (D64).** Not seen
   running. The box should stay unticked after answering Yes in LightBurn.
 - **Send log.** Settings > Sent jobs... opens a folder with `sends.jsonl` and a

@@ -227,10 +227,11 @@ internal sealed class MainForm : Form
         _followTimer.Tick += async (_, _) => await AskLightBurnAsync();
         DragEnter += (_, e) =>
         {
-            if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy;
+            if (!_gate.Busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy;
         };
         DragDrop += (_, e) =>
         {
+            if (_gate.Busy) return;             // the job on screen is the one being sent
             if (e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files) OpenByHand(files[0]);
         };
         Shown += async (_, _) =>
