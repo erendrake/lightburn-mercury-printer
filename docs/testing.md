@@ -419,6 +419,8 @@ Not seen running by anyone. On Windows, without sending anything:
 - A mistake in `experiments.json` (try a misspelled name): an amber strip at
   the top with the problem, or "N problems in experiments.json. The first:
   ..."; the other experiments still work.
+- "You need:" ends with the size of the piece ("It must be at least 7 inches
+  (178 mm) wide ..."). In experiment 25 it grows as longer text is typed.
 - A step that sends nothing: the button reads "Nothing to send for this step"
   and the picture is hidden. Experiment 23's picture shows its nine burning
   bands as solid shapes, with no shades; the blank first band is left out.

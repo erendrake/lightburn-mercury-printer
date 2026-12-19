@@ -19,10 +19,17 @@ public static class StepSheet
         $"EXPERIMENT {experiment.Number}  -  STEP {stepIndex + 1} OF {experiment.Steps.Count}";
 
     /// <summary>The parts of a step, leaving out any that would be empty.</summary>
-    public static IReadOnlyList<StepSection> Sections(ExperimentStep step)
+    /// <param name="step">The step.</param>
+    /// <param name="materialSize">How big the material must be (<see cref="MaterialSize.For"/>). Null when there is nothing to add.</param>
+    public static IReadOnlyList<StepSection> Sections(ExperimentStep step, string? materialSize = null)
     {
         List<StepSection> sections = new();
-        if (!string.IsNullOrWhiteSpace(step.Material)) sections.Add(new StepSection("You need:", [step.Material], Numbered: false));
+        if (!string.IsNullOrWhiteSpace(step.Material))
+        {
+            IReadOnlyList<string> needed = materialSize is null ? [step.Material] : [step.Material.TrimEnd('.') + ".", materialSize];
+            sections.Add(new StepSection("You need:", needed, Numbered: false));
+        }
+
         AddNumbered(sections, "Set up", step.SetUp);
         if (step.Build is not null) sections.Add(new StepSection("", [step.StartAfterSending ? SendLine : SendOnlyLine], Numbered: false));
         AddNumbered(sections, "What you should see", step.WatchFor);

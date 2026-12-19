@@ -39,7 +39,7 @@ public static class LargeJobExperiment
         [
             new ExperimentStep(
                 "A very large job that burns nothing",
-                "A piece of cardboard as big as the area in the picture, flat and held down",
+                "A piece of cardboard, flat and held down",
                 [
                     ChrisAsksText.OnlyWhenAsked,
                     FillSettingsText.UntriedText,

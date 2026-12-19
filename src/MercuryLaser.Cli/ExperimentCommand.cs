@@ -84,6 +84,7 @@ public static class ExperimentCommand
             string path = outputPath ?? Path.Combine(folder, $"E{number}S{s}.prn");
             File.WriteAllBytes(path, job.Bytes);
             Console.WriteLine($"Step {s}: {step.Title}");
+            Console.WriteLine(string.Join(" ", StepSheet.Sections(step, MaterialSize.For(step, job))[0].Lines));
             foreach (string warning in JobLimitCheck.Warnings(job, overrides.Limits)) Console.WriteLine(warning);
             Console.WriteLine(job.Report);
             if (step.ForChris.Length > 0) Console.WriteLine($"For Chris: {step.ForChris}");

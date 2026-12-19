@@ -4,7 +4,7 @@ namespace MercuryLaser.Experiments;
 
 /// <summary>One thing dad does on the laser: set up, send a job, watch.</summary>
 /// <param name="Title">Short name of the step.</param>
-/// <param name="Material">What to put on the table.</param>
+/// <param name="Material">What to put on the table. Its size is added from the job, unless <see cref="MaterialGivesSize"/>.</param>
 /// <param name="SetUp">What to do before sending.</param>
 /// <param name="WatchFor">What to look at while it runs.</param>
 /// <param name="Build">Builds the job, or null when nothing is sent.</param>
@@ -24,6 +24,13 @@ public sealed record ExperimentStep(
     /// Start, before and after sending. True (the default) for every ordinary step.
     /// </summary>
     public bool StartAfterSending { get; init; } = true;
+
+    /// <summary>
+    /// True when <see cref="Material"/> already says how big a piece is needed, because one piece
+    /// at the front left sized for this job would be wrong. False (the default) for every step
+    /// whose size <see cref="MaterialSize"/> works out from the job.
+    /// </summary>
+    public bool MaterialGivesSize { get; init; }
 
     /// <summary>
     /// Builds this step's job. A job that does not fit the table gets a message that fits an

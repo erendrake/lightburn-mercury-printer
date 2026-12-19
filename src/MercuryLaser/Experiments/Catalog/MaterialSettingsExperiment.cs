@@ -29,7 +29,7 @@ public static class MaterialSettingsExperiment
         [
             new ExperimentStep(
                 "Try a grid of squares",
-                "A scrap of the material you want to test, at least as big as the squares on the picture",
+                "A scrap of the material you want to test",
                 [
                     "Put the scrap on the table at the front left, flat and held down.",
                 ],

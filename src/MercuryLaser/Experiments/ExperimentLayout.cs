@@ -7,8 +7,11 @@ namespace MercuryLaser.Experiments;
 /// <summary>Where experiment jobs sit on the table.</summary>
 public static class ExperimentLayout
 {
-    private const double LeftMm = 30;
-    private const double FrontMarginMm = 20;
+    /// <summary>How far in from the left edge the work starts.</summary>
+    public const double LeftMm = 30;
+
+    /// <summary>How far back from the front edge the work starts.</summary>
+    public const double FrontMarginMm = 20;
 
     /// <summary>The top-left corner, in mm, of a job near the front left of the bed in use.</summary>
     public static Point2 FrontLeftMm(LaserSettings settings, double widthMm, double heightMm)

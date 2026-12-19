@@ -51,7 +51,7 @@ public static class MeasuringSheetExperiment
                     "If a message says the sheet needs the whole table, tell Chris. The bed size in Settings may be smaller than the table.",
                     "If it smokes a lot or catches fire, press Stop on the laser and tell Chris.",
                 ],
-                "Crosses centred 10 mm in from each table corner, whatever the Settings bed. A Settings bed too small for the drawing (right crosses reach 592 mm, front crosses 405 mm) makes Build refuse with the whole-table message."),
+                "Crosses centred 10 mm in from each table corner, whatever the Settings bed. A Settings bed too small for the drawing (right crosses reach 592 mm, front crosses 405 mm) makes Build refuse with the whole-table message.") { MaterialGivesSize = true },
             Measure("Measure the crosses from the edges", "A ruler or tape measure, and the cardboard from the last step",
                 [
                     "For each of the four crosses, measure from the middle of the cross to the left edge of the table, and to the front edge.",

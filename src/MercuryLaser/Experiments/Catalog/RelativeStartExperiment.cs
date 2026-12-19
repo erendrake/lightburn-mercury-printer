@@ -46,7 +46,7 @@ public static class RelativeStartExperiment
                     ChrisAsksText.PanelError,
                     "If the wood smokes a lot or catches fire, press Stop on the laser and tell Chris.",
                 ],
-                "Expect the square's top-left corner 30 mm right of and 30 mm in front of the cross."),
+                "Expect the square's top-left corner 30 mm right of and 30 mm in front of the cross.") { MaterialGivesSize = true },
         ]);
 
     private static LaserJob Build(ExperimentContext context)
