@@ -4,17 +4,18 @@ using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
 using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Machine;
+using MercuryLaser.Sending;
 using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Cli;
 
 /// <summary>
 /// The command line, run in-process. Each test works in its own temporary folder and
-/// never uses --send, so nothing goes near a network.
+/// keeps its logs and settings there. The only sends go to a stand-in on this machine.
 /// </summary>
 public sealed class ProgramTests : IDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("mercury-cli-").FullName;
+    private readonly TempFolder _folder = new();
     private readonly TextWriter _realOut = Console.Out;
     private readonly TextWriter _realError = Console.Error;
     private readonly StringWriter _out = new();
@@ -30,15 +31,18 @@ public sealed class ProgramTests : IDisposable
     {
         Console.SetOut(_realOut);
         Console.SetError(_realError);
-        Directory.Delete(_folder, recursive: true);
+        _folder.Dispose();
     }
 
-    private string InFolder(string name) => Path.Combine(_folder, name);
+    /// <summary>Runs a command with its settings, logs and history in this test's own folder.</summary>
+    private int Run(string[] args) => Program.Run(args, new AppPaths(InFolder("app")));
+
+    private string InFolder(string name) => _folder.File(name);
 
     [Fact]
     public void No_arguments_prints_the_usage_and_returns_2()
     {
-        Assert.Equal(2, Program.Main([]));
+        Assert.Equal(2, Run([]));
         Assert.Contains("mercury make", _out.ToString());
         Assert.Contains("mercury convert", _out.ToString());
     }
@@ -48,7 +52,7 @@ public sealed class ProgramTests : IDisposable
     [InlineData("version")]
     public void Version_prints_the_version(string argument)
     {
-        Assert.Equal(0, Program.Main([argument]));
+        Assert.Equal(0, Run([argument]));
 
         // The tests are built on someone's own machine or with CI's number; either way, no commit after a "+".
         Assert.Matches(@"^mercury \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\r?\n$", _out.ToString());
@@ -57,14 +61,14 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void An_unknown_command_prints_the_usage()
     {
-        Assert.Equal(2, Program.Main(["burn-everything"]));
+        Assert.Equal(2, Run(["burn-everything"]));
         Assert.Contains("Usage:", _out.ToString());
     }
 
     [Fact]
     public void Convert_without_a_file_prints_the_usage()
     {
-        Assert.Equal(2, Program.Main(["convert", "--send"]));
+        Assert.Equal(2, Run(["convert", "--send"]));
     }
 
     [Fact]
@@ -72,7 +76,7 @@ public sealed class ProgramTests : IDisposable
     {
         string job = InFolder("pattern.prn");
 
-        Assert.Equal(0, Program.Main(["make", "-o", job]));
+        Assert.Equal(0, Run(["make", "-o", job]));
 
         Assert.Equal(13, JobDecoder.Decode(File.ReadAllBytes(job)).PenSelections.Count);
         Assert.Contains(" 13  cutout", File.ReadAllText(InFolder("pattern.legend.txt")));
@@ -87,7 +91,7 @@ public sealed class ProgramTests : IDisposable
         string config = InFolder("small.json");
         File.WriteAllText(config, """{ "cutout": { "enabled": false } }""");
 
-        Assert.Equal(0, Program.Main(["make", "--config", config, "-o", InFolder("small.prn")]));
+        Assert.Equal(0, Run(["make", "--config", config, "-o", InFolder("small.prn")]));
 
         Assert.DoesNotContain("cutout", _out.ToString());
     }
@@ -98,7 +102,7 @@ public sealed class ProgramTests : IDisposable
         string drawing = InFolder("sign.lbrn2");
         File.Copy(TestFiles.PathTo(TestFiles.LightBurnProject), drawing);
 
-        Assert.Equal(0, Program.Main(["convert", drawing]));
+        Assert.Equal(0, Run(["convert", drawing]));
 
         Assert.True(File.Exists(InFolder("sign.prn")));
         Assert.Contains("C03         Fill", _out.ToString());
@@ -110,7 +114,7 @@ public sealed class ProgramTests : IDisposable
     {
         string job = InFolder("elsewhere.prn");
 
-        Assert.Equal(0, Program.Main(["convert", TestFiles.PathTo(TestFiles.LightBurnProject), "-o", job]));
+        Assert.Equal(0, Run(["convert", TestFiles.PathTo(TestFiles.LightBurnProject), "-o", job]));
 
         Assert.True(File.Exists(job));
     }
@@ -121,9 +125,9 @@ public sealed class ProgramTests : IDisposable
         string pageOne = InFolder("one.prn"), saved = InFolder("saved.prn");
         string drawing = TestFiles.PathTo(TestFiles.ThreePageLightBurnProject);
 
-        Assert.Equal(0, Program.Main(["convert", drawing, "--page", "1", "-o", pageOne]));
+        Assert.Equal(0, Run(["convert", drawing, "--page", "1", "-o", pageOne]));
         Assert.Contains("page 1 of 3, \"Page 1\" only", _out.ToString());
-        Assert.Equal(0, Program.Main(["convert", drawing, "-o", saved]));
+        Assert.Equal(0, Run(["convert", drawing, "-o", saved]));
         Assert.Contains("page 3 of 3, \"Hi Claude, here is a 3rd page\" only", _out.ToString());
 
         Assert.NotEqual(File.ReadAllBytes(pageOne), File.ReadAllBytes(saved));
@@ -137,7 +141,7 @@ public sealed class ProgramTests : IDisposable
     {
         string drawing = TestFiles.PathTo(TestFiles.ThreePageLightBurnProject);
 
-        Assert.Equal(1, Program.Main(["convert", drawing, "--page", page, "-o", InFolder("x.prn")]));
+        Assert.Equal(1, Run(["convert", drawing, "--page", page, "-o", InFolder("x.prn")]));
         Assert.Equal(message, _error.ToString().Trim());
         Assert.False(File.Exists(InFolder("x.prn")));
     }
@@ -145,14 +149,14 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void A_file_we_cannot_read_is_an_error_message_and_exit_code_1_not_a_crash()
     {
-        Assert.Equal(1, Program.Main(["convert", InFolder("drawing.svg")]));
+        Assert.Equal(1, Run(["convert", InFolder("drawing.svg")]));
         Assert.StartsWith("Error: Don't know how to read \".svg\" files.", _error.ToString());
     }
 
     [Fact]
     public void A_missing_file_is_an_error_message_and_exit_code_1()
     {
-        Assert.Equal(1, Program.Main(["convert", InFolder("nowhere.lbrn2")]));
+        Assert.Equal(1, Run(["convert", InFolder("nowhere.lbrn2")]));
         Assert.StartsWith("Error: ", _error.ToString());
     }
 
@@ -162,7 +166,7 @@ public sealed class ProgramTests : IDisposable
         string config = InFolder("broken.json");
         File.WriteAllText(config, "{ \"dpi\": }");
 
-        Assert.Equal(1, Program.Main(["make", "--config", config, "-o", InFolder("x.prn")]));
+        Assert.Equal(1, Run(["make", "--config", config, "-o", InFolder("x.prn")]));
         Assert.StartsWith("Error: ", _error.ToString());
     }
 
@@ -174,8 +178,26 @@ public sealed class ProgramTests : IDisposable
         string config = InFolder("defaults.json");
         File.WriteAllText(config, "{ }");
 
-        Assert.Equal(1, Program.Main(["send", job, "--config", config]));
+        Assert.Equal(1, Run(["send", job, "--config", config]));
         Assert.Contains("queue name has not been set yet", _error.ToString());
+    }
+
+    [Fact]
+    public void A_job_sent_from_the_command_line_is_in_the_send_log_like_one_from_the_window()
+    {
+        using FakePrintServer server = FakePrintServer.Raw();
+        string config = InFolder("raw.json");
+        File.WriteAllText(config, $$"""{ "host": "127.0.0.1", "sendMethod": "raw", "rawPort": {{server.Port}} }""");
+        string job = InFolder("pattern.prn");
+
+        Assert.Equal(0, Run(["make", "--send", "--config", config, "-o", job]));
+        server.WaitUntilDone();
+
+        byte[] sent = File.ReadAllBytes(job);
+        Assert.Equal(sent, server.Data);
+        SendLog log = new(new AppPaths(InFolder("app")).SentFolder);
+        Assert.Equal(Path.GetFullPath(job), Assert.Single(log.Read()).File);
+        Assert.NotNull(log.SentJustNow(sent, SendConcerns.JustSentWindow));      // so the window asks before sending it again
     }
 
     // ---- mercury lightburn: only the wording is tested. Nothing here talks to LightBurn. ----
@@ -249,9 +271,9 @@ public sealed class ProgramTests : IDisposable
         Experiment experiment = ExperimentCatalog.Get(3);
         int sending = experiment.Steps.Count(s => s.Build is not null);
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "3", null, null, _folder));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "3", null, null, _folder.Path));
 
-        string[] files = Directory.GetFiles(_folder, "E3S*.prn");
+        string[] files = Directory.GetFiles(_folder.Path, "E3S*.prn");
         Assert.Equal(sending, files.Length);
         foreach (string file in files) Assert.NotEmpty(JobDecoder.Decode(File.ReadAllBytes(file)).PenSelections);
         Assert.DoesNotContain("Sending", _out.ToString());
@@ -262,7 +284,7 @@ public sealed class ProgramTests : IDisposable
     {
         string job = InFolder("one.prn");
 
-        Assert.Equal(0, Program.Main(["experiment", "1", "1", "-o", job]));
+        Assert.Equal(0, Run(["experiment", "1", "1", "-o", job]));
 
         Assert.True(File.Exists(job));
     }
@@ -274,7 +296,7 @@ public sealed class ProgramTests : IDisposable
         File.WriteAllText(config, "{ }");
         string job = InFolder("two.prn");
 
-        Assert.Equal(0, Program.Main(["experiment", "3", "--config", config, "2", "-o", job]));
+        Assert.Equal(0, Run(["experiment", "3", "--config", config, "2", "-o", job]));
 
         Assert.Equal(ExperimentCatalog.Get(3).Steps[1].Title, ExperimentTitleOf(_out.ToString()));
         Assert.True(File.Exists(job));
@@ -289,14 +311,14 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void More_than_a_number_and_a_step_prints_the_usage()
     {
-        Assert.Equal(2, Program.Main(["experiment", "3", "2", "1"]));
+        Assert.Equal(2, Run(["experiment", "3", "2", "1"]));
         Assert.Contains("Usage:", _out.ToString());
     }
 
     [Fact]
     public void Experiment_with_send_is_refused_and_sends_nothing()
     {
-        Assert.Equal(2, Program.Main(["experiment", "1", "--send"]));
+        Assert.Equal(2, Run(["experiment", "1", "--send"]));
 
         Assert.Contains("Experiments are sent from the Experiments window, not from here.", _out.ToString());
         Assert.DoesNotContain("Sending", _out.ToString());
@@ -305,7 +327,7 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void Unknown_experiment_number_exits_1_with_the_plain_message()
     {
-        Assert.Equal(1, Program.Main(["experiment", "999"]));
+        Assert.Equal(1, Run(["experiment", "999"]));
 
         Assert.StartsWith("Error: There is no experiment 999.", _error.ToString());
     }
@@ -313,7 +335,7 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void A_step_that_does_not_exist_exits_1_with_the_plain_message()
     {
-        Assert.Equal(1, Program.Main(["experiment", "1", "99"]));
+        Assert.Equal(1, Run(["experiment", "1", "99"]));
 
         Assert.Contains("has steps 1 to", _error.ToString());
     }
@@ -323,7 +345,7 @@ public sealed class ProgramTests : IDisposable
     {
         ExperimentOverrides limits = Overrides("""{ "limits": { "maxSpeed": 0.1, "maxPower": 1 } }""");
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), limits, "1", "1", null, _folder));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), limits, "1", "1", null, _folder.Path));
 
         string text = _out.ToString();
         Assert.True(File.Exists(InFolder("E1S1.prn")));
@@ -339,12 +361,12 @@ public sealed class ProgramTests : IDisposable
         ExperimentStep sends = new("Burn", "", [], [], _ => new LaserJob(new JobWriter(250, "T1S2Test", [new PenSetting(500, 10)]).Finish(null), "report"));
         Experiment experiment = new(900, ExperimentGroup.Everyday, "Test only", "", false, [], [nothing, sends]);
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, "1", null, _folder));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, "1", null, _folder.Path));
         Assert.Contains("Step 1 sends nothing.", _out.ToString());
-        Assert.Empty(Directory.GetFiles(_folder, "*.prn"));
+        Assert.Empty(Directory.GetFiles(_folder.Path, "*.prn"));
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, null, null, _folder));
-        Assert.Equal(["E900S2.prn"], Directory.GetFiles(_folder, "*.prn").Select(Path.GetFileName));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), experiment, null, null, _folder.Path));
+        Assert.Equal(["E900S2.prn"], Directory.GetFiles(_folder.Path, "*.prn").Select(Path.GetFileName));
     }
 
     [Fact]
@@ -352,8 +374,8 @@ public sealed class ProgramTests : IDisposable
     {
         string usual = InFolder("usual.prn"), reversed = InFolder("reversed.prn");
 
-        Assert.Equal(0, Program.Main(["make", "-o", usual]));
-        Assert.Equal(0, Program.Main(["make", "--front-to-back", "-o", reversed]));
+        Assert.Equal(0, Run(["make", "-o", usual]));
+        Assert.Equal(0, Run(["make", "--front-to-back", "-o", reversed]));
 
         List<DecodedRow> usualRows = JobDecoder.Decode(File.ReadAllBytes(usual)).Rows;
         List<DecodedRow> reversedRows = JobDecoder.Decode(File.ReadAllBytes(reversed)).Rows;

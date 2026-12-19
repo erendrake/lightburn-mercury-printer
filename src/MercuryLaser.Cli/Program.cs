@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Xml;
 using MercuryLaser.Calibration;
@@ -10,6 +11,7 @@ using MercuryLaser.LightBurn.Api;
 using MercuryLaser.Machine;
 using MercuryLaser.Release;
 using MercuryLaser.Sending;
+using MercuryLaser.Workflow;
 
 namespace MercuryLaser.Cli;
 
@@ -49,11 +51,14 @@ public static class Program
           mercury --version
         """;
 
-    public static int Main(string[] args)
+    public static int Main(string[] args) => Run(args, AppPaths.Default);
+
+    /// <summary>The whole command line. Tests pass their own folder for what the program keeps, so the real logs and settings stay out of it.</summary>
+    public static int Run(string[] args, AppPaths paths)
     {
         try
         {
-            return Run(args);
+            return Execute(args, paths);
         }
         catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException
                                       or SocketException or JsonException or AggregateException
@@ -65,7 +70,7 @@ public static class Program
         }
     }
 
-    private static int Run(string[] args)
+    private static int Execute(string[] args, AppPaths paths)
     {
         string command = args.Length > 0 ? args[0] : "";
         string? file = args.Length > 1 && !args[1].StartsWith('-') ? args[1] : null;
@@ -80,31 +85,31 @@ public static class Program
 
             case "make":
             {
-                LaserSettings settings = LoadSettings(args);
+                LaserSettings settings = LoadSettings(args, paths);
                 LaserJob job = TestPattern.Build(settings);
                 outputPath ??= "test-pattern.prn";
                 File.WriteAllBytes(outputPath, job.Bytes);
                 File.WriteAllText(Path.ChangeExtension(outputPath, ".legend.txt"), job.Report);
                 Console.WriteLine(job.Report);
                 Console.WriteLine($"Wrote {outputPath} ({job.Bytes.Length:N0} bytes).");
-                if (send) SendAndReport(settings, job.Bytes);
+                if (send) SendAndReport(settings, job.Bytes, job.Report, outputPath, paths);
                 return 0;
             }
             case "convert" when file is not null:
             {
-                LaserSettings settings = LoadSettings(args);
+                LaserSettings settings = LoadSettings(args, paths);
                 LaserJob job = DrawingConverter.ConvertFile(settings, file, page: PageOption(args));
                 outputPath ??= Path.ChangeExtension(file, ".prn");
                 File.WriteAllBytes(outputPath, job.Bytes);
                 Console.WriteLine(job.Report);
                 Console.WriteLine($"Wrote {outputPath} ({job.Bytes.Length:N0} bytes).");
-                if (send) SendAndReport(settings, job.Bytes);
+                if (send) SendAndReport(settings, job.Bytes, job.Report, file, paths);
                 return 0;
             }
             case "send" when file is not null:
             {
-                LaserSettings settings = LoadSettings(args);
-                SendAndReport(settings, File.ReadAllBytes(file));
+                LaserSettings settings = LoadSettings(args, paths);
+                SendAndReport(settings, File.ReadAllBytes(file), $"Sent as it is with mercury send: {file}", file, paths);
                 return 0;
             }
             case "experiment":
@@ -124,10 +129,10 @@ public static class Program
 
                 ExperimentOverrides overrides = ExperimentOverrides.Load(null);
                 if (words[0] == "list") return ExperimentCommand.List(overrides);
-                return ExperimentCommand.Write(LoadSettings(args), overrides, words[0], words.Count > 1 ? words[1] : null, outputPath);
+                return ExperimentCommand.Write(LoadSettings(args, paths), overrides, words[0], words.Count > 1 ? words[1] : null, outputPath);
             }
             case "lightburn":
-                ShowWhatLightBurnHasOpen(LoadSettings(args));
+                ShowWhatLightBurnHasOpen(LoadSettings(args, paths), paths);
                 return 0;
             default:
                 Console.WriteLine(Usage);
@@ -140,9 +145,9 @@ public static class Program
     /// LightBurn's machine against the settings. Useful for checking that the API is
     /// reachable, and for seeing what LightBurn puts in "filename".
     /// </summary>
-    private static void ShowWhatLightBurnHasOpen(LaserSettings settings)
+    private static void ShowWhatLightBurnHasOpen(LaserSettings settings, AppPaths paths)
     {
-        LocalState state = LocalState.Load();
+        LocalState state = LocalState.Load(paths.StateFile);
         using LightBurnApiClient api = new();
 
         int windows = LightBurnWindows.Count();
@@ -156,7 +161,7 @@ public static class Program
         if (state.LightBurnSecret is null)
         {
             Console.WriteLine("Asking LightBurn for permission. Click Allow in LightBurn within 30 seconds...");
-            state.LightBurnSecret = api.Pair("Laser Send");
+            state.LightBurnSecret = api.Pair(ReleaseInfo.ProgramName);
             state.Save();
         }
 
@@ -167,8 +172,7 @@ public static class Program
         }
         catch (LightBurnApiException e) when (e.Problem == LightBurnApiProblem.NotAuthorized)
         {
-            state.LightBurnSecret = null;           // forget it, so the next run asks again
-            state.Save();
+            state.ForgetPermission();               // so the next run asks again
             throw;
         }
 
@@ -191,9 +195,7 @@ public static class Program
                 : "";
             Console.WriteLine($"LightBurn shows speeds in {units.Speed.Label} and sizes in {units.Distance.Label}{source}. " +
                               $"The laser's top speed is {units.Speed.Write(MercuryMachine.TopSpeedMmPerSecond)}.");
-            state.LightBurnSpeedUnit = units.Speed.Label;
-            state.LightBurnDistanceUnit = units.Distance.Label;
-            state.Save();
+            state.RememberUnits(units.Speed.Label, units.Distance.Label);
         }
 
         // Everything LightBurn says, not just what we read, so the rest can be judged
@@ -233,28 +235,17 @@ public static class Program
         return machine + Environment.NewLine + verdict;
     }
 
-    private static void SendAndReport(LaserSettings settings, byte[] job)
+    /// <summary>Sends a job and says how it went. It goes in the same logs as a job sent from the window.</summary>
+    private static void SendAndReport(LaserSettings settings, byte[] job, string report, string file, AppPaths paths)
     {
-        string target = $"{settings.Host} ({JobSender.Describe(settings)})";
-        ActivityLog activity = new(ActivityLog.DefaultPath);
-        Console.WriteLine($"Sending {job.Length:N0} bytes to {target}...");
-        activity.Write($"mercury: sending {job.Length:N0} bytes to {target}.");
-        try
-        {
-            SendOutcome outcome = JobSender.Send(settings, job, progress =>
-            {
-                Console.WriteLine(progress.Message);
-                activity.Write("mercury: " + progress.Message, progress.Detail);
-            });
-            string tries = outcome.Tries > 1 ? $" on try {outcome.Tries}" : "";
-            activity.Write($"mercury: sent{tries}, in {outcome.Took.TotalSeconds:0.0} seconds.");
-            Console.WriteLine($"Sent{tries}. Press Start on the laser to run it.");
-        }
-        catch (SendFailedException e)
-        {
-            activity.Write("mercury: not sent: " + e.Message, e.Detail);
-            throw;
-        }
+        SendRunner runner = new(new SendLog(paths.SentFolder), new ActivityLog(paths.ActivityFile), "mercury");
+        Console.WriteLine($"Sending {job.Length:N0} bytes to {JobSender.Target(settings)}...");
+        SendResult result = runner.Send(settings, job, report, Path.GetFileName(file), Path.GetFullPath(file),
+                                        progress => Console.WriteLine(progress.Message));
+        if (result.Failure is Exception failure) ExceptionDispatchInfo.Throw(failure);
+
+        string onTry = result.Tries > 1 ? $" on try {result.Tries}" : "";
+        Console.WriteLine($"Sent{onTry}. Press Start on the laser to run it.");
     }
 
     /// <summary>
@@ -262,11 +253,12 @@ public static class Program
     /// that has been filled in on this computer. Naming a file with --config uses that file alone.
     /// --front-to-back overrides the file's engrave order.
     /// </summary>
-    private static LaserSettings LoadSettings(string[] args)
+    private static LaserSettings LoadSettings(string[] args, AppPaths paths)
     {
         string? configPath = Option(args, "--config");
-        LaserSettings settings = LaserSettings.Load(configPath);
-        if (configPath is null) LocalState.Load().ApplyTo(settings);
+        LaserSettings settings = configPath is null
+            ? LocalState.Load(paths.StateFile).SettingsInUse()
+            : LaserSettings.Load(configPath);
         if (args.Contains("--front-to-back")) settings.EngraveOrder = EngraveOrder.FrontToBack;
         return settings;
     }

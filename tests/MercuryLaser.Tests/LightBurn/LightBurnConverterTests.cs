@@ -9,7 +9,7 @@ namespace MercuryLaser.Tests.LightBurn;
 
 public class LightBurnConverterTests
 {
-    private const int XOffset = 490;
+    private const int XOffset = JobDecoder.XOffsetAt500Dpi;
     private const double PxPerMm = 500 / 25.4;
     private const double TableW = MercuryMachine.TableXmm;
     private const double TableH = MercuryMachine.TableYmm;

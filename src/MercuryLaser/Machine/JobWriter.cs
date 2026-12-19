@@ -1,5 +1,6 @@
 using System.Text;
 using MercuryLaser.Geometry;
+using static System.FormattableString;
 
 namespace MercuryLaser.Machine;
 
@@ -134,7 +135,7 @@ public sealed class JobWriter
             byte[] sent = leftToRight ? row : gray ? Reversed(row) : RasterRowEncoder.Mirror(row);
             _out.Write(RasterRowEncoder.Encode(sent));
             int travel = leftToRight ? length * pixelsPerByte : -length * pixelsPerByte;
-            Ascii($"PR{travel},0;");
+            Ascii(Invariant($"PR{travel},0;"));
             _headX += travel;
         }
     }
@@ -159,8 +160,8 @@ public sealed class JobWriter
             if (!_vectorStarted) StartVector(pen, x1, y1);
             SelectPen(pen);
             if (x1 != _headX || y1 != _headY)
-                Ascii($"PR;PU{x1 - _headX},{y1 - _headY};");            // travel with the laser off
-            Ascii($"PD{x2 - x1},{y2 - y1};");
+                Ascii(Invariant($"PR;PU{x1 - _headX},{y1 - _headY};"));            // travel with the laser off
+            Ascii(Invariant($"PD{x2 - x1},{y2 - y1};"));
             _headX = x2;
             _headY = y2;
         }
@@ -180,7 +181,7 @@ public sealed class JobWriter
             throw new InvalidOperationException("Pen settings can only be sent again after the line work has started.");
 
         Ascii("PU;");
-        foreach (PenSetting pen in pairs) Ascii($"VS{pen.SpeedTenths};FS{pen.PowerPercent};");
+        foreach (PenSetting pen in pairs) Ascii(Invariant($"VS{pen.SpeedTenths};FS{pen.PowerPercent};"));
         _currentPen = 0;                                                // select the pen again
     }
 
@@ -208,13 +209,13 @@ public sealed class JobWriter
         int x = at.X + _xOffset, y = at.Y, r = sizePx;
         if (!_vectorStarted) StartVector(pen, x, y);
         if (x != _headX || y != _headY)
-            Ascii($"PR;PU{x - _headX},{y - _headY};");                  // travel with the laser off
+            Ascii(Invariant($"PR;PU{x - _headX},{y - _headY};"));                  // travel with the laser off
         SelectPen(pen);
 
         // A quarter circle from the head, round a centre r to the right, ending r up and r
         // right. As one cubic curve its inner control points sit 0.5523 r along the tangents.
         int k = (int)Math.Round(0.5523 * r);
-        Ascii(probe switch
+        Ascii(Invariant(probe switch
         {
             ShapeProbe.Circle => $"PD;CI{r};",
             ShapeProbe.ArcAbsolute => $"PD;AA{x + r},{y},90;",
@@ -225,8 +226,8 @@ public sealed class JobWriter
             ShapeProbe.BezierAbsolute => $"PD;BZ{x},{y - k},{x + r - k},{y - r},{x + r},{y - r};",
             ShapeProbe.BezierRelative => $"PD;BR0,{-k},{r - k},{-r},{r},{-r};",
             _ => throw new ArgumentOutOfRangeException(nameof(probe)),
-        });
-        Ascii($"PU;PA{x},{y};PR;");
+        }));
+        Ascii(Invariant($"PU;PA{x},{y};PR;"));
         _headX = x;
         _headY = y;
     }
@@ -244,7 +245,7 @@ public sealed class JobWriter
         if (_rasterStarted && !_vectorStarted) Ascii($"{Esc}%E;");
         Ascii("PU;");
         if (parkAtPageX is int px)
-            Ascii($"PR{px + _xOffset - _headX},{1 - _headY};");
+            Ascii(Invariant($"PR{px + _xOffset - _headX},{1 - _headY};"));
         Ascii("PG;");
         _finished = true;
         return _out.ToArray();
@@ -257,16 +258,16 @@ public sealed class JobWriter
         for (int i = 0; i < MercuryMachine.Pens; i++)
         {
             PenSetting pen = i < _pens.Count ? _pens[i] : PenSetting.Unused;
-            Ascii($"VS{pen.SpeedTenths};FS{pen.PowerPercent};");
+            Ascii(Invariant($"VS{pen.SpeedTenths};FS{pen.PowerPercent};"));
         }
         foreach (PenSetting extra in _options.ExtraHeaderPens)
-            Ascii($"VS{extra.SpeedTenths};FS{extra.PowerPercent};");
-        Ascii($"RS{_options.AirMask};PIAuto;IP0,0,2032,2032;SC0,{_dpi},0,{_dpi};");
+            Ascii(Invariant($"VS{extra.SpeedTenths};FS{extra.PowerPercent};"));
+        Ascii(Invariant($"RS{_options.AirMask};PIAuto;IP0,0,2032,2032;SC0,{_dpi},0,{_dpi};"));
     }
 
     private void StartRaster(int pen, int rowLeft, int y, bool gray)
     {
-        Ascii($"PA{rowLeft - 1},{y};SP{pen};PR1,0;");
+        Ascii(Invariant($"PA{rowLeft - 1},{y};SP{pen};PR1,0;"));
         DeviceSetup();
         Ascii(gray ? $"{Esc}%D;" : $"{Esc}%A;");
         _headX = rowLeft;
@@ -288,27 +289,27 @@ public sealed class JobWriter
         // With a relative start the head counts as (0, 0) and the move is measured from it:
         // the driver's other start form, also from its code and also not seen in a real job.
         DeviceSetup();
-        string move = _options.RelativeStart ? $"PR{x - _headX},{y - _headY}" : $"PA{x},{y}";
-        Ascii($"PU;{move};SP{pen};{Esc}%E;SP{pen};PR;");
+        string move = _options.RelativeStart ? Invariant($"PR{x - _headX},{y - _headY}") : Invariant($"PA{x},{y}");
+        Ascii(Invariant($"PU;{move};SP{pen};{Esc}%E;SP{pen};PR;"));
         _headX = x;
         _headY = y;
         _currentPen = pen;
     }
 
     private void DeviceSetup() =>
-        Ascii($"{Esc}*t{_dpi}R;{Esc}*U200R;{Esc}*U200V;{Esc}*M4300F;{Esc}*b1M;");
+        Ascii(Invariant($"{Esc}*t{_dpi}R;{Esc}*U200R;{Esc}*U200V;{Esc}*M4300F;{Esc}*b1M;"));
 
     private void SelectPen(int pen)
     {
         if (pen == _currentPen) return;
-        Ascii($"SP{pen};");
+        Ascii(Invariant($"SP{pen};"));
         _currentPen = pen;
     }
 
     private void MoveHeadTo(int x, int y)
     {
         if (x == _headX && y == _headY) return;
-        Ascii($"PR{x - _headX},{y - _headY};");
+        Ascii(Invariant($"PR{x - _headX},{y - _headY};"));
         _headX = x;
         _headY = y;
     }
@@ -326,5 +327,10 @@ public sealed class JobWriter
             throw new ArgumentOutOfRangeException(nameof(pen), $"Pen {pen} has no settings in this job.");
     }
 
+    /// <summary>
+    /// Adds text to the job. Anything with a number in it goes through <c>Invariant</c> first:
+    /// the minus sign follows the PC's language settings, and in some (Swedish, for one) it is
+    /// not a character the laser knows.
+    /// </summary>
     private void Ascii(string text) => _out.Write(Encoding.Latin1.GetBytes(text));
 }

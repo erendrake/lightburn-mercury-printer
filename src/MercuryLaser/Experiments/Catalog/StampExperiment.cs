@@ -111,7 +111,7 @@ public static class StampExperiment
             StampShoulder.DefaultAngleDegrees, StampShoulder.DefaultDepthMm, Mirror: false);
         MonoBitmap picture = stamp.Mirror ? StampArtwork.Mirrored(stamp.Standing) : stamp.Standing;
 
-        double widthMm = picture.Width * 25.4 / dpi, heightMm = picture.Height * 25.4 / dpi;
+        double widthMm = Length.Millimetres(picture.Width, dpi), heightMm = Length.Millimetres(picture.Height, dpi);
         CheckSize(widthMm, heightMm);
         PenSetting pen = PenSetting.FromPercent(context.Values.One("speed"), context.Values.One("power"));
         Point2 corner = ExperimentLayout.FrontLeftMm(settings, widthMm, heightMm);
@@ -193,7 +193,7 @@ public static class StampExperiment
 
     private static List<Point2> RectangleMm(int leftPx, int topPx, int rightPx, int bottomPx, int dpi)
     {
-        double l = leftPx * 25.4 / dpi, t = topPx * 25.4 / dpi, r = rightPx * 25.4 / dpi, b = bottomPx * 25.4 / dpi;
+        double l = Length.Millimetres(leftPx, dpi), t = Length.Millimetres(topPx, dpi), r = Length.Millimetres(rightPx, dpi), b = Length.Millimetres(bottomPx, dpi);
         return [new Point2(l, t), new Point2(r, t), new Point2(r, b), new Point2(l, b), new Point2(l, t)];
     }
 }

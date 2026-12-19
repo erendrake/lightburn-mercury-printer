@@ -2,18 +2,19 @@ using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Experiments;
 using MercuryLaser.Sending;
+using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Experiments;
 
 public sealed class ExperimentSendCheckTests : IDisposable
 {
     private const string Target = "192.168.1.43 (LPR queue PS-1A2B3C-P1)";
-    private readonly string _folder = Directory.CreateTempSubdirectory("sendcheck-").FullName;
+    private readonly TempFolder _folder = new();
     private readonly DateTimeOffset _now = new(2026, 12, 17, 15, 41, 0, TimeSpan.FromHours(-7));
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public void Dispose() => _folder.Dispose();
 
-    private SendLog Log() => new(Path.Combine(_folder, "sent"), () => _now);
+    private SendLog Log() => new(_folder.File("sent"), () => _now);
 
     private static LaserJob Job(int number = 11)
     {
@@ -88,7 +89,7 @@ public sealed class ExperimentSendCheckTests : IDisposable
     {
         LaserJob job = Job();
         DateTimeOffset earlier = _now.AddHours(-3);
-        new SendLog(Path.Combine(_folder, "sent"), () => earlier).Record("Experiment 11, step 1", job.Bytes, "", Target, sent: true, "Sent");
+        new SendLog(_folder.File("sent"), () => earlier).Record("Experiment 11, step 1", job.Bytes, "", Target, sent: true, "Sent");
 
         SendDecision decision = ExperimentSendCheck.Decide(job, new ExperimentLimits(), new LastSentJob(), Log());
 

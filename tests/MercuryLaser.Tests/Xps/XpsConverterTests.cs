@@ -9,15 +9,15 @@ namespace MercuryLaser.Tests.Xps;
 
 public class XpsConverterTests
 {
-    private const int XOffset = 490;
+    private const int XOffset = JobDecoder.XOffsetAt500Dpi;
 
     private static readonly Rgb Black = new(0, 0, 0);
     private static readonly Rgb Red = new(255, 0, 0);
     private static readonly Rgb Blue = new(0, 0, 255);
     private static readonly Rgb White = new(255, 255, 255);
 
-    // The default pens: 1 engrave (black), 2 cut (red), 3 score (blue), 4 text (green).
-    private const int EngravePen = 1, CutPen = 2, ScorePen = 3;
+    // The default pens: 1 engrave (black), 2 text (green), 3 score (blue), 4 cut (red).
+    private const int EngravePen = 1, ScorePen = 3, CutPen = 4;
 
     /// <summary>A square in page units (1/96 inch). One inch is 96 units, or 500 pixels.</summary>
     private static XpsShape Square(double left, double top, double size, Rgb? fill = null, Rgb? stroke = null)
@@ -119,9 +119,9 @@ public class XpsConverterTests
         DecodedJob job = JobDecoder.Decode(Convert(Square(96, 96, 96, stroke: Red)).Bytes);
 
         Assert.Equal(new PenSetting(1000, 40), job.Pens[0]);       // engrave: power 40, speed 100
-        Assert.Equal(new PenSetting(20, 100), job.Pens[1]);        // cut: power 100, speed 2
+        Assert.Equal(new PenSetting(1000, 30), job.Pens[1]);       // text: power 30, speed 100
         Assert.Equal(new PenSetting(150, 20), job.Pens[2]);        // score: power 20, speed 15
-        Assert.Equal(new PenSetting(1000, 30), job.Pens[3]);       // text: power 30, speed 100
+        Assert.Equal(new PenSetting(20, 100), job.Pens[3]);        // cut: power 100, speed 2
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class XpsConverterTests
         DecodedJob job = JobDecoder.Decode(Convert(
             Square(96, 96, 96, stroke: Red), Square(300, 96, 96, stroke: Blue), Square(96, 300, 96, fill: Black)).Bytes);
 
-        Assert.Equal(new List<int> { EngravePen, CutPen, ScorePen }, job.PenSelections);
+        Assert.Equal(new List<int> { EngravePen, ScorePen, CutPen }, job.PenSelections);      // the cut-out last
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public class XpsConverterTests
     {
         string report = Convert(Square(96, 96, 96, stroke: Red)).Report;
 
-        Assert.Contains("  2  cut         #FF0000    100       -        2       1  cut 1 path(s)", report);
+        Assert.Contains("  4  cut         #FF0000    100       -        2       1  cut 1 path(s)", report);
         Assert.Contains("  1  engrave     #000000     40       -      100       1  not used", report);
     }
 

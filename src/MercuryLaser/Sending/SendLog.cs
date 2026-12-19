@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using MercuryLaser.Configuration;
 
 namespace MercuryLaser.Sending;
 
@@ -27,8 +28,7 @@ public sealed class SendLog(string folder, Func<DateTimeOffset>? clock = null)
 
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.Now);
 
-    public static string DefaultFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaserSend", "sent");
+    public static string DefaultFolder => AppPaths.Default.SentFolder;
 
     public string Folder { get; } = folder;
 

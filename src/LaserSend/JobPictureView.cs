@@ -32,8 +32,11 @@ internal sealed class JobPictureView : Panel
     }
 
     /// <summary>The height that shows a table of this width whole, labels included.</summary>
-    public static int HeightFor(int width, int labelRoom) =>
-        (int)Math.Round((width - 2 * labelRoom) * (MercuryMachine.TableYmm / MercuryMachine.TableXmm)) + 2 * labelRoom;
+    public int HeightFor(int width)
+    {
+        int room = LogicalToDeviceUnits(LabelRoom);
+        return (int)Math.Round((width - 2 * room) * (MercuryMachine.TableYmm / MercuryMachine.TableXmm)) + 2 * room;
+    }
 
     /// <summary>Shows a job's picture, or the empty table when there is none.</summary>
     public void ShowPicture(JobPicture? picture)

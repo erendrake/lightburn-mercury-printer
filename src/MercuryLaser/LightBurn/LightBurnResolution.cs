@@ -1,3 +1,4 @@
+using MercuryLaser.Geometry;
 using MercuryLaser.Machine;
 
 namespace MercuryLaser.LightBurn;
@@ -34,7 +35,7 @@ public static class LightBurnResolution
                              "Its resolution was left out of the choice.");
                 continue;
             }
-            double asked = 25.4 / layer.IntervalMm;
+            double asked = Length.MillimetresPerInch / layer.IntervalMm;
             int nearest = Nearest(asked);
             if (!Matches(asked, nearest))
             {
@@ -89,7 +90,7 @@ public static class LightBurnResolution
     }
 
     /// <summary>An Image layer sets its resolution as a DPI; LightBurn shows Fill layers' as a line interval.</summary>
-    private static bool IsImage(LbrnLayer layer) => layer.Mode == "Image";
+    private static bool IsImage(LbrnLayer layer) => layer.Kind == LayerKind.Image;
 
     /// <summary>The laser's resolution closest to <paramref name="dpi"/>, by ratio.</summary>
     public static int Nearest(double dpi) =>

@@ -9,7 +9,7 @@ namespace MercuryLaser.Tests.Calibration;
 
 public class TestPatternTests
 {
-    private const int XOffset = 490;
+    private const int XOffset = JobDecoder.XOffsetAt500Dpi;
 
     private static int Px(double mm) => (int)Math.Round(mm * 500 / 25.4);
 
@@ -145,11 +145,31 @@ public class TestPatternTests
     }
 
     [Fact]
-    public void Parking_room_counts_towards_fitting_on_the_table()
+    public void Near_the_right_edge_the_head_parks_at_the_edge()
     {
-        // 437 + 155 = 592 mm fits the 597 mm table, but not with 10 mm of parking room.
-        Assert.Throws<InvalidOperationException>(() => TestPattern.Build(new LaserSettings { OriginXmm = 437 }));
-        TestPattern.Build(new LaserSettings { OriginXmm = 437, ParkTopRight = false });
+        // 437 + 155 = 592 mm: the pattern fits the 597 mm table, but 10 mm of parking room does not.
+        DecodedJob job = JobDecoder.Decode(TestPattern.Build(new LaserSettings { OriginXmm = 437 }).Bytes);
+
+        Assert.Equal(Px(597) + XOffset, job.End.X);
+    }
+
+    [Fact]
+    public void A_smaller_bed_set_on_the_Settings_page_counts()
+    {
+        LaserSettings settings = new() { WorkspaceWidthMm = 150 };
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => TestPattern.Build(settings));
+        Assert.Contains("does not fit on the 150 x 410 mm bed", error.Message);
+    }
+
+    [Fact]
+    public void The_pattern_comes_with_its_pens_and_a_picture_like_a_drawing()
+    {
+        LaserJob job = TestPattern.Build(new LaserSettings());
+
+        Assert.Equal(13, job.Pens.Count);
+        Assert.Equal(13, job.Picture!.Shapes.Count);
+        Assert.Empty(job.Warnings);
     }
 
     // ---- a grid of another size: one column per power, one row per speed ----

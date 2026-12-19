@@ -532,4 +532,18 @@ public class LbrnReaderTests
 
         Assert.Contains("path(s) with no segment list", Assert.Single(project.Notes));
     }
+
+    // ---- damaged files ----
+
+    [Theory]
+    [InlineData("<LightBurnProject><Shape Type=")]                                   // cut off in the middle
+    [InlineData("this is not a drawing")]
+    [InlineData("""<LightBurnProject><CutSetting type="Cut"><index Value="0"/><speed Value="fast"/></CutSetting></LightBurnProject>""")]
+    public void A_damaged_file_says_so_in_plain_words(string text)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => LbrnReader.Parse(text));
+
+        Assert.Equal("This file is damaged, or it is not a LightBurn file. Open it in LightBurn and save it again.", error.Message);
+        Assert.NotNull(error.InnerException);
+    }
 }

@@ -90,7 +90,7 @@ public sealed class LightBurnApiClient : IDisposable
         using JsonDocument json = ReadJson(response);
         JsonElement root = json.RootElement;
         return new OpenProjectInfo(
-            FileName: root.TryGetProperty("filename", out JsonElement name) ? name.GetString() ?? "" : "",
+            FileName: StringOrNull(root, "filename") ?? "",
             Modified: root.TryGetProperty("modified", out JsonElement modified) && modified.ValueKind == JsonValueKind.True,
             ShapeCount: root.TryGetProperty("shape_count", out JsonElement count) && count.TryGetInt32(out int shapes) ? shapes : 0,
             Device: ReadDevice(root),

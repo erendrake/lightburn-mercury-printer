@@ -87,7 +87,7 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 
 | Item | Meaning | Used as |
 |---|---|---|
-| `type` attribute | `Cut` (Line), `Scan` (Fill), `Offset` (Offset Fill), `Image`, `Tool` | cut / engrave / engrave / engrave as dots or depth (D64) / ignored |
+| `type` attribute | `Cut` (Line), `Scan` (Fill), `Offset` (Offset Fill), `Image`, `Tool` | cut / engrave / engrave / engrave as dots or depth (D65) / ignored |
 | `index` | layer number; shapes point at it with `CutIndex` | lookup key |
 | `name` | `C00`, `C02`, or whatever the user typed | pen name in the report |
 | `maxPower` | Max Power, percent | pen power |
@@ -341,7 +341,7 @@ Done in `LightBurnConverter.Convert(settings, project, name)`:
 5. `Image` layer: each picture is placed with its transform, resampled to the
    job DPI (averaged when the picture is finer than the job), and dithered into
    dots by its layer's Image Mode. The dots go out as ordinary engraving, at the
-   layer's Max Power, like a Fill (D64).
+   layer's Max Power, like a Fill (D65).
 5. Curves were already flattened by the reader at 0.15 mm steps.
 6. The shared back end engraves all fills (in pen order), then makes all cuts
    (in pen order). See [architecture.md](architecture.md).

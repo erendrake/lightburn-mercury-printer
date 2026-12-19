@@ -1,4 +1,3 @@
-using System.Text;
 using MercuryLaser.Configuration;
 using MercuryLaser.Geometry;
 using MercuryLaser.Imaging;
@@ -44,7 +43,7 @@ public static class JobBuilder
         DistanceUnit distance = shown.Distance;
         Validate(pens);
 
-        double mmPerPixel = 25.4 / settings.Dpi;
+        double mmPerPixel = Length.MillimetresPerInch / settings.Dpi;
         (Point2 min, Point2 max) = Bounds(pens);
         Point2 shift = allowMove ? ShiftFor(settings, min) : new Point2(0, 0);
 
@@ -88,8 +87,8 @@ public static class JobBuilder
                 else job.EngraveBitmap(area.Pen, area.Left, area.Top, area.Bitmap);
             }
         }
-        List<CutItem> cuts = PlanCuts(pens, shift, cutOrder);
-        foreach (List<CutItem> run in RunsOfOnePen(cuts))
+        List<CutItem> cuts = CutPlanner.Plan(pens, shift, cutOrder);
+        foreach (List<CutItem> run in CutPlanner.RunsOfOnePen(cuts))
         {
             for (int pass = 0; pass < pens[run[0].Pen - 1].Passes; pass++)
             {
@@ -100,7 +99,7 @@ public static class JobBuilder
         {
             if (pens[i].Cuts.Count > 0) workDone[i].Add($"cut {pens[i].Cuts.Count} path(s)");
         }
-        List<string> warnings = [.. notes, .. OutlinesCutTooEarly(cuts, pens)];
+        List<string> warnings = [.. notes, .. CutPlanner.OutlinesCutTooEarly(cuts, pens)];
 
         List<PenSummary> summaries = pens.Select((pen, i) => new PenSummary(
             i + 1, pen.Name, pen.Detail, pen.Power, pen.Speed, pen.Passes,
@@ -112,7 +111,7 @@ public static class JobBuilder
 
         int? parkAtPageX = ParkAtPageX(settings, rightMm, settings.Dpi);
         List<string> allNotes = readAs is null ? [.. warnings] : [.. warnings, readAs];
-        return new LaserJob(job.Finish(parkAtPageX), ReportText(summaries, placement, allNotes, shown.Speed))
+        return new LaserJob(job.Finish(parkAtPageX), JobReport.Text(summaries, placement, allNotes, shown.Speed))
         {
             Units = shown,
             Pens = summaries,
@@ -148,7 +147,7 @@ public static class JobBuilder
     /// clear, in page pixels at <paramref name="dpi"/>. Null when the settings say not to park.
     /// </summary>
     internal static int? ParkAtPageX(LaserSettings settings, double rightMm, int dpi) =>
-        settings.ParkTopRight ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * dpi / 25.4) : null;
+        settings.ParkTopRight ? (int)Math.Round(Math.Min(rightMm + 10, MercuryMachine.TableXmm) * dpi / Length.MillimetresPerInch) : null;
 
     /// <summary>The placed shapes in millimetres on the bed: engraved areas first, then cut lines.</summary>
     private static JobPicture PictureOf(IReadOnlyList<PenWork> pens, Point2 shift, double mmPerPixel, double bedWidthMm, double bedDepthMm)
@@ -171,22 +170,6 @@ public static class JobBuilder
                 shapes.Add(new PictureShape(i + 1, pens[i].Color, Filled: false, EvenOdd: false, pens[i].Cuts.Select(OnTable).ToList()));
         }
         return new JobPicture(bedWidthMm, bedDepthMm, shapes);
-    }
-
-    /// <summary>The whole description as plain text, for the command line.</summary>
-    private static string ReportText(List<PenSummary> pens, string placement, IReadOnlyList<string> notes, SpeedUnit unit)
-    {
-        StringBuilder report = new();
-        report.AppendLine($"Pen  Name        Kind     Power  {unit.Label,6}  Speed %  Passes  Work");
-        foreach (PenSummary pen in pens)
-        {
-            report.AppendLine($"{pen.Number,3}  {pen.Name,-10}  {pen.Kind,-7}  {pen.Power,5:0.#}  " +
-                              $"{pen.SpeedIn(unit),6}  {pen.Speed,7:0.#}  {pen.Passes,6}  {pen.Work}");
-        }
-        report.AppendLine();
-        report.AppendLine(placement);
-        foreach (string note in notes) report.AppendLine($"Note: {note}");
-        return report.ToString();
     }
 
     private static void Validate(IReadOnlyList<PenWork> pens)
@@ -219,7 +202,7 @@ public static class JobBuilder
     {
         if (settings.MoveTopLeftToXmm is not double xMm || settings.MoveTopLeftToYmm is not double yMm)
             return new Point2(0, 0);
-        return new Point2(xMm * settings.Dpi / 25.4 - topLeft.X, yMm * settings.Dpi / 25.4 - topLeft.Y);
+        return new Point2(Length.Pixels(xMm, settings.Dpi) - topLeft.X, Length.Pixels(yMm, settings.Dpi) - topLeft.Y);
     }
 
     /// <summary>Draws all of a pen's fills and pictures into one bitmap, placed on the page.</summary>
@@ -268,76 +251,6 @@ public static class JobBuilder
              .ToList();
 
     /// <summary>
-    /// Every cut path, placed on the page, in the order to cut. Paths inside a closed outline
-    /// come before it, so a piece does not move or drop out before everything inside it is
-    /// done. Paths that are equally deep keep their order: pen order, then as drawn.
-    /// </summary>
-    private static List<CutItem> PlanCuts(IReadOnlyList<PenWork> pens, Point2 shift, CutOrder order)
-    {
-        List<CutItem> listed = [];
-        for (int i = 0; i < pens.Count; i++)
-        {
-            foreach (List<Point2> path in pens[i].Cuts) listed.Add(new CutItem(i + 1, Place(path, shift), 0));
-        }
-
-        return order switch
-        {
-            CutOrder.AsListed => listed,
-            CutOrder.InnerFirst => DeepestFirst(listed),
-            _ => [.. listed.GroupBy(c => c.Pen).SelectMany(DeepestFirst)],
-        };
-    }
-
-    /// <summary>Counts how deep each path sits among these paths, and puts the deepest first. The sort is stable.</summary>
-    private static List<CutItem> DeepestFirst(IEnumerable<CutItem> group)
-    {
-        List<CutItem> items = [.. group];
-        int[] depths = CutNesting.Depths([.. items.Select(c => (IReadOnlyList<Point2>)c.Path)]);
-        return [.. items.Select((c, k) => c with { Depth = depths[k] }).OrderByDescending(c => c.Depth)];
-    }
-
-    /// <summary>The cuts split where the pen changes, so each run can be repeated for its passes.</summary>
-    private static IEnumerable<List<CutItem>> RunsOfOnePen(List<CutItem> cuts)
-    {
-        List<CutItem> run = [];
-        foreach (CutItem cut in cuts)
-        {
-            if (run.Count > 0 && run[0].Pen != cut.Pen)
-            {
-                yield return run;
-                run = [];
-            }
-            run.Add(cut);
-        }
-        if (run.Count > 0) yield return run;
-    }
-
-    /// <summary>
-    /// A note for each layer whose outline is cut before something inside it. That piece
-    /// may move or drop before the work inside it is done. One note per pair of layers.
-    /// </summary>
-    private static List<string> OutlinesCutTooEarly(List<CutItem> cuts, IReadOnlyList<PenWork> pens)
-    {
-        HashSet<(int Outer, int Inner)> seen = [];
-        List<string> found = [];
-        for (int a = 0; a < cuts.Count; a++)
-        {
-            if (!CutNesting.IsClosed(cuts[a].Path)) continue;
-            for (int b = a + 1; b < cuts.Count; b++)
-            {
-                if (!CutNesting.Surrounds(cuts[a].Path, cuts[b].Path) || !seen.Add((cuts[a].Pen, cuts[b].Pen))) continue;
-                string outer = pens[cuts[a].Pen - 1].Name, inner = pens[cuts[b].Pen - 1].Name;
-                found.Add(cuts[a].Pen == cuts[b].Pen
-                    ? $"Layer {outer} cuts an outline before the lines inside it, so the piece may move before they are done. " +
-                      "In LightBurn, turn on Cut inner shapes first in Optimization Settings."
-                    : $"Layer {outer} cuts around lines of layer {inner} before {inner} runs, so the piece may move before they are done. " +
-                      $"In LightBurn, drag {inner} above {outer} in the Cuts / Layers list.");
-            }
-        }
-        return found;
-    }
-
-    /// <summary>
     /// A cut path rounded to whole pixels, with repeated and in-line points dropped,
     /// unless the pen keeps every point.
     /// </summary>
@@ -347,6 +260,7 @@ public static class JobBuilder
         return keepEveryPoint ? pixels.ToList() : PathSimplifier.Simplify(pixels);
     }
 
-    private static List<Point2> Place(List<Point2> points, Point2 shift) =>
+    /// <summary>The points moved by <paramref name="shift"/>: from where the drawing has them to where they go on the page.</summary>
+    internal static List<Point2> Place(List<Point2> points, Point2 shift) =>
         points.Select(p => new Point2(p.X + shift.X, p.Y + shift.Y)).ToList();
 }
