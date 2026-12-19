@@ -1,4 +1,5 @@
 using System.Globalization;
+using MercuryLaser.Geometry;
 
 namespace MercuryLaser.Conversion;
 
@@ -13,7 +14,7 @@ namespace MercuryLaser.Conversion;
 public sealed record DistanceUnit(string Label, double PerMillimetre, string Format)
 {
     public static readonly DistanceUnit Millimetres = new("mm", 1, "0.#");
-    public static readonly DistanceUnit Inches = new("in", 1 / 25.4, "0.##");
+    public static readonly DistanceUnit Inches = new("in", 1 / Length.MillimetresPerInch, "0.##");
 
     /// <summary>Every unit LightBurn's API names (GET /api/units, "distance_units").</summary>
     public static readonly IReadOnlyList<DistanceUnit> All = [Millimetres, Inches];

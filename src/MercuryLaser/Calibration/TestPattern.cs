@@ -15,6 +15,9 @@ namespace MercuryLaser.Calibration;
 /// speed in the settings. Either block can be left out by giving it no powers and no
 /// speeds. One cut around everything, last. Every square is a pen of its own, and the
 /// laser holds 16 pens in a job, so that is the most squares (15 with the cut around).
+///
+/// The job itself comes from <see cref="JobBuilder"/>, like every drawing's, so the limits,
+/// the bed size from the Settings page and the picture are the same for both.
 /// </summary>
 public static class TestPattern
 {
@@ -23,61 +26,51 @@ public static class TestPattern
     {
         Validate(settings);
 
-        int Px(double mm) => (int)Math.Round(mm * settings.Dpi / 25.4);
         double step = settings.CellMm + settings.GapMm;
-        int cell = Px(settings.CellMm);
         int fillColumns = settings.Fill.Powers.Length;
-
-        List<PenSetting> pens = [];
+        List<PenWork> pens = [];
         StringBuilder legend = new();
-        List<(int Pen, double Xmm, double Ymm)> fills = [];
-        List<(int Pen, double Xmm, double Ymm)> outlines = [];
+
+        // Every square is the same whole number of pixels, wherever it sits.
+        int Px(double mm) => (int)Math.Round(Length.Pixels(mm, settings.Dpi));
+        List<Point2> Square(int column, int row) => Box(
+            Px(settings.OriginXmm + settings.MarginMm + column * step), Px(settings.OriginYmm + settings.MarginMm + row * step),
+            Px(settings.CellMm), Px(settings.CellMm));
 
         legend.AppendLine("Pen  Kind     Power  Speed  Position (column, row from top-left)");
         for (int row = 0; row < settings.Fill.Speeds.Length; row++)
         {
             for (int col = 0; col < fillColumns; col++)
             {
-                pens.Add(PenSetting.FromPercent(settings.Fill.Speeds[row], settings.Fill.Powers[col]));
-                fills.Add((pens.Count, settings.MarginMm + col * step, settings.MarginMm + row * step));
-                legend.AppendLine($"{pens.Count,3}  fill     {settings.Fill.Powers[col],5}  {settings.Fill.Speeds[row],5}  column {col + 1}, row {row + 1}");
+                PenWork pen = new() { Name = $"Fill {pens.Count + 1}", Detail = "Fill", Power = settings.Fill.Powers[col], Speed = settings.Fill.Speeds[row] };
+                pen.Fills.Add(new FillRegion([Square(col, row)], EvenOdd: false));
+                pens.Add(pen);
+                legend.AppendLine($"{pens.Count,3}  fill     {pen.Power,5}  {pen.Speed,5}  column {col + 1}, row {row + 1}");
             }
         }
         for (int row = 0; row < settings.Outline.Speeds.Length; row++)
         {
             for (int col = 0; col < settings.Outline.Powers.Length; col++)
             {
-                pens.Add(PenSetting.FromPercent(settings.Outline.Speeds[row], settings.Outline.Powers[col]));
-                outlines.Add((pens.Count, settings.MarginMm + (col + fillColumns) * step, settings.MarginMm + row * step));
-                legend.AppendLine($"{pens.Count,3}  outline  {settings.Outline.Powers[col],5}  {settings.Outline.Speeds[row],5}  column {col + fillColumns + 1}, row {row + 1}");
+                PenWork pen = new() { Name = $"Line {pens.Count + 1}", Detail = "Line", Power = settings.Outline.Powers[col], Speed = settings.Outline.Speeds[row] };
+                pen.Cuts.Add(Square(fillColumns + col, row));
+                pens.Add(pen);
+                legend.AppendLine($"{pens.Count,3}  outline  {pen.Power,5}  {pen.Speed,5}  column {col + fillColumns + 1}, row {row + 1}");
             }
-        }
-        int cutoutPen = 0;
-        if (settings.Cutout.Enabled)
-        {
-            pens.Add(PenSetting.FromPercent(settings.Cutout.Speed, settings.Cutout.Power));
-            cutoutPen = pens.Count;
-            legend.AppendLine($"{cutoutPen,3}  cutout   {settings.Cutout.Power,5}  {settings.Cutout.Speed,5}  outer rectangle, cut last");
         }
 
         (double widthMm, double heightMm) = Size(settings);
-        JobWriter job = new(settings.Dpi, "MercuryTest", pens, JobOptions.For(settings.EngraveOrder));
-
-        // Front to back: the front row of squares first, so smoke drifts over squares still to come.
-        if (settings.EngraveOrder == EngraveOrder.FrontToBack)
-            fills = [.. fills.OrderByDescending(f => f.Ymm).ThenBy(f => f.Pen)];
-        foreach ((int pen, double xMm, double yMm) in fills)
-            job.FillRect(pen, Px(settings.OriginXmm + xMm), Px(settings.OriginYmm + yMm), cell, cell);
-        foreach ((int pen, double xMm, double yMm) in outlines)
-            job.CutPath(pen, Box(Px(settings.OriginXmm + xMm), Px(settings.OriginYmm + yMm), cell, cell));
-        if (cutoutPen != 0)
-            job.CutPath(cutoutPen, Box(Px(settings.OriginXmm), Px(settings.OriginYmm), Px(widthMm), Px(heightMm)));
+        if (settings.Cutout.Enabled)
+        {
+            PenWork pen = new() { Name = "Cutout", Detail = "Line", Power = settings.Cutout.Power, Speed = settings.Cutout.Speed };
+            pen.Cuts.Add(Box(Px(settings.OriginXmm), Px(settings.OriginYmm), Px(widthMm), Px(heightMm)));
+            pens.Add(pen);
+            legend.AppendLine($"{pens.Count,3}  cutout   {pen.Power,5}  {pen.Speed,5}  outer rectangle, cut last");
+        }
 
         legend.AppendLine();
         legend.AppendLine($"Pattern: {widthMm:0.#} x {heightMm:0.#} mm, top-left corner at {settings.OriginXmm:0.#}, {settings.OriginYmm:0.#} mm from home. {settings.Dpi} DPI.");
-
-        int? parkAtPageX = settings.ParkTopRight ? Px(settings.OriginXmm + widthMm + 10) : null;
-        return new LaserJob(job.Finish(parkAtPageX), legend.ToString());
+        return JobBuilder.Build(settings, "MercuryTest", pens, notes: [], allowMove: false) with { Report = legend.ToString() };
     }
 
     /// <summary>The overall size of the pattern, in millimetres.</summary>
@@ -95,8 +88,8 @@ public static class TestPattern
         + settings.Outline.Powers.Length * settings.Outline.Speeds.Length
         + (settings.Cutout.Enabled ? 1 : 0);
 
-    private static PixelPoint[] Box(int left, int top, int width, int height) =>
-        [(left, top), (left + width, top), (left + width, top + height), (left, top + height), (left, top)];
+    private static List<Point2> Box(int left, int top, int width, int height) =>
+        [new(left, top), new(left + width, top), new(left + width, top + height), new(left, top + height), new(left, top)];
 
     private static void Validate(LaserSettings settings)
     {
@@ -117,16 +110,13 @@ public static class TestPattern
                 $"The pattern needs {penCount} different settings (one per square, and one for the cut around it). " +
                 $"The laser can hold {MercuryMachine.Pens} in one job. Use fewer powers or speeds.");
 
-        IEnumerable<double> powers = settings.Fill.Powers.Concat(settings.Outline.Powers).Append(settings.Cutout.Power);
-        IEnumerable<double> speeds = settings.Fill.Speeds.Concat(settings.Outline.Speeds).Append(settings.Cutout.Speed);
-        Require(powers.All(p => p is >= 0 and <= 100), "Powers must be 0 to 100.");
-        Require(speeds.All(v => v is >= 0.1 and <= 100), "Speeds must be 0.1 to 100.");
         Require(settings.CellMm > 0 && settings.GapMm >= 0 && settings.MarginMm >= 0, "Sizes must be positive.");
 
+        // The pattern's own words for not fitting; JobBuilder's are about a LightBurn drawing.
         (double widthMm, double heightMm) = Size(settings);
+        BedInUse bed = JobBuilder.Bed(settings);
         Require(settings.OriginXmm >= 0 && settings.OriginYmm >= 0, "The origin must not be negative.");
-        Require(settings.OriginXmm + widthMm + (settings.ParkTopRight ? 10 : 0) <= MercuryMachine.TableXmm
-                && settings.OriginYmm + heightMm <= MercuryMachine.TableYmm,
-                $"The pattern ({widthMm:0.#} x {heightMm:0.#} mm) does not fit on the {MercuryMachine.TableXmm} x {MercuryMachine.TableYmm} mm table from that origin.");
+        Require(settings.OriginXmm + widthMm <= bed.WidthMm && settings.OriginYmm + heightMm <= bed.DepthMm,
+                $"The pattern ({widthMm:0.#} x {heightMm:0.#} mm) does not fit on the {bed.WidthMm:0.#} x {bed.DepthMm:0.#} mm bed from that origin.");
     }
 }

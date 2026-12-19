@@ -25,7 +25,9 @@ internal sealed class SettingsForm : Form
     private const int TextWidth = 560;
     private const int InchWidth = 110;
 
-    private static readonly string[] MethodNames = ["lpr", "raw"];
+    // The places of the two ways to send in the list.
+    private const int LprIndex = 0;
+    private const int RawIndex = 1;
 
     private readonly FieldBox _host = new(FieldWidth);
     private readonly FieldBox _queue = new(FieldWidth);
@@ -183,21 +185,17 @@ internal sealed class SettingsForm : Form
     /// <summary>Fills the boxes with what is in use now: the settings file, with anything saved here before on top.</summary>
     private void ShowCurrentValues()
     {
-        LaserSettings inUse = new()
-        {
-            Host = _fromFile.Host, LprQueue = _fromFile.LprQueue, SendMethod = _fromFile.SendMethod,
-            WorkspaceWidthMm = _fromFile.WorkspaceWidthMm, WorkspaceHeightMm = _fromFile.WorkspaceHeightMm,
-        };
+        LaserSettings inUse = _fromFile.Copy();
         _state.ApplyTo(inUse);
 
         _bedWidth.Value = BedSize.InchesFromMillimetres(inUse.WorkspaceWidthMm);
         _bedDepth.Value = BedSize.InchesFromMillimetres(inUse.WorkspaceHeightMm);
         _host.Value = inUse.Host;
         _queue.Value = inUse.LprQueue;
-        _method.SelectedIndex = inUse.SendMethod.Equals("raw", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        _method.SelectedIndex = inUse.SendMethod == SendMethod.Raw ? RawIndex : LprIndex;
     }
 
-    private string ChosenMethod => MethodNames[Math.Max(0, _method.SelectedIndex)];
+    private SendMethod ChosenMethod => _method.SelectedIndex == RawIndex ? SendMethod.Raw : SendMethod.Lpr;
 
     /// <summary>What is wrong with the address as typed, or null if it can be used.</summary>
     private string? AddressMistake()
@@ -263,15 +261,14 @@ internal sealed class SettingsForm : Form
             return;
         }
 
-        LaserSettings candidate = new()
-        {
-            Host = _host.Value.Trim(), LprQueue = _queue.Value.Trim(), SendMethod = ChosenMethod,
-            LprPort = _fromFile.LprPort, RawPort = _fromFile.RawPort,
-        };
+        LaserSettings candidate = _fromFile.Copy();
+        candidate.Host = _host.Value.Trim();
+        candidate.LprQueue = _queue.Value.Trim();
+        candidate.SendMethod = ChosenMethod;
         _check.Enabled = false;
         _result.ShowMessage("Checking...", MessageKind.Neutral);
         ActivityLog activity = new(ActivityLog.DefaultPath);
-        string target = $"{candidate.Host} ({JobSender.Describe(candidate)})";
+        string target = JobSender.Target(candidate);
         try
         {
             ConnectionCheck check = await Task.Run(() => JobSender.CheckConnection(candidate));
@@ -305,7 +302,7 @@ internal sealed class SettingsForm : Form
     private void Save()
     {
         string? mistake = AddressMistake();
-        if (mistake is null && ChosenMethod == "lpr" && _queue.Value.Trim().Length == 0) mistake = "Type the queue name. LPR needs it.";
+        if (mistake is null && ChosenMethod == SendMethod.Lpr && _queue.Value.Trim().Length == 0) mistake = "Type the queue name. LPR needs it.";
         double bedWidth = 0, bedDepth = 0;
         mistake ??= BedSize.Read(_bedWidth.Value, _bedDepth.Value, out bedWidth, out bedDepth);
         if (mistake is not null)

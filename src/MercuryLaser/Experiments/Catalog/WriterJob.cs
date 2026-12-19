@@ -14,7 +14,7 @@ namespace MercuryLaser.Experiments.Catalog;
 internal static class WriterJob
 {
     /// <summary>Millimetres as whole page pixels at <paramref name="dpi"/>.</summary>
-    public static int Px(double mm, int dpi) => (int)Math.Round(mm * dpi / 25.4);
+    public static int Px(double mm, int dpi) => (int)Math.Round(Length.Pixels(mm, dpi));
 
     /// <summary>A run of points in millimetres as whole page pixels.</summary>
     public static List<PixelPoint> Pixels(IEnumerable<Point2> mm, int dpi) =>

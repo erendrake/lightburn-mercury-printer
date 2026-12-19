@@ -24,7 +24,7 @@ the namespace.
  .oxps ──> XpsReader ──> XpsPage ─────> XpsConverter ───────┘
 ```
 
-`DrawingConverter.ConvertFile(settings, path)` is the one call the apps make. It
+`DrawingConverter.ConvertFile(settings, path)` turns a file into a job. It
 picks the left-hand side by file extension and returns a `LaserJob`: the bytes
 and a text report.
 
@@ -33,7 +33,28 @@ Experiments (D62) skip the readers: each step makes its own `PenWork` for
 directly. Either way the result is a `LaserJob` that goes through
 `JobLimitCheck` and then the same sender.
 
+Sending, from a click on Send in the window (D64):
+
+```
+ SendGate (may Send be used?) ─> SendApprover (re-read the drawing, ask, check it again) ─> SendRunner ─> JobSender
+                                                                                              └─> SendLog, ActivityLog
+```
+
+`SendRunner` is the one way a job goes out: the main window, the Experiments window and
+`mercury send` / `--send` all use it, so every send is in the same two logs. The command
+line has no window to ask questions in, so it starts at `SendRunner`.
+
 ## The library, by folder
+
+### `Workflow`: what the window decides, without the window
+
+| Type | Role |
+|---|---|
+| `DrawingConverter` | `ConvertFile`: a drawing file to a job, by its extension. Takes the page to send for a LightBurn file; none means the page showing at the save |
+| `PreparedJob` | A job with the settings it was made with |
+| `SendGate` | Whether Send may be used: a good job, settings that can reach the laser, nothing blocking, nothing under way. `Busy` is from the click until the job has gone; nothing on screen may change then |
+| `SendApprover`, `SendApproval` | From the click to the go-ahead: looks for a second LightBurn window, re-reads the drawing, asks the one question (`SendConcerns`), then checks both again, because the question can stay open for minutes. A drawing that changed meanwhile is not sent |
+| `FollowPlan`, `FollowAction` | What the window does with one answer from LightBurn: open the file, show it again in new units, forget the permission, block sending |
 
 ### `Machine`: the laser and its job format
 
@@ -64,6 +85,7 @@ directly. Either way the result is a `LaserJob` that goes through
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
 | `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
 | `BoundingBox` | The upright box around some points |
+| `Length` | Millimetres per inch, and millimetres to pixels and back |
 
 ### `LightBurn`: reading `.lbrn2`
 
@@ -77,6 +99,7 @@ directly. Either way the result is a `LaserJob` that goes through
 | `LbrnVertex`, `LbrnPrimitive` | A path point with its handles; a segment joining two points |
 | `LbrnOutlines` | Builds outlines for rectangles, ellipses and curves |
 | `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, the page names, which page was read and which was showing at the save, plus notes. The converter refuses only pages stored in a way not seen in a real file |
+| `LayerKind` | What a layer does: Line, Fill, Offset Fill, Image, Tool, or unknown. `LbrnLayer.Kind` is the one place the file's words are understood |
 | `LightBurnOrigin` | The corner LightBurn measures from. `LightBurnConverter.OriginOf` reads it from the file's mirror flags; it is not a setting |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
@@ -116,6 +139,8 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes. Two flags only experiments change: `AirWhileEngraving` (default on) and `KeepEveryPoint` (skip `PathSimplifier`) |
 | `FillRegion` | Outlines filled together, with their fill rule |
 | `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer exactly as given; only when none are passed does the `engraveOrder` setting choose the row order and the order of fills. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared, through `WriterJob`, with every experiment that writes with `JobWriter` directly, except 18, whose job starts wherever the head is, so it has no place on the table to check and no park |
+| `CutPlanner` | Internal: the order of the cuts (D61), and a note for each outline cut before something inside it |
+| `JobReport` | Internal: the text report, from the pen rows, the placement and the notes |
 | `CutOrder` | How cuts are ordered: as listed, inner first in each layer (LightBurn's default), or inner first across layers |
 | `CutItem` | One placed cut path with its pen and nesting depth |
 | `EngraveArea` | One pen's picture placed on the page, or a band of it when engraving front to back |
@@ -130,13 +155,13 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `JobPicture`, `PictureShape` | The placed shapes in millimetres on the laser's table, for drawing what the job will do |
 | `OriginMark` | Where the drawing's 0, 0 sits on the table and which way x and y grow, so the picture can mark that corner |
 | `TableFit` | Fits the table into a rectangle of screen pixels and maps points onto it |
-| `DrawingConverter` | `ConvertFile`: the entry point. Takes the page to send for a LightBurn file; none means the page showing at the save |
 
 ### `Sending`
 
 | Type | Role |
 |---|---|
 | `JobSender` | Chooses LPR or raw from the settings, and tries again when the print server does not answer, but only while none of the job has gone out. `WhyNotReady` says what is missing from the settings (address, queue name). `CheckConnection` tests the way to the print server without sending a job |
+| `SendRunner`, `SendResult` | One send with its line in the send log and its lines in the diary. A failed send is a result, not an exception |
 | `RetryPlan`, `SendProgress`, `SendOutcome` | How long to wait before each further try; what to tell the person while waiting; how many tries a send took |
 | `SendFailedException` | A send that failed: the message for the person, whether anything had gone out, whether waiting may help, and the system's own wording for the log |
 | `ActivityLog` | A plain text diary beside the send log: every send, every try, every connection check, with the technical cause of each failure |
@@ -157,7 +182,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 |---|---|
 | `AppVersion` | The version a person sees, without the commit the build adds after a `+` |
 | `InstallMarker` | Remembers that the updater is at work, so a window opened too soon steps aside instead of being closed by it |
-| `ReleaseInfo` | The package ID and this repo's address. Installed copies depend on both, so they never change |
+| `ReleaseInfo` | The package ID and this repo's address, which installed copies depend on, so they never change. Also the program's name |
 | `UpdateState`, `UpdateResult` | How a look for a newer version came out, and what to tell the person who asked |
 
 ### `Experiments`: the guided experiments (D62)
@@ -199,14 +224,19 @@ is the "wait until Chris has the capture" line that experiments 23 and 25 share.
 
 ### `Calibration`
 
-`TestPattern` builds the 13-pen grid and its legend.
+`TestPattern` builds the grid of squares (any powers and speeds, up to 16 pens with the cut
+around them; 13 by default) as `PenWork` for `JobBuilder`, and its legend.
 
 ### `Configuration`
 
 `LaserSettings` is everything in `pattern.json`. `PenSpec`, `GridSpec` and
 `CutoutSpec` are its nested parts. `Load(path)` reads a file; with no path it
 looks in the current folder, then beside the program, then uses defaults.
-`Parse(json)` reads text.
+`Parse(json)` reads text. `Copy()` is a copy to change. `SendMethod` is `Lpr` or `Raw`;
+`SendMethodConverter` reads it from the file and refuses anything else.
+
+`AppPaths` says where the program keeps its things: the state file, the sent jobs and the
+diary. Tests make one for a folder of their own.
 
 `LocalState` is separate: things remembered per person on one computer
 (LightBurn's permission secret, whether to follow LightBurn, the last folder,
@@ -214,7 +244,8 @@ where the laser is: address, queue name, send method, and the bed size in
 inches, as set on the window's Settings page). It lives in the user's
 application data folder as `LaserSend/state.json`. `ApplyTo(settings)` puts the
 saved values over the ones from `pattern.json` (the bed becomes
-`workspaceWidthMm` / `workspaceHeightMm`). `BedSize` reads inches as typed and
+`workspaceWidthMm` / `workspaceHeightMm`), and `SettingsInUse()` loads the settings file
+and does that in one call. `Save()` writes to the file it was read from. `BedSize` reads inches as typed and
 checks a bed against the head's travel. Both apps do that; the command line skips it
 when `--config` names a file.
 
@@ -225,16 +256,17 @@ when `--config` names a file.
   and whether its machine matches the settings (`DescribeMachine`), and
   `experiment list | <n> [<step>]` (`ExperimentCommand`), which prints the
   catalog or writes `E<n>S<m>.prn` files and never sends.
-  Expected errors become `Error: ...` and exit code 1.
+  Expected errors become `Error: ...` and exit code 1. `Run(args, paths)` is the whole
+  command line with the folder for its logs and state as an argument, for tests.
 - `LaserSend/MainForm`: a bar with Open, the Follow LightBurn tick box and the
   file name. Under it, inside a margin: a red strip when LightBurn's machine
   does not match, a note line about LightBurn, the pen list, the picture
   LightBurn saved in the file on the right, the details (placement and notes)
   under the list, a status line, and the big green Send button along the
-  bottom. `Prepare()` converts and shows the job; `SendAsync()` converts again
-  and sends on a background thread, asking first if the machine does not
-  match. While following, a timer calls `LightBurnFollower.Check` every 2
-  seconds and loads the file when it changes or is saved again. `BlockSending`
+  bottom. `Prepare()` converts and shows the job; `SendAsync()` gets the
+  go-ahead from `SendApprover` and sends on a background thread. While following,
+  a timer calls `LightBurnFollower.Check` every 2 seconds and does what
+  `FollowPlan` says, unless a send is under way. `BlockSending`
   turns Send off while more than one LightBurn window is open. `ApplyColors()`
   sets the few colors that are ours and runs again when Windows changes its
   colors. An Experiments... button after Settings opens `ExperimentsForm`; it
@@ -246,8 +278,8 @@ when `--config` names a file.
   shown, runs `JobLimitCheck` then and again at Send, and refuses on any
   warning. Settings are the main window's (`pattern.json` plus `LocalState`).
   Never seen running.
-- `LaserSend/JobSendRunner`: one send with its diary, send log and status text,
-  shared by both windows.
+- `LaserSend/JobSendRunner`: runs `SendRunner` without holding up the window and shows
+  how it goes in the status line. Shared by both windows.
 - `LaserSend/SendQuestion`: the Yes / No question box, No the default, shared
   by both windows.
 - `LaserSend/StampFields`, `LaserSend/StampDrawing`: experiment 25's boxes

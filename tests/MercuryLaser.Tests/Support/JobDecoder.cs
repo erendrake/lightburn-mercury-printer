@@ -32,6 +32,9 @@ namespace MercuryLaser.Tests.Support;
 /// </summary>
 internal static class JobDecoder
 {
+    /// <summary>Machine X = page X + this, in a 500 DPI job. From the captured job, not from the writer.</summary>
+    public const int XOffsetAt500Dpi = 490;
+
     private const byte Esc = 0x1B;
 
     public static DecodedJob Decode(byte[] job)

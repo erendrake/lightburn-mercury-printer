@@ -2,6 +2,7 @@ using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.LightBurn;
 using MercuryLaser.Tests.Support;
+using MercuryLaser.Workflow;
 
 namespace MercuryLaser.Tests.LightBurn;
 

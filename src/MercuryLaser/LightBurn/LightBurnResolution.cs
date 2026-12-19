@@ -1,3 +1,4 @@
+using MercuryLaser.Geometry;
 using MercuryLaser.Machine;
 
 namespace MercuryLaser.LightBurn;
@@ -33,7 +34,7 @@ public static class LightBurnResolution
                              "Its resolution was left out of the choice.");
                 continue;
             }
-            double asked = 25.4 / layer.IntervalMm;
+            double asked = Length.MillimetresPerInch / layer.IntervalMm;
             int nearest = Nearest(asked);
             if (!Matches(asked, nearest))
             {

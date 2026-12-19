@@ -54,7 +54,7 @@ internal static class StampDrawing
 
         using FontFamily family = IsInstalled(fontName) ? new FontFamily(fontName) : new FontFamily(DefaultFontName);
         FontStyle style = UsableStyle(family);
-        float capPx = (float)(StampArtwork.CapHeightMm * dpi / 25.4);
+        float capPx = (float)Length.Pixels(StampArtwork.CapHeightMm, dpi);
 
         // GenericTypographic hands out a new copy each time it is read: one per drawing, disposed.
         using StringFormat format = StringFormat.GenericTypographic;
@@ -76,10 +76,10 @@ internal static class StampDrawing
         // This checks the outline's box, worked through Frame's size sum; the job later checks the box
         // of the ink actually drawn. The two can differ by a pixel or two, so near the limit the size
         // shown here and the job's can differ by up to 1 mm. Both use the same check and message.
-        double marginPx = marginMm * dpi / 25.4, ringPx = ringMm * dpi / 25.4;
+        double marginPx = Length.Pixels(marginMm, dpi), ringPx = Length.Pixels(ringMm, dpi);
         StampExperiment.CheckSize(
-            Math.Ceiling(StampArtwork.FramedLength(Math.Ceiling(bounds.Width), marginPx, ringPx)) * 25.4 / dpi,
-            Math.Ceiling(StampArtwork.FramedLength(Math.Ceiling(bounds.Height), marginPx, ringPx)) * 25.4 / dpi);
+            Length.Millimetres(Math.Ceiling(StampArtwork.FramedLength(Math.Ceiling(bounds.Width), marginPx, ringPx)), dpi),
+            Length.Millimetres(Math.Ceiling(StampArtwork.FramedLength(Math.Ceiling(bounds.Height), marginPx, ringPx)), dpi));
 
         // A pixel of room on each side so no edge of the ink is cut off.
         int width = (int)Math.Ceiling(bounds.Width) + 2, height = (int)Math.Ceiling(bounds.Height) + 2;

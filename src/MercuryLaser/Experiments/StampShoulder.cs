@@ -37,7 +37,7 @@ public static class StampShoulder
         if (!(angleDegrees > 0 && angleDegrees < 90)) throw new ArgumentOutOfRangeException(nameof(angleDegrees), "The angle must be between 0 and 90 degrees.");
         if (!(depthMm > 0)) throw new ArgumentOutOfRangeException(nameof(depthMm), "The depth must be above 0.");
         double widthMm = depthMm / Math.Tan(angleDegrees * Math.PI / 180);
-        return Math.Max(1, (int)Math.Round(widthMm * dpi / 25.4, MidpointRounding.AwayFromZero));
+        return Math.Max(1, (int)Math.Round(Length.Pixels(widthMm, dpi), MidpointRounding.AwayFromZero));
     }
 
     /// <summary>

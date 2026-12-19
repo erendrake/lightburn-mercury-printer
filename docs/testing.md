@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1143 pass under real xUnit on a Mac, 2026-12-17, with the page choice (D59), front-to-back engraving and inner cuts first (D60, D61) and the experiments (D62). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before all of them; none of those has been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1207 pass under real xUnit on a Mac, 2026-12-18, with the page choice (D59), front-to-back engraving and inner cuts first (D60, D61) the experiments (D62) and the send and follow rules (D64). 706 passed on Windows (GitHub Actions `windows-latest`), 2026-12-16, before all of them; none of those has been through CI on Windows yet | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -28,6 +28,7 @@ row and add the date.
 | Cuts inside an outline before it, from LightBurn's Optimization Settings (D61) | **Not run on the laser.** Decoded with `bad 0` on a made-up file (hole cut before its outline, the warning for another layer inside it). Reading `Optimize_ByLayer` as a place in a list is inferred, and LightBurn's Preview has not been compared on a nested file | Save a file in LightBurn with a part, a hole and a score line inside it, compare Preview's order with the job |
 | Engraving front to back (`engraveOrder: frontToBack`, D60) | **Not run on the laser.** Decodes with `bad 0` and the same picture as back to front for the test pattern and two LightBurn files | Build `mercury make` and `mercury make --front-to-back`, cut both on scrap, and compare how clean they are and whether the rows line up |
 | Stamp shoulder (experiment 25, step 2) | **Not run, never captured.** Rendered on a desk only | A guess built on the gray rows guess (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
+| The window on the send and follow rules from the library (D64) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-18. **Never seen running** | The rules themselves are covered by tests. 74 jobs (the test pattern in several forms, the sample drawings, all the experiments) came out with the same bytes before and after the change |
 | Experiments window (D62) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-17. **Never seen running** | See "Experiments" below for what to look at first |
 | Experiment jobs on the laser (1 to 25) | **None sent, none run.** In the unit tests every step that sends builds at the default settings, except experiment 24 at `heightMm` 10, and decodes with `JobDecoder` (`CatalogTests`; 24's full size is only estimated there). Every step was also written by `mercury experiment` and decoded by `tools/render_job.py` with `bad 0`, 24 at full size included, on d908d53 after the PR #7 merge (2026-12-17: 55 files, the test pattern, SimpleShaleTestFile and the 53 experiment jobs, all `bad 0`) | `CatalogTests`; the smoke run in "Experiments" below |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
@@ -132,7 +133,7 @@ were written, so xUnit could not be installed. They were compiled against a
 small stand-in that provides `[Fact]`, `[Theory]`, `[InlineData]` and the
 `Assert` methods used, and run by a small reflection runner. On 2026-12-08 the
 real `dotnet test` ran on a Mac (the test project only, since Windows Forms
-does not build there). The latest run, 2026-12-17, passed all 1143 cases on a
+does not build there). The latest run, 2026-12-18, passed all 1207 cases on a
 Mac. CI ran them on Windows up to 706 cases (2026-12-16); the tests added
 since, for D59 to D61 and for the experiments, have not run on Windows yet.
 
@@ -219,6 +220,13 @@ None of this has been seen running by its author.
 - **Double send.** Send twice in a row (to a wrong address is enough to see
   the log; a real send is needed for the question, since only successful
   sends count). The second time it should ask.
+- **A drawing saved while the question is open (D64).** Not seen running. Leave a
+  change unsaved, click Send, and with the question still open save in LightBurn, then
+  click Yes. Nothing should be sent, and the status line should say so in amber.
+- **Dropping a file on the window during a send.** Not seen running. The window should
+  not take it until the job has gone.
+- **Unticking Follow LightBurn while LightBurn asks for permission (D64).** Not seen
+  running. The box should stay unticked after answering Yes in LightBurn.
 - **Send log.** Settings > Sent jobs... opens a folder with `sends.jsonl` and a
   `jobs` folder holding a `.prn` and a `.txt` per send.
 - **Retries (D57).** Not seen running. To see it: set a wrong address that

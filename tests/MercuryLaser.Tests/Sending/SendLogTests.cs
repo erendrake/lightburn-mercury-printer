@@ -1,4 +1,5 @@
 using MercuryLaser.Sending;
+using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Sending;
 
@@ -8,12 +9,12 @@ public sealed class SendLogTests : IDisposable
     private static readonly byte[] JobB = [9, 9, 9];
     private const string Target = "192.168.1.43 (LPR queue PS-1A2B3C-P1)";
 
-    private readonly string _folder = Directory.CreateTempSubdirectory("sendlog-").FullName;
+    private readonly TempFolder _folder = new();
     private DateTimeOffset _now = new(2026, 12, 4, 15, 41, 7, TimeSpan.FromHours(-7));
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public void Dispose() => _folder.Dispose();
 
-    private SendLog Log() => new(Path.Combine(_folder, "sent"), () => _now);
+    private SendLog Log() => new(_folder.File("sent"), () => _now);
 
     private void Later(TimeSpan time) => _now += time;
 
@@ -208,7 +209,7 @@ public sealed class SendLogTests : IDisposable
     public void A_log_that_cannot_be_written_gives_null_instead_of_throwing()
     {
         // A file where the folder should be.
-        string blocker = Path.Combine(_folder, "blocker");
+        string blocker = _folder.File("blocker");
         File.WriteAllText(blocker, "x");
         SendLog log = new(Path.Combine(blocker, "sent"), () => _now);
 

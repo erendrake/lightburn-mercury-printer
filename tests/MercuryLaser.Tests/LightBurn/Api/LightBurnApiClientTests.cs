@@ -299,4 +299,12 @@ public class LightBurnApiClientTests
         Assert.Equal(19520, LightBurnApiClient.DefaultAddress.Port);
         Assert.Equal("http", LightBurnApiClient.DefaultAddress.Scheme);
     }
+
+    [Fact]
+    public void A_filename_that_is_not_text_counts_as_no_file()
+    {
+        using LightBurnApiClient client = ClientFor(FakeLightBurnApi.Answering(HttpStatusCode.OK, """{ "filename": 7 }"""));
+
+        Assert.Equal("", client.GetOpenProject(Secret).FileName);
+    }
 }
