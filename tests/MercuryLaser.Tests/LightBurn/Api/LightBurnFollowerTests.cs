@@ -10,13 +10,13 @@ public sealed class LightBurnFollowerTests : IDisposable
 {
     private const string Secret = "aB3dE7fG9hJ1kL5m";
 
-    private readonly string _folder = Directory.CreateTempSubdirectory("follower-").FullName;
+    private readonly TempFolder _folder = new();
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public void Dispose() => _folder.Dispose();
 
     private string SavedFile(string name)
     {
-        string path = Path.Combine(_folder, name);
+        string path = _folder.File(name);
         File.WriteAllText(path, "x");
         return path;
     }
@@ -24,7 +24,7 @@ public sealed class LightBurnFollowerTests : IDisposable
     private FollowUpdate Check(FakeLightBurnApi api, LaserSettings? settings = null, int windows = 1)
     {
         using LightBurnApiClient client = new(api, new Uri("http://127.0.0.1:19520/"), () => DateTimeOffset.UnixEpoch);
-        return new LightBurnFollower(client, () => windows).Check(Secret, [_folder], settings ?? new LaserSettings());
+        return new LightBurnFollower(client, () => windows).Check(Secret, [_folder.Path], settings ?? new LaserSettings());
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class LightBurnFollowerTests : IDisposable
         string path = SavedFile("sign.lbrn2");
         using LightBurnApiClient client = new(FakeLightBurnApi.WithMachine(path, 300, 200), new Uri("http://127.0.0.1:19520/"), () => DateTimeOffset.UnixEpoch);
 
-        FollowUpdate update = new LightBurnFollower(client, () => 1).Check(Secret, [_folder], settings: null);
+        FollowUpdate update = new LightBurnFollower(client, () => 1).Check(Secret, [_folder.Path], settings: null);
 
         Assert.Equal(FollowState.FileFound, update.State);
         Assert.Null(update.SetupProblem);

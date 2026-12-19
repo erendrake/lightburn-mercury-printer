@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml;
 using System.Xml.Linq;
 using MercuryLaser.Geometry;
 
@@ -18,10 +19,27 @@ public static class LbrnReader
     /// The page to read, counting from 0. Null means the page that was showing in LightBurn
     /// when the file was saved. A page the file does not have throws <see cref="PageNotFoundException"/>.
     /// </param>
-    public static LbrnProject Read(string path, int? page = null) => Read(XDocument.Load(path), page);
+    public static LbrnProject Read(string path, int? page = null) => ReadOrExplain(() => XDocument.Load(path), page);
 
     /// <summary>Reads a project from XML text. Used by tests.</summary>
-    public static LbrnProject Parse(string xml, int? page = null) => Read(XDocument.Parse(xml), page);
+    public static LbrnProject Parse(string xml, int? page = null) => ReadOrExplain(() => XDocument.Parse(xml), page);
+
+    /// <summary>
+    /// Reads the project. XML that does not hold together, or a number that is not one, means
+    /// the file is damaged; the parser's own words would mean nothing to the person at the PC.
+    /// </summary>
+    private static LbrnProject ReadOrExplain(Func<XDocument> load, int? page)
+    {
+        try
+        {
+            return Read(load(), page);
+        }
+        catch (Exception e) when (e is XmlException or FormatException or OverflowException)
+        {
+            throw new InvalidDataException(
+                "This file is damaged, or it is not a LightBurn file. Open it in LightBurn and save it again.", e);
+        }
+    }
 
     private static LbrnProject Read(XDocument document, int? page)
     {

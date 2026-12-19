@@ -25,7 +25,7 @@ public class JobSenderTests
     public void Raw_uses_the_raw_port_from_the_settings()
     {
         using FakePrintServer server = FakePrintServer.Raw();
-        LaserSettings settings = new() { Host = "127.0.0.1", SendMethod = "RAW", RawPort = server.Port };
+        LaserSettings settings = new() { Host = "127.0.0.1", SendMethod = SendMethod.Raw, RawPort = server.Port };
 
         JobSender.Send(settings, Job);
         server.WaitUntilDone();
@@ -45,18 +45,10 @@ public class JobSenderTests
     }
 
     [Fact]
-    public void An_unknown_send_method_is_refused()
-    {
-        LaserSettings settings = new() { SendMethod = "carrier pigeon" };
-
-        Assert.Throws<InvalidOperationException>(() => JobSender.Send(settings, Job));
-    }
-
-    [Fact]
     public void Describe_says_where_a_job_would_go()
     {
         Assert.Equal("LPR queue PS-ABCDEF-P1", JobSender.Describe(new LaserSettings { LprQueue = "PS-ABCDEF-P1" }));
-        Assert.Equal("raw port 9100", JobSender.Describe(new LaserSettings { SendMethod = "raw" }));
+        Assert.Equal("raw port 9100", JobSender.Describe(new LaserSettings { SendMethod = SendMethod.Raw }));
     }
 
     // ---- ready or not, from the settings alone ----
@@ -65,8 +57,8 @@ public class JobSenderTests
     public void Settings_with_an_address_and_a_real_queue_name_are_ready()
     {
         Assert.Null(JobSender.WhyNotReady(new LaserSettings { LprQueue = "PS-ABCDEF-P1" }));
-        Assert.Null(JobSender.WhyNotReady(new LaserSettings { SendMethod = "raw" }));        // raw needs no queue
-        Assert.Null(JobSender.WhyNotReady(new LaserSettings { SendMethod = "RAW", LprQueue = "" }));
+        Assert.Null(JobSender.WhyNotReady(new LaserSettings { SendMethod = SendMethod.Raw }));        // raw needs no queue
+        Assert.Null(JobSender.WhyNotReady(new LaserSettings { SendMethod = SendMethod.Raw, LprQueue = "" }));
     }
 
     [Theory]
@@ -85,12 +77,6 @@ public class JobSenderTests
     public void No_address_is_not_ready()
     {
         Assert.Contains("address has not been set yet", JobSender.WhyNotReady(new LaserSettings { Host = " ", LprQueue = "PS-ABCDEF-P1" }));
-    }
-
-    [Fact]
-    public void An_unknown_send_method_is_not_ready()
-    {
-        Assert.Contains("sendMethod must be", JobSender.WhyNotReady(new LaserSettings { SendMethod = "carrier pigeon" }));
     }
 
     [Fact]
@@ -255,7 +241,7 @@ public class JobSenderTests
     public void Raw_can_only_say_that_something_answers()
     {
         using FakePrintServer server = FakePrintServer.Raw();
-        LaserSettings settings = new() { Host = "127.0.0.1", SendMethod = "raw", RawPort = server.Port };
+        LaserSettings settings = new() { Host = "127.0.0.1", SendMethod = SendMethod.Raw, RawPort = server.Port };
 
         ConnectionCheck check = JobSender.CheckConnection(settings, Short);
         server.WaitUntilDone();
@@ -263,12 +249,6 @@ public class JobSenderTests
         Assert.False(check.Confirmed);
         Assert.Contains($"Something answers at 127.0.0.1 on port {server.Port}", check.Message);
         Assert.Empty(server.Data);
-    }
-
-    [Fact]
-    public void CheckConnection_refuses_an_unknown_send_method()
-    {
-        Assert.Throws<InvalidOperationException>(() => JobSender.CheckConnection(new LaserSettings { SendMethod = "carrier pigeon" }));
     }
 
     /// <summary>A port on this machine that was free a moment ago and has nothing listening on it.</summary>

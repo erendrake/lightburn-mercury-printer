@@ -1,4 +1,5 @@
 using System.Globalization;
+using MercuryLaser.Configuration;
 
 namespace MercuryLaser.Sending;
 
@@ -21,7 +22,7 @@ public sealed class ActivityLog(string path, Func<DateTimeOffset>? clock = null)
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.Now);
     private readonly object _gate = new();
 
-    public static string DefaultPath => System.IO.Path.Combine(SendLog.DefaultFolder, "activity.log");
+    public static string DefaultPath => AppPaths.Default.ActivityFile;
 
     public string Path { get; } = path;
 

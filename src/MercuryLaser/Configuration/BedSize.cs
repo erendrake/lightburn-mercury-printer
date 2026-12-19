@@ -1,4 +1,5 @@
 using System.Globalization;
+using MercuryLaser.Geometry;
 using MercuryLaser.Machine;
 
 namespace MercuryLaser.Configuration;
@@ -14,8 +15,6 @@ namespace MercuryLaser.Configuration;
 /// </summary>
 public static class BedSize
 {
-    public const double MillimetresPerInch = 25.4;
-
     /// <summary>
     /// Reads inches the way they are written on a tape measure: 24, 24.5, 24 1/2 or 1/2,
     /// with or without a trailing ", in or inches.
@@ -64,10 +63,10 @@ public static class BedSize
     {
         if (widthInches <= 0 || depthInches <= 0) return "The bed's width and depth must both be more than 0.";
 
-        double maxWidth = MercuryMachine.TableXmm / MillimetresPerInch;
-        double maxDepth = MercuryMachine.TableYmm / MillimetresPerInch;
-        if (widthInches * MillimetresPerInch > MercuryMachine.TableXmm + 0.01
-            || depthInches * MillimetresPerInch > MercuryMachine.TableYmm + 0.01)
+        double maxWidth = MercuryMachine.TableXmm / Length.MillimetresPerInch;
+        double maxDepth = MercuryMachine.TableYmm / Length.MillimetresPerInch;
+        if (widthInches * Length.MillimetresPerInch > MercuryMachine.TableXmm + 0.01
+            || depthInches * Length.MillimetresPerInch > MercuryMachine.TableYmm + 0.01)
         {
             return $"The laser can only reach {Format(maxWidth)} inches wide by {Format(maxDepth)} inches deep. " +
                    "Type a bed that fits in that.";
@@ -76,7 +75,7 @@ public static class BedSize
     }
 
     /// <summary>A size in millimetres as inches for a person: at most two decimals, no trailing zeros.</summary>
-    public static string InchesFromMillimetres(double millimetres) => Format(millimetres / MillimetresPerInch);
+    public static string InchesFromMillimetres(double millimetres) => Format(millimetres / Length.MillimetresPerInch);
 
     private static string Format(double inches) => Math.Round(inches, 2).ToString("0.##", CultureInfo.InvariantCulture);
 

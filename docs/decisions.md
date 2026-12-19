@@ -1028,3 +1028,24 @@ every build and updates that need nothing from dad.
   goes backwards by itself.
 The first release, 0.1.0, went out by itself on 2026-12-18. Not verified: nothing has
 been installed and no update has arrived. See testing.md.
+
+### D64. The send and follow rules live in the library (Chris)
+
+2026-12-18, from a review of the whole code base. The rules for what may be sent, and when,
+were in the window, where no test could reach them, and the command line had its own
+shorter version.
+
+- **The rules moved** to `Workflow` (`SendGate`, `SendApprover`, `FollowPlan`) and
+  `Sending/SendRunner`. The window shows things and passes clicks on.
+- **The drawing is checked again after the question.** The question before a send can stay
+  open for minutes. If the drawing was saved again, or a second LightBurn window was
+  opened, nothing is sent and the window says to look and click Send again. While the
+  question is open, following LightBurn changes nothing on screen.
+- **Command line sends are in the send log too** (this adds to D46). So the window asks
+  before repeating a job that was sent with `mercury send`.
+- **The test pattern goes through `JobBuilder`** like every drawing. The bytes are the same.
+  The bed size from the Settings page now counts for it, and near the right edge the head
+  parks at the table's edge instead of the pattern being refused.
+- **An unknown `sendMethod` is refused when the settings file is read**, not when sending,
+  so it also stops a conversion. Rejected: falling back to LPR, which would hide the typo.
+Not verified: the window has been compiled with this, not run.

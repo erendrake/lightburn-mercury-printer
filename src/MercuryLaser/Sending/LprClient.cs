@@ -9,8 +9,6 @@ namespace MercuryLaser.Sending;
 /// </summary>
 public static class LprClient
 {
-    public const int DefaultPort = 515;
-
     /// <summary>
     /// Asks the print server whether it knows a queue, without sending a job. It does the
     /// first step of sending (name the queue, read the one-byte answer) and then cancels

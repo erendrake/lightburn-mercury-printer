@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using MercuryLaser.Configuration;
 
 namespace MercuryLaser.Sending;
 
@@ -35,7 +36,7 @@ public sealed partial class QueueNameFinder : IDisposable
     public static IReadOnlyList<string> NamesIn(string text) =>
         QueueNameShape().Matches(text)
             .Select(match => match.Value)
-            .Where(name => !name.Contains("XXXXXX", StringComparison.OrdinalIgnoreCase))    // "PS-xxxxxx-P1" in help text
+            .Where(name => !name.Contains(LaserSettings.UnsetQueueMark, StringComparison.OrdinalIgnoreCase))    // "PS-xxxxxx-P1" in help text
             .Distinct(StringComparer.Ordinal)
             .ToList();
 

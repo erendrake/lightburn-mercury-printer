@@ -34,7 +34,6 @@ internal sealed class ExperimentsForm : Form
     private const int OuterMargin = 16;
     private const int PanelGap = 12;
     private const int CardPadding = 10;
-    private const int TableLabelRoom = 26;      // the same room JobPictureView leaves for its labels
     private const int NarrowestPicture = 340;
     private const int WidestPicture = 560;
     private const int PictureShareOfWidthPercent = 38;
@@ -214,7 +213,7 @@ internal sealed class ExperimentsForm : Form
         int width = Math.Clamp(share, LogicalToDeviceUnits(NarrowestPicture), LogicalToDeviceUnits(WidestPicture));
         _pictureHolder.Width = width + LogicalToDeviceUnits(PanelGap);
         int insideCard = width - 2 * LogicalToDeviceUnits(CardPadding) - 2;
-        _picture.Height = JobPictureView.HeightFor(insideCard, LogicalToDeviceUnits(TableLabelRoom));
+        _picture.Height = _picture.HeightFor(insideCard);
     }
 
     // ---- picking an experiment and a step ----
@@ -297,8 +296,7 @@ internal sealed class ExperimentsForm : Form
             }
             else
             {
-                LaserSettings settings = LaserSettings.Load(null);
-                _state.ApplyTo(settings);       // where the laser is and the bed size, if set on the Settings page
+                LaserSettings settings = _state.SettingsInUse();
                 ExperimentValues values = _overrides.ValuesFor(experiment);
                 StampInput? stampInput = stamp ? StampFromFields(settings, values) : null;
                 LaserJob job = step.BuildJob(new ExperimentContext(settings, values, stampInput));

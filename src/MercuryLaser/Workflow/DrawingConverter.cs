@@ -1,10 +1,11 @@
 using MercuryLaser.Configuration;
+using MercuryLaser.Conversion;
 using MercuryLaser.LightBurn;
 using MercuryLaser.Xps;
 
-namespace MercuryLaser.Conversion;
+namespace MercuryLaser.Workflow;
 
-/// <summary>The one call the apps make: turn a drawing file into a laser job.</summary>
+/// <summary>Turns a drawing file into a laser job, whichever kind of file it is.</summary>
 public static class DrawingConverter
 {
     /// <summary>

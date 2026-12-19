@@ -71,13 +71,13 @@ public static class LightBurnConverter
         List<LbrnLayer> sent = [];
         foreach (LbrnLayer layer in project.Layers.OrderBy(l => l.Priority).ThenBy(l => l.Index))
         {
-            if (layer.Paths.Count == 0 || layer.Mode == "Tool") continue;
+            if (layer.Paths.Count == 0 || layer.Kind == LayerKind.Tool) continue;
             if (!layer.Output)
             {
                 notes.Add($"Layer {layer.Name} has output switched off. Skipped.");
                 continue;
             }
-            if (layer.Mode == "Image")
+            if (layer.Kind == LayerKind.Image)
             {
                 notes.Add($"Layer {layer.Name} is an Image layer. Skipped.");
                 continue;
@@ -86,7 +86,7 @@ public static class LightBurnConverter
         }
 
         // The resolution has to be known before anything is turned into pixels.
-        List<LbrnLayer> engraved = sent.Where(l => IsFill(l) && l.Paths.Any(p => p.Closed)).ToList();
+        List<LbrnLayer> engraved = sent.Where(l => l.IsFill && l.Paths.Any(p => p.Closed)).ToList();
         ResolutionChoice resolution = LightBurnResolution.Choose(engraved, settings.Dpi);
         notes.AddRange(resolution.Warnings);
         notes.AddRange(LightBurnResolution.PulseNotes(sent));
@@ -139,7 +139,7 @@ public static class LightBurnConverter
     /// <summary>Where that corner is on the laser's table and which way the numbers grow, for the picture of the job.</summary>
     public static OriginMark MarkFor(LaserSettings settings, LightBurnOrigin origin)
     {
-        double mmPerPixel = 25.4 / settings.Dpi;
+        double mmPerPixel = Length.MillimetresPerInch / settings.Dpi;
         Point2 pixels = ToPagePixels(new Point2(0, 0), settings, origin);
         return new OriginMark(
             new Point2(pixels.X * mmPerPixel, pixels.Y * mmPerPixel),
@@ -148,16 +148,13 @@ public static class LightBurnConverter
             YTowardTheBack: origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.BottomRight);
     }
 
-    /// <summary>Fill and Offset Fill layers are engraved; their line interval sets the resolution.</summary>
-    private static bool IsFill(LbrnLayer layer) => layer.Mode is "Scan" or "Offset";
-
     /// <summary>
     /// Converts a point from LightBurn's workspace (millimetres from its origin corner)
     /// to page pixels (from the top-left, Y down).
     /// </summary>
     public static Point2 ToPagePixels(Point2 mm, LaserSettings settings, LightBurnOrigin origin)
     {
-        double scale = settings.Dpi / 25.4;
+        double scale = settings.Dpi / Length.MillimetresPerInch;
         bool fromRight = origin is LightBurnOrigin.BottomRight or LightBurnOrigin.TopRight;
         bool fromBottom = origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.BottomRight;
         return new Point2(
@@ -227,7 +224,7 @@ public static class LightBurnConverter
         PenWork pen = new()
         {
             Name = layer.Name,
-            Detail = layer.Mode switch { "Cut" => "Line", "Scan" => "Fill", "Offset" => "Fill*", _ => layer.Mode },
+            Detail = layer.Kind switch { LayerKind.Line => "Line", LayerKind.Fill => "Fill", LayerKind.OffsetFill => "Fill*", _ => layer.Mode },
             Power = Math.Clamp(layer.Power, 0, 100),
             Speed = MercuryMachine.SpeedPercent(speed),
             SpeedMmPerSecond = speed,
@@ -238,18 +235,18 @@ public static class LightBurnConverter
         List<Point2> ToPixels(Subpath path) =>
             path.Points.Select(p => ToPagePixels(p, settings, origin)).ToList();
 
-        switch (layer.Mode)
+        switch (layer.Kind)
         {
-            case "Cut":
+            case LayerKind.Line:
                 foreach (Subpath path in layer.Paths) pen.Cuts.Add(ToPixels(path));
                 break;
 
-            case "Scan" or "Offset":
+            case LayerKind.Fill or LayerKind.OffsetFill:
                 // LightBurn fills a layer as one picture: a shape inside another makes a hole.
                 List<List<Point2>> rings = layer.Paths.Where(p => p.Closed).Select(ToPixels).ToList();
                 int open = layer.Paths.Count(p => !p.Closed);
                 if (open > 0) notes.Add($"Layer {layer.Name}: {open} open shape(s) can't be filled. Skipped.");
-                if (layer.Mode == "Offset")
+                if (layer.Kind == LayerKind.OffsetFill)
                     notes.Add($"Layer {layer.Name} is Offset Fill. It is engraved as a normal Fill.");
                 if (rings.Count > 0) pen.Fills.Add(new FillRegion(rings, EvenOdd: true));
                 break;
