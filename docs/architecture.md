@@ -212,6 +212,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `ExperimentLayout` | Where experiment work goes: 30 mm from the left, 20 mm up from the front of the bed in use |
 | `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway and a 17th pen. Fails closed. The only gate before an experiment is sent |
 | `ExperimentSendCheck`, `SendDecision`, `SendDecisionKind` | Before sending: refuse over the limits, ask about a repeat, or send |
+| `MaterialSize` | How big a piece of material a step needs, worked out from the job's picture: whole inches, measured from the front left corner of the table, with 25 mm to spare. Experiments 5, 18 and 21 (step 1) give the size in their own words instead (`MaterialGivesSize`) |
 | `DadText` | The banned words and the check that dad's text avoids them |
 | `StepSheet`, `StepSection` | What the window shows for a step, in order: heading, sections, the send line (`SendLine`, or `SendOnlyLine` for experiment 21) and the "For Chris" line |
 | `ExperimentMenu`, `ExperimentMenuEntry` | The dropdown's entries: group headings and experiments, and which are selectable |

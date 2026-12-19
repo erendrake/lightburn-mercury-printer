@@ -23,6 +23,10 @@ public static class MemoryExperiment
     private const double ShapeMm = 20;
     private const double GapMm = 10;
 
+    // The cross goes on the same cardboard, to the right of the square, so step 1 asks for a piece that holds both.
+    private static readonly string CardboardForBoth = ChrisAsksText.Cardboard + ". " + MaterialSize.Sentence(
+        ExperimentLayout.LeftMm + 2 * ShapeMm + GapMm, ExperimentLayout.FrontMarginMm + ShapeMm, MercuryMachine.TableXmm, MercuryMachine.TableYmm);
+
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         21, ExperimentGroup.OnlyWhenChrisAsks, "Does the laser keep jobs in its memory?",
@@ -40,7 +44,7 @@ public static class MemoryExperiment
         [
             new ExperimentStep(
                 "Send a square, do not start it",
-                ChrisAsksText.Cardboard,
+                CardboardForBoth,
                 [
                     ChrisAsksText.OnlyWhenAsked,
                     FillSettingsText.UntriedText,
@@ -51,7 +55,7 @@ public static class MemoryExperiment
                     "Look at the laser's panel and write down exactly what it shows, letter by letter.",
                 ],
                 context => Build(context, cross: false),
-                [ChrisAsksText.PanelError, HeldJobs]) { StartAfterSending = false },
+                [ChrisAsksText.PanelError, HeldJobs]) { StartAfterSending = false, MaterialGivesSize = true },
             new ExperimentStep(
                 "Send a cross, do not start it",
                 "The same cardboard, still in place",

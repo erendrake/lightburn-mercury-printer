@@ -85,6 +85,7 @@ internal sealed class ExperimentsForm : Form
     private int _selected = -1;             // the picked line of the list
     private bool _picking;                  // we are moving the selection ourselves
     private Experiment? _experiment;
+    private string? _materialSize;          // how big the material must be, from the job last built for this step
     private int _stepIndex;                 // from 0
     private LaserSettings? _settings;       // the settings the step's job was built with
     private LaserJob? _job;                 // the step's job, when it built and may be sent
@@ -253,6 +254,7 @@ internal sealed class ExperimentsForm : Form
         _stampFields.Visible = experiment.Number == StampExperiment.Number;
         _heading.Text = StepSheet.Heading(experiment, _stepIndex);
         _stepTitle.Text = step.Title;
+        _materialSize = null;                   // known once the job is built
         try
         {
             ShowSheet();
@@ -274,7 +276,7 @@ internal sealed class ExperimentsForm : Form
 
     /// <summary>
     /// Builds the current step's job from the settings, the values and the stamp boxes, and shows
-    /// its picture and status. The step's text is left as it is.
+    /// its picture and status. The step's text is only written again when the size of the material changes.
     /// </summary>
     private void BuildStepJob()
     {
@@ -304,6 +306,7 @@ internal sealed class ExperimentsForm : Form
                 _job = job;
                 _picture.ShowPicture(PenPalette.FillIn(job.Picture));      // no picture: the empty table
                 _pictureHolder.Visible = true;
+                ShowMaterialSize(MaterialSize.For(step, job));
 
                 string? refusal = ExperimentSendCheck.LimitRefusal(job, _overrides.Limits);
                 string? notReady = SendReadiness.NotReadyStatus(settings);
@@ -360,6 +363,14 @@ internal sealed class ExperimentsForm : Form
         _ => $"{problems.Count} problems in {ExperimentOverrides.FileName}. The first: {problems[0]}",
     };
 
+    /// <summary>Puts a new material size in the step's text. The same size leaves the text alone, so it does not jump while a stamp is typed.</summary>
+    private void ShowMaterialSize(string? size)
+    {
+        if (size == _materialSize) return;
+        _materialSize = size;
+        ShowSheet();
+    }
+
     /// <summary>Writes the step's text: bold headings, numbered lines, and the small line for Chris.</summary>
     private void ShowSheet()
     {
@@ -367,7 +378,7 @@ internal sealed class ExperimentsForm : Form
         if (_experiment is not Experiment experiment) return;
         ExperimentStep step = experiment.Steps[_stepIndex];
 
-        foreach (StepSection section in StepSheet.Sections(step))
+        foreach (StepSection section in StepSheet.Sections(step, _materialSize))
         {
             if (section.Numbered)
             {

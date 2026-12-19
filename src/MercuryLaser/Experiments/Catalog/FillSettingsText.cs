@@ -29,7 +29,7 @@ internal static class FillSettingsText
     public const string UntriedText = "This has not been tried on the laser before, so stay close. If anything looks wrong, press Stop on the laser and tell Chris.";
 
     /// <summary>The material line shared by the wood experiments.</summary>
-    public const string Wood = "A piece of plain wood, flat and held down, bigger than the picture of the job";
+    public const string Wood = "A piece of plain wood, flat and held down";
 
     /// <summary>What to do when the wood burns.</summary>
     public static readonly IReadOnlyList<string> IfFire = ["If the wood catches fire, press Stop on the laser and tell Chris."];

@@ -37,10 +37,10 @@ public static class MeasuringSheetExperiment
         [
             new ExperimentStep(
                 "Draw the measuring sheet",
-                "Cardboard: one strip 560 mm (22 inches) long and 180 mm (7 inches) deep along the front, and a small piece in each of the other three corners",
+                "Cardboard: one strip 560 mm (22 inches) long and 180 mm (7 inches) deep along the front, and three pieces at least 75 mm (3 inches) square, one for each of the other corners",
                 [
                     "Lay one strip of cardboard, 560 mm (22 inches) long and 180 mm (7 inches) deep, along the front edge, starting at the left side. This strip also covers the front left corner, so you do not need a separate piece there.",
-                    "Lay a small piece of cardboard over each of the other three corners of the table. Hold everything down.",
+                    "Lay one of the 75 mm (3 inch) pieces of cardboard over each of the other three corners of the table, lined up with the table edges. Hold everything down.",
                 ],
                 [
                     "A small cross is drawn in each corner. On the strip along the front, a long line with short marks, and behind it a circle and a square.",
@@ -51,7 +51,7 @@ public static class MeasuringSheetExperiment
                     "If a message says the sheet needs the whole table, tell Chris. The bed size in Settings may be smaller than the table.",
                     "If it smokes a lot or catches fire, press Stop on the laser and tell Chris.",
                 ],
-                "Crosses centred 10 mm in from each table corner, whatever the Settings bed. A Settings bed too small for the drawing (right crosses reach 592 mm, front crosses 405 mm) makes Build refuse with the whole-table message."),
+                "Crosses centred 10 mm in from each table corner, whatever the Settings bed. A Settings bed too small for the drawing (right crosses reach 592 mm, front crosses 405 mm) makes Build refuse with the whole-table message.") { MaterialGivesSize = true },
             Measure("Measure the crosses from the edges", "A ruler or tape measure, and the cardboard from the last step",
                 [
                     "For each of the four crosses, measure from the middle of the cross to the left edge of the table, and to the front edge.",
