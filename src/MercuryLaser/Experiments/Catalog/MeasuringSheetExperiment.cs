@@ -37,10 +37,10 @@ public static class MeasuringSheetExperiment
         [
             new ExperimentStep(
                 "Draw the measuring sheet",
-                "Cardboard: one strip 560 mm (22 inches) long and 180 mm (7 inches) deep along the front, and a small piece in each of the other three corners",
+                "Cardboard: one strip 560 mm (22 inches) long and 180 mm (7 inches) deep along the front, and three pieces at least 75 mm (3 inches) square, one for each of the other corners",
                 [
                     "Lay one strip of cardboard, 560 mm (22 inches) long and 180 mm (7 inches) deep, along the front edge, starting at the left side. This strip also covers the front left corner, so you do not need a separate piece there.",
-                    "Lay a small piece of cardboard over each of the other three corners of the table. Hold everything down.",
+                    "Lay one of the 75 mm (3 inch) pieces of cardboard over each of the other three corners of the table, lined up with the table edges. Hold everything down.",
                 ],
                 [
                     "A small cross is drawn in each corner. On the strip along the front, a long line with short marks, and behind it a circle and a square.",

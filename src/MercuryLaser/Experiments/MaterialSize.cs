@@ -39,12 +39,16 @@ public static class MaterialSize
         return $"It must be at least {width} and {depth}, measured from the front left corner of the table.";
     }
 
-    /// <summary>One side in whole inches, rounded up, or the whole table when a piece that long would hang over it.</summary>
+    /// <summary>One side in whole inches, rounded up, or the table's own size when a piece that long would hang over it.</summary>
     private static string Side(double reachMm, double tableMm, string word)
     {
         // The little taken off keeps 254.0000001 mm from becoming 11 inches.
         int inches = (int)Math.Ceiling((reachMm + SpareMm) / Length.MillimetresPerInch - 0.001);
-        if (inches * Length.MillimetresPerInch > tableMm) return $"as {word} as the table";
+        if (inches * Length.MillimetresPerInch > tableMm)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{tableMm / Length.MillimetresPerInch:0.#} inches ({tableMm:0} mm) {word} (as {word} as the table)");
+        }
+
         return string.Create(CultureInfo.InvariantCulture, $"{inches} inches ({inches * Length.MillimetresPerInch:0} mm) {word}");
     }
 }

@@ -43,13 +43,13 @@ public static class LargeJobExperiment
                 [
                     ChrisAsksText.OnlyWhenAsked,
                     FillSettingsText.UntriedText,
-                    "Put the cardboard on the table at the left, covering the area shown in the picture.",
+                    "Put the cardboard on the table at the front left, reaching all the way to the back.",
                     "This job is very large, so sending it takes longer than usual: up to about 40 seconds.",
                 ],
                 [
                     "If the window says Not sent, do not send it again, even if the window says to, and do not delete anything on the laser's panel. Write down what the panel shows, and tell Chris. That is a useful answer too.",
                     "The head sweeps left and right over the cardboard, moving slowly toward you. Nothing should be burned.",
-                    "It takes a long time. Tell Chris whether the head got all the way to the front of the area in the picture, or stopped partway, and write down any message on the panel.",
+                    "It takes a long time. Tell Chris whether the head got nearly to the front edge of the table, or stopped partway, and write down any message on the panel.",
                 ],
                 Build,
                 [

@@ -24,7 +24,7 @@ public class MaterialSizeTests
     }
 
     [Fact]
-    public void Every_step_that_sends_gives_a_size_in_inches()
+    public void Every_step_that_sends_gives_a_size_in_inches_and_mm()
     {
         foreach (Experiment experiment in ExperimentCatalog.All)
         {
@@ -34,8 +34,21 @@ public class MaterialSizeTests
                 if (step.Build is null) continue;
                 string? size = experiment.Number == 24 ? SizeOf(24, s, ("heightMm", 10)) : SizeOf(experiment.Number, s);
                 string shown = string.Join(" ", StepSheet.Sections(step, size)[0].Lines);
-                Assert.True(Regex.IsMatch(shown, @"\d+ inches"), $"Experiment {experiment.Number} step {s} gives no size: \"{shown}\"");
+                Assert.True(Regex.IsMatch(shown, @"\d+ inches") && Regex.IsMatch(shown, @"\d+ mm"), $"Experiment {experiment.Number} step {s} gives no size: \"{shown}\"");
                 Assert.True(step.MaterialGivesSize == (size is null), $"Experiment {experiment.Number} step {s} gives its size twice or not at all.");
+            }
+        }
+    }
+
+    [Fact]
+    public void No_step_sends_dad_to_the_picture_for_a_size()
+    {
+        // The picture on the screen is not life size, so it cannot say how big a piece to lay down.
+        foreach (Experiment experiment in ExperimentCatalog.All)
+        {
+            foreach (ExperimentStep step in experiment.Steps)
+            {
+                Assert.All(step.SetUp.Append(step.Material), line => Assert.DoesNotContain("picture", line, StringComparison.OrdinalIgnoreCase));
             }
         }
     }
@@ -97,7 +110,7 @@ public class MaterialSizeTests
     {
         string size = MaterialSize.Sentence(160, 405, MercuryMachine.TableXmm, MercuryMachine.TableYmm);
 
-        Assert.Equal("It must be at least 8 inches (203 mm) wide and as deep as the table, measured from the front left corner of the table.", size);
+        Assert.Equal("It must be at least 8 inches (203 mm) wide and 16.1 inches (410 mm) deep (as deep as the table), measured from the front left corner of the table.", size);
     }
 
     [Fact]
