@@ -82,7 +82,7 @@ public class ChrisAsksExperimentsTests
     }
 
     [Fact]
-    public void Experiment_23_waits_for_Chris_and_says_what_is_guessed()
+    public void Experiment_23_waits_for_Chris_and_says_what_is_not_known()
     {
         Experiment e = ExperimentCatalog.Get(23);
         Assert.True(e.OnlyWhenChrisAsks);
@@ -92,11 +92,10 @@ public class ChrisAsksExperimentsTests
 
         string first = e.Steps[0].SetUp[0];
         Assert.Contains("Chris", first);
-        Assert.Contains("old PC", first);
         Assert.StartsWith("Wait", first);
 
         Assert.Contains("0, 11, 22, 33, 44, 55, 66, 77, 88, 99", e.ForChris);
-        Assert.Contains("white = 0 is a guess", e.ForChris);
+        Assert.Contains("None of it has run on the laser", e.ForChris);
         Assert.Contains("inverted", e.ForChris);
         Assert.Contains("ESC %D", e.ForChris);
         Assert.Contains("loupe", e.ForChris);

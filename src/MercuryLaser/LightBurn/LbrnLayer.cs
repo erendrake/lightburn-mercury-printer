@@ -14,7 +14,10 @@ public sealed class LbrnLayer
     public string Mode { get; init; } = "Cut";
 
     /// <summary><see cref="Mode"/>, understood. The one place the file's words are read.</summary>
-    public LayerKind Kind => Mode switch
+    public LayerKind Kind => KindOf(Mode);
+
+    /// <summary>What a layer's type in the file means.</summary>
+    public static LayerKind KindOf(string? mode) => mode switch
     {
         "Cut" => LayerKind.Line,
         "Scan" => LayerKind.Fill,
@@ -47,6 +50,7 @@ public sealed class LbrnLayer
     /// <summary>
     /// Fill line interval in millimetres (LightBurn shows it as Line Interval and as DPI = 25.4 / interval).
     /// LightBurn leaves it out of the file when it is the default, <see cref="DefaultIntervalMm"/>.
+    /// For an Image layer this is 25.4 / its DPI setting.
     /// </summary>
     public double IntervalMm { get; init; } = DefaultIntervalMm;
 
@@ -65,6 +69,21 @@ public sealed class LbrnLayer
     /// <summary>Laser frequency in Hz, only meaningful when <see cref="FrequencyOverridden"/>. LightBurn's default is 20000.</summary>
     public double FrequencyHz { get; init; } = 20000;
 
+    /// <summary>Min Power, percent. Image layers use it for white in Grayscale mode.</summary>
+    public double MinPower { get; init; }
+
+    /// <summary>
+    /// An Image layer's Image Mode as LightBurn stores it (ditherMode): "stucki", "dithered", ...
+    /// Null when the file leaves it out, which LightBurn does for its default.
+    /// </summary>
+    public string? ImageMode { get; init; }
+
     /// <summary>Outlines in workspace millimetres, curves already flattened.</summary>
     public List<Subpath> Paths { get; } = [];
+
+    /// <summary>The pictures on this layer.</summary>
+    public List<LbrnImage> Images { get; } = [];
+
+    /// <summary>True when the layer has anything on it at all.</summary>
+    public bool HasShapes => Paths.Count > 0 || Images.Count > 0;
 }

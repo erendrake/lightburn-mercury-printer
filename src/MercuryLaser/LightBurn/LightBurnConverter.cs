@@ -1,6 +1,7 @@
 using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.Geometry;
+using MercuryLaser.Imaging;
 using MercuryLaser.Machine;
 
 namespace MercuryLaser.LightBurn;
@@ -8,7 +9,8 @@ namespace MercuryLaser.LightBurn;
 /// <summary>
 /// Turns a LightBurn project into a job. Each LightBurn layer becomes a laser pen,
 /// using the layer's own power, speed, pass count and order. Line layers are cut,
-/// Fill layers are engraved. Why each rule is what it is: docs/decisions.md.
+/// Fill layers are engraved, and Image layers' pictures are engraved as dots
+/// or, in Grayscale, as depth. Why each rule is what it is: docs/decisions.md.
 /// </summary>
 public static class LightBurnConverter
 {
@@ -69,9 +71,10 @@ public static class LightBurnConverter
         LightBurnOrigin origin = OriginOf(project);
         List<string> notes = [.. project.Notes];
         List<LbrnLayer> sent = [];
+        Dictionary<LbrnLayer, DitherMethod?> dithers = [];      // null: Grayscale, engraved as depth
         foreach (LbrnLayer layer in project.Layers.OrderBy(l => l.Priority).ThenBy(l => l.Index))
         {
-            if (layer.Paths.Count == 0 || layer.Kind == LayerKind.Tool) continue;
+            if (!layer.HasShapes || layer.Kind == LayerKind.Tool) continue;
             if (!layer.Output)
             {
                 notes.Add($"Layer {layer.Name} has output switched off. Skipped.");
@@ -79,14 +82,24 @@ public static class LightBurnConverter
             }
             if (layer.Kind == LayerKind.Image)
             {
-                notes.Add($"Layer {layer.Name} is an Image layer. Skipped.");
-                continue;
+                if (layer.Images.Count == 0)
+                {
+                    notes.Add($"Layer {layer.Name} is an Image layer with no pictures on it. Skipped.");
+                    continue;
+                }
+                DitherMethod? dither = null;
+                if (!LightBurnImageMode.IsGrayscale(layer))
+                {
+                    dither = LightBurnImageMode.Choose(layer, notes);
+                    if (dither is null) continue;
+                }
+                dithers[layer] = dither;
             }
             sent.Add(layer);
         }
 
         // The resolution has to be known before anything is turned into pixels.
-        List<LbrnLayer> engraved = sent.Where(l => l.IsFill && l.Paths.Any(p => p.Closed)).ToList();
+        List<LbrnLayer> engraved = sent.Where(l => (l.IsFill && l.Paths.Any(p => p.Closed)) || dithers.ContainsKey(l)).ToList();
         ResolutionChoice resolution = LightBurnResolution.Choose(engraved, settings.Dpi);
         notes.AddRange(resolution.Warnings);
         notes.AddRange(LightBurnResolution.PulseNotes(sent));
@@ -95,7 +108,7 @@ public static class LightBurnConverter
         List<PenWork> pens = [];
         foreach (LbrnLayer layer in sent)
         {
-            PenWork pen = PenFor(layer, atDpi, origin, unit, notes);
+            PenWork pen = PenFor(layer, atDpi, origin, unit, notes, dithers.GetValueOrDefault(layer));
             if (pen.HasWork) pens.Add(pen);
         }
 
@@ -110,7 +123,19 @@ public static class LightBurnConverter
             notes.Add("This file was saved with no machine chosen in LightBurn. Its place on the table may be wrong. " +
                       "Choose the laser in LightBurn, check the drawing, and save it again.");
         }
+        if (pens.Any(p => p.Images.Any(image => image.IsDepth)))
+        {
+            notes.Add("This job has a Grayscale picture, where darker parts burn deeper. That has not been tried on the " +
+                      "laser yet, so try it on scrap first.");
+        }
         if (OriginNote(origin) is string originNote) notes.Add(originNote);
+        if (origin != LightBurnOrigin.BottomLeft && pens.Any(p => p.Images.Count > 0))
+        {
+            // Which way up a stored picture goes was seen in a front-left file only (LbrnImage.PixelsToWorkspace).
+            notes.Add($"This file has pictures and was saved with LightBurn's origin at the {CornerName(origin)} corner. " +
+                      "Pictures have only been checked in files saved with the origin at front left, so these may come out " +
+                      "upside down or mirrored. Try it on scrap first.");
+        }
         if (IsNewerThanChecked(project.AppVersion))
         {
             notes.Add($"This file was saved by LightBurn {project.AppVersion}. This program has only been checked with " +
@@ -152,14 +177,18 @@ public static class LightBurnConverter
     /// Converts a point from LightBurn's workspace (millimetres from its origin corner)
     /// to page pixels (from the top-left, Y down).
     /// </summary>
-    public static Point2 ToPagePixels(Point2 mm, LaserSettings settings, LightBurnOrigin origin)
+    public static Point2 ToPagePixels(Point2 mm, LaserSettings settings, LightBurnOrigin origin) =>
+        PageTransform(settings, origin).Apply(mm);
+
+    /// <summary>The same conversion as <see cref="ToPagePixels"/>, as a transform.</summary>
+    public static Affine PageTransform(LaserSettings settings, LightBurnOrigin origin)
     {
         double scale = settings.Dpi / Length.MillimetresPerInch;
         bool fromRight = origin is LightBurnOrigin.BottomRight or LightBurnOrigin.TopRight;
         bool fromBottom = origin is LightBurnOrigin.BottomLeft or LightBurnOrigin.BottomRight;
-        return new Point2(
-            (fromRight ? settings.WorkspaceWidthMm - mm.X : mm.X) * scale,
-            (fromBottom ? settings.WorkspaceHeightMm - mm.Y : mm.Y) * scale);
+        return Affine.ScaleThenMove(
+            fromRight ? -scale : scale, fromBottom ? -scale : scale,
+            fromRight ? settings.WorkspaceWidthMm * scale : 0, fromBottom ? settings.WorkspaceHeightMm * scale : 0);
     }
 
     /// <summary>
@@ -203,8 +232,9 @@ public static class LightBurnConverter
         _ => "front left",
     };
 
+    /// <param name="dither">For an Image layer: how its pictures become dots. Null for depth (Grayscale).</param>
     private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, SpeedUnit unit,
-                                  List<string> notes)
+                                  List<string> notes, DitherMethod? dither)
     {
         const double Top = MercuryMachine.TopSpeedMmPerSecond;
         const double Slowest = MercuryMachine.SlowestSpeedMmPerSecond;
@@ -235,6 +265,12 @@ public static class LightBurnConverter
         List<Point2> ToPixels(Subpath path) =>
             path.Points.Select(p => ToPagePixels(p, settings, origin)).ToList();
 
+        if (layer.Kind != LayerKind.Image && layer.Images.Count > 0)
+        {
+            notes.Add($"Layer {layer.Name} has {layer.Images.Count} picture(s) on it, but it is not an Image layer. " +
+                      "The pictures were skipped.");
+        }
+
         switch (layer.Kind)
         {
             case LayerKind.Line:
@@ -251,10 +287,46 @@ public static class LightBurnConverter
                 if (rings.Count > 0) pen.Fills.Add(new FillRegion(rings, EvenOdd: true));
                 break;
 
+            case LayerKind.Image:
+                AddImages(pen, layer, PageTransform(settings, origin), dither, notes);
+                break;
+
             default:
                 notes.Add($"Layer {layer.Name} has an unknown mode \"{layer.Mode}\". Skipped.");
                 break;
         }
         return pen;
+    }
+
+    /// <summary>Places an Image layer's pictures on the page, with LightBurn's adjustments applied.</summary>
+    private static void AddImages(PenWork pen, LbrnLayer layer, Affine toPage, DitherMethod? dither, List<string> notes)
+    {
+        // Levels are parts of the pen's power, which is Max Power, so white is Min Power as a part of that.
+        double whiteShare = layer.Power > 0 ? Math.Clamp(layer.MinPower / layer.Power, 0, 1) : 0;
+        byte whiteLevel = (byte)Math.Round(whiteShare * MercuryMachine.DeepestLevel);
+
+        if (layer.Paths.Count > 0)
+            notes.Add($"Layer {layer.Name} is an Image layer but also has {layer.Paths.Count} outline(s) on it. Only its pictures were engraved.");
+
+        int flat = 0;
+        foreach (LbrnImage image in layer.Images)
+        {
+            Affine imageToPage = image.PixelsToWorkspace.Then(toPage);
+            if (Math.Abs(imageToPage.M11 * imageToPage.M22 - imageToPage.M12 * imageToPage.M21) < 1e-12)
+            {
+                flat++;
+                continue;
+            }
+            pen.Images.Add(new PlacedImage(image.Adjustments.Apply(image.Pixels), imageToPage, dither) { WhiteLevel = whiteLevel });
+        }
+        if (flat > 0) notes.Add($"Layer {layer.Name}: {flat} picture(s) squashed flat (no width or no height). Skipped.");
+
+        if (layer.Images.Any(i => i.Adjustments.ChangesTones))
+        {
+            notes.Add($"Layer {layer.Name}: a picture has its brightness, contrast or gamma changed in LightBurn. " +
+                      "Laser Send makes the same kind of change, but not exactly the same. Compare the result with LightBurn's preview.");
+        }
+        if (layer.Images.Any(i => i.Adjustments.Enhances))
+            notes.Add($"Layer {layer.Name}: a picture has Enhance turned on in LightBurn. Laser Send does not do that, so it was engraved without it.");
     }
 }

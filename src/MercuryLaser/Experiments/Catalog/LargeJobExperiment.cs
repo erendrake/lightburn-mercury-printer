@@ -72,14 +72,14 @@ public static class LargeJobExperiment
         int length = (pad + stride + pad + 7) / 8 * 8;
         int trailing = length - pad - stride;
 
-        // Zero runs are at most 255 long; every content byte differs from the next, so each is a run.
+        // Zero runs are split at LongestRun; every content byte differs from the next, so each is a run.
         int body = 2 + 2 * Runs(pad) + 2 * stride + 2 * Runs(trailing) + 2;
         long row = $"\x1b*b{body}W".Length + body + $"PR{length * 8},0;".Length;
         long between = "PR0,1;".Length;
         return rows * row + rows / 2 + (rows - 1) * between;            // every second row runs leftward: one more byte for the minus
     }
 
-    private static int Runs(int zeros) => (zeros + 254) / 255;
+    private static int Runs(int zeros) => (zeros + RasterRowEncoder.LongestRun - 1) / RasterRowEncoder.LongestRun;
 
     /// <summary>The width in pixels, whole bytes only, so every byte of a row is pattern.</summary>
     private static int WidthPx(double widthMm, int dpi) => Math.Max(8, WriterJob.Px(widthMm, dpi) / 8 * 8);

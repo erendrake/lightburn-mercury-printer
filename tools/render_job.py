@@ -3,6 +3,8 @@
 
     python tools/render_job.py job.prn             print a summary and the command list
     python tools/render_job.py job.prn out.png     also save a picture (needs Pillow)
+    python tools/render_job.py job.prn out.png 1   the picture at full size (default shrinks by 4),
+                                                   to see engraved pictures' dots
 
 This is the check used throughout the project: build a job, decode it back with
 this independent reader, and look at the picture. It also validates every
@@ -22,9 +24,9 @@ head is. After a shape command the head's position is not known, so the next mov
 must be an absolute PA; a relative move or row before it is counted as bad.
 
 Rows after ESC %D; (3D mode) are gray: one byte per pixel, a level, 0 for no burn.
-Their length and the move after them count pixels, they need not be a multiple of
-8, and a right-to-left row is the bytes in reverse order. That form is a guess
-from the driver's code, so gray rows are counted under "experimental" and drawn
+Their length and the move after them count pixels, and a right-to-left row is the
+bytes in reverse order. The form is the old driver's, from captured jobs, but has
+not run on the laser, so gray rows are counted under "experimental" and drawn
 in shades of gray, darker for a higher level. ESC %A; goes back to 1-bit rows.
 
 Format notes: docs/job-format.md
@@ -139,7 +141,7 @@ def decode(tokens):
                     terminated = True
                     break
                 out += bytes([value]) * count
-            if len(out) != length or not terminated or j != len(body) or (length % 8 and not gray):
+            if len(out) != length or not terminated or j != len(body) or length % 8:
                 bad += 1
             move = tokens[i + 1] if i + 1 < len(tokens) else None
             if not move or move[0] != "CMD" or move[1] != "PR" or not move[2]:
@@ -261,7 +263,7 @@ def main():
     rows, cuts, pen_order, bad, end, experimental = decode(tokens)
     summarize(tokens, rows, cuts, pen_order, bad, end, experimental)
     if len(sys.argv) > 2:
-        render(rows, cuts, experimental["probes"], sys.argv[2])
+        render(rows, cuts, experimental["probes"], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 4)
     else:
         list_commands(tokens)
 

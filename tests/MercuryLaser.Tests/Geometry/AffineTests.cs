@@ -52,4 +52,21 @@ public class AffineTests
     {
         Assert.Throws<InvalidDataException>(() => Affine.Parse("1 0 0 1"));
     }
+
+    [Fact]
+    public void Inverse_undoes_the_transform()
+    {
+        Affine skewed = new(2, 0.5, -1, 3, 10, -4);
+
+        Point2 back = skewed.Inverse().Apply(skewed.Apply(7, -3));
+
+        Assert.Equal(7, back.X, 9);
+        Assert.Equal(-3, back.Y, 9);
+    }
+
+    [Fact]
+    public void A_flat_transform_has_no_inverse()
+    {
+        Assert.Throws<InvalidOperationException>(() => new Affine(1, 2, 2, 4, 0, 0).Inverse());
+    }
 }

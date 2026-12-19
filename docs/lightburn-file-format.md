@@ -87,7 +87,7 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 
 | Item | Meaning | Used as |
 |---|---|---|
-| `type` attribute | `Cut` (Line), `Scan` (Fill), `Offset` (Offset Fill), `Image`, `Tool` | cut / engrave / engrave / skipped / ignored |
+| `type` attribute | `Cut` (Line), `Scan` (Fill), `Offset` (Offset Fill), `Image`, `Tool` | cut / engrave / engrave / engrave as dots or depth (D65) / ignored |
 | `index` | layer number; shapes point at it with `CutIndex` | lookup key |
 | `name` | `C00`, `C02`, or whatever the user typed | pen name in the report |
 | `maxPower` | Max Power, percent | pen power |
@@ -105,9 +105,10 @@ LightBurn writes a setting only when it differs from the default (Chris's
 setting on every layer. The names and defaults for `interval`, `PPI` and
 `frequency` come from public sample files and LightBurn's posted settings
 struct; none of Chris's files has them set yet. Image layers have their own
-`dpi`; Fill layers do not.
+`dpi` (below). LightBurn 0.9.24 writes `dpi` on every layer, so it is only
+read on Image layers.
 
-Not used: `minPower`, scan angle, overscan, kerf, tabs, air assist, and
+Not used: `minPower` (except on a Grayscale layer), scan angle, overscan, kerf, tabs, air assist, and
 everything else. See [decisions.md](decisions.md) D6 to D12, D48 and D50 for why.
 
 **Layer colors.** A layer's color is not stored in the file. LightBurn's palette
@@ -117,9 +118,33 @@ Layers 00, 02 and 03 were checked against LightBurn's own output; the rest are
 from memory of the palette LightBurn publishes and are unverified. LightBurn's
 API can report the real colors (`GET /api/layers`) if this ever needs checking.
 
-Image layers keep their settings in a separate element (`<CutSetting_Img>`). It
-is not read. Images themselves are skipped at the shape level, so nothing is
-lost that we support.
+### Image layers: `<CutSetting_Img>`
+
+Image layers keep their settings in their own element, `<CutSetting_Img
+type="Image">`, with the same kind of children as `<CutSetting>`. It is read
+the same way, plus:
+
+| Item | Meaning | Used as |
+|---|---|---|
+| `ditherMode` | the Image Mode | how the picture becomes dots (table below) |
+| `dpi` | the layer's DPI. Left out at the default (DEgg.lbrn2, 2.2.02, has none); 0.9.24 files write 254 | job DPI with the Fill layers (D50) |
+| `minPower` | Min Power | Grayscale: the power for white |
+
+`ditherMode` values. **[verified]** marks names seen in a real file; the rest
+are LightBurn's menu names in lower case, by the pattern of those two, and a
+name that does not match is skipped with a note naming it.
+
+| Stored | LightBurn shows | Engraved as |
+|---|---|---|
+| `stucki` [verified, 2.2.02] | Stucki | Stucki error diffusion |
+| `dithered` [verified, 0.9.24] | Dither | Floyd-Steinberg (inferred: LightBurn does not say which) |
+| `jarvis` | Jarvis | Jarvis, Judice and Ninke |
+| `atkinson` | Atkinson | Atkinson |
+| `ordered` | Ordered | 8 x 8 Bayer |
+| `threshold` | Threshold | burn below middle gray |
+| `grayscale` | Grayscale | depth: darker burns deeper, 3D mode (job-format.md, section 6) |
+| left out | (LightBurn's default, not known) | Jarvis, with a note |
+| anything else (Newsprint, Halftone, Sketch, ...) | | skipped with a note |
 
 A shape whose `CutIndex` has no `<CutSetting>` in the file is skipped with a
 note. LightBurn itself always writes the layer, so this only happens with
@@ -201,7 +226,35 @@ shapes: its word TEST arrived as plain paths. Check this early; see
 
 ### `Bitmap`
 
-An image. Skipped with a note.
+A picture. From DEgg.lbrn2 (2.2.02) and two 0.9.24 sample files:
+
+```xml
+<Shape Type="Bitmap" CutIndex="0" W="44.856491" H="29.76886" Gamma="1" Contrast="0"
+       Brightness="0" EnhanceAmount="0" EnhanceRadius="0" EnhanceDenoise="0"
+       File="" SourceHash="0" Data="(base64 PNG)">
+    <XForm>0.99998903 0 0 1.0000046 35.565079 23.245018</XForm>
+</Shape>
+```
+
+- `Data` is the picture as a base64 PNG. Seen: 8-bit gray (DEgg, 883 x 586) and
+  8-bit RGBA with see-through background (0.9.24 icons, 96 x 96). `File` is
+  where it came from and is not needed. A picture with no `Data` is skipped
+  with a note. `PngDecoder` reads every PNG kind except interlaced; see-through
+  counts as white.
+- `W`, `H`: size in mm before the transform. The `XForm` can mirror (a 0.9.24
+  file has -0.265781 for x).
+- **Placement [inferred]:** centred on its own origin, like `Rect` and
+  `Ellipse`. No file has shown it either way: LightBurn's thumbnail is cropped
+  to the drawing, and the SVGs exported from it carry no position.
+- **Which way up [verified, one file]:** the first stored row of the PNG is at
+  the low-Y edge. DEgg's stored PNG is upside down compared with LightBurn's own
+  thumbnail of the file, and with the origin at front left Y grows toward the
+  back. Files saved for another corner have not been seen with a picture, so
+  those get a warning.
+- `Gamma`, `Brightness`, `Contrast`: applied with the usual formulas
+  (`ImageAdjustments`), with a note that the match is not exact. `Enhance*`
+  (sharpening) is not done, with a note. A negative-image switch has not been
+  seen in any file yet.
 
 ### Anything else
 
@@ -277,14 +330,18 @@ page_y = (origin on the bottom ? height - y : y) * dpi / 25.4
 Done in `LightBurnConverter.Convert(settings, project, name)`:
 
 1. Layers are ordered by `priority`, then `index`. Layers with no shapes and
-   `Tool` layers are dropped. Output-off and `Image` layers are dropped with a
-   note.
+   `Tool` layers are dropped. Output-off layers, and Image layers whose Image
+   Mode cannot be engraved, are dropped with a note.
 2. Each remaining layer becomes a pen: power = `maxPower` clamped to 0 .. 100,
    speed = `speed` / 1067 x 100 clamped to 0.1 .. 100 (with a note when it
    had to be clamped), passes = `numPasses`.
 3. `Cut` layer: every sub-path is a cut.
 4. `Scan` / `Offset` layer: all closed sub-paths together are one even-odd fill.
    Open sub-paths are skipped with a note.
+5. `Image` layer: each picture is placed with its transform, resampled to the
+   job DPI (averaged when the picture is finer than the job), and dithered into
+   dots by its layer's Image Mode. The dots go out as ordinary engraving, at the
+   layer's Max Power, like a Fill (D65).
 5. Curves were already flattened by the reader at 0.15 mm steps.
 6. The shared back end engraves all fills (in pen order), then makes all cuts
    (in pen order). See [architecture.md](architecture.md).

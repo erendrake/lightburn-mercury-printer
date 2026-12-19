@@ -77,6 +77,47 @@ internal static class LbrnXml
         </CutSetting>
         """;
 
+    /// <summary>
+    /// An Image layer, the way LightBurn 2.2.02 saves one: its own element, CutSetting_Img.
+    /// <paramref name="mode"/> is the Image Mode as stored (ditherMode); null leaves it out.
+    /// <paramref name="dpi"/> is left out when null, as LightBurn does for its default.
+    /// </summary>
+    public static string ImageLayer(int index, string? mode = "stucki", double power = 20, double speed = 100,
+                                    double? dpi = null, int passes = 1, int priority = 0, bool output = true,
+                                    string? name = null, string extra = "") =>
+        $"""
+        <CutSetting_Img type="Image">
+          <index Value="{index}"/>
+          <name Value="{name ?? $"C{index:00}"}"/>
+          <maxPower Value="{N(power)}"/>
+          <maxPower2 Value="{N(power)}"/>
+          <speed Value="{N(speed)}"/>
+          <numPasses Value="{passes}"/>
+          <priority Value="{priority}"/>
+          <doOutput Value="{(output ? 1 : 0)}"/>
+          {(mode is null ? "" : $"<ditherMode Value=\"{mode}\"/>")}
+          {(dpi is double d ? $"<dpi Value=\"{N(d)}\"/>" : "")}
+          {extra}
+        </CutSetting_Img>
+        """;
+
+    /// <summary>
+    /// A picture, as LightBurn stores it: the PNG in Data, its size before the transform in W and H,
+    /// and the Adjust Image settings as attributes. <paramref name="attributes"/> replaces LightBurn's
+    /// default adjustments when given.
+    /// </summary>
+    public static string Bitmap(int layer, byte[] png, double width, double height, string transform = NoTransform,
+                                string? attributes = null) =>
+        $"""
+        <Shape Type="Bitmap" CutIndex="{layer}" W="{N(width)}" H="{N(height)}" {attributes ?? DefaultAdjustments} File="" SourceHash="0" Data="{System.Convert.ToBase64String(png)}">
+          <XForm>{transform}</XForm>
+        </Shape>
+        """;
+
+    /// <summary>What LightBurn writes on a picture nobody has adjusted.</summary>
+    public const string DefaultAdjustments =
+        "Gamma=\"1\" Contrast=\"0\" Brightness=\"0\" EnhanceAmount=\"0\" EnhanceRadius=\"0\" EnhanceDenoise=\"0\"";
+
     /// <summary>A rectangle centred on (centerX, centerY), as LightBurn stores it.</summary>
     public static string Rect(int layer, double width, double height, double centerX, double centerY, double cornerRadius = 0) =>
         $"""

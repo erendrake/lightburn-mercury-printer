@@ -380,9 +380,9 @@ public class StampTests
         Experiment e = ExperimentCatalog.Get(25);
         Assert.Equal(ExperimentGroup.Stamps, e.Group);
         Assert.Equal(2, e.Steps.Count);
-        Assert.Equal(GrayRampExperiment.WaitForCapture, e.Steps[1].SetUp[0]);
-        Assert.Equal(GrayRampExperiment.WaitForCapture, ExperimentCatalog.Get(23).Steps[0].SetUp[0]);
-        Assert.DoesNotContain(GrayRampExperiment.WaitForCapture, e.Steps[0].SetUp);
+        Assert.Equal(GrayRampExperiment.WaitForChris, e.Steps[1].SetUp[0]);
+        Assert.Equal(GrayRampExperiment.WaitForChris, ExperimentCatalog.Get(23).Steps[0].SetUp[0]);
+        Assert.DoesNotContain(GrayRampExperiment.WaitForChris, e.Steps[0].SetUp);
         Assert.Empty(DadText.Problems(e));
         Assert.Empty(JobLimitCheck.Warnings(BuildStep(0), new ExperimentLimits()));
         Assert.Empty(JobLimitCheck.Warnings(BuildStep(1), new ExperimentLimits()));

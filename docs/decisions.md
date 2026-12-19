@@ -61,6 +61,7 @@ Min Power is ignored. The Mercury has one power value per pen.
 ### D9. Line = cut, Fill = engrave, Offset Fill = engrave as normal Fill
 Image layers and images are skipped with a note (photos are out of scope). Tool
 layers are ignored silently, as in LightBurn.
+**Replaced by D65** for images: dithered Image Modes are engraved.
 
 ### D10. Engrave everything first, then cut
 Within each group, layers go in LightBurn's order (priority, then index).
@@ -1049,3 +1050,49 @@ shorter version.
 - **An unknown `sendMethod` is refused when the settings file is read**, not when sending,
   so it also stops a conversion. Rejected: falling back to LPR, which would hide the typo.
 Not verified: the window has been compiled with this, not run.
+
+### D65. LightBurn pictures are engraved as dots, or as depth in Grayscale (dad, Chris)
+Dad wants to engrave pictures (handoff-bitmap-engraving.md). The dithered Image
+Modes need nothing new from the laser: a dithered picture is a 1-bit raster,
+which is what Fill layers already send. So they come first, and Grayscale (gray
+as depth, the old driver's 3D mode) was added on 2026-12-18, after dad's captures
+showed what the old driver sends (job-format.md, section 6).
+- **Reading:** `<CutSetting_Img>` is read as a layer like `<CutSetting>`, plus
+  `ditherMode`, `dpi` and `minPower`. `Bitmap` shapes are read with their PNG,
+  size, transform and adjustments. The PNG decoder is our own (no packages,
+  and System.Drawing is Windows-only while the console runs on the Mac).
+- **Placing:** a picture is centred on its transform like LightBurn's
+  rectangles (inferred), with its first stored row at the low-Y edge (seen in
+  DEgg.lbrn2 against LightBurn's thumbnail). It goes through the same
+  millimetre-to-page transform as every shape. Files saved for a corner other
+  than front left get a warning when they have pictures, until one is seen.
+- **Resampling:** each job pixel is mapped back into the picture. When the
+  picture is finer than the job (DEgg: about 500 pixels per inch, job at 250
+  DPI), up to 4 x 4 samples are averaged, so detail turns into the right gray
+  instead of being picked at random. Coarser pictures are blended between pixels.
+- **Dots:** by the layer's Image Mode, on the job's pixels, as LightBurn does:
+  Threshold, Ordered (8 x 8 Bayer), Dither (taken as Floyd-Steinberg), Jarvis,
+  Stucki, Atkinson. Error diffusion runs back and forth along the rows. Nothing
+  outside the picture is ever burned. The dots go into the pen's engraving
+  bitmap with its fills, at the layer's Max Power.
+- **Resolution:** an Image layer's `dpi` joins the Fill layers' intervals in
+  D50's one-DPI-per-job choice. LightBurn's default, 254, runs at 250.
+- **Grayscale:** black burns at the layer's Max Power, white at Min Power, evenly
+  in between, over the laser's 200 levels. With Min Power 0 this is exactly the
+  old driver's formula. The laser takes one raster mode per job, so in a job with
+  a Grayscale picture the Fill layers and dots go out in 3D mode too, at their
+  pen's full power. Each such job carries a note that it is untried.
+- **Runs of 128:** the captures show the driver never packs more than 128 copies
+  in one pair. We allowed 255, and now split at 128 in every job.
+- **Skipped with a note:** any Image Mode not in the list above (Newsprint, Halftone, Sketch, ...), and
+  pictures on a layer that is not an Image layer. A layer that does not say its
+  mode is engraved with Jarvis and a note, because LightBurn leaves its default
+  out of the file and which mode that is has not been seen.
+- **Adjustments:** Gamma, Brightness and Contrast use the usual formulas, with a
+  note that LightBurn's are not published. Enhance is not done, with a note.
+- **The window's picture of the job** shows a picture as the area it covers, in
+  the layer's color, not its dots. `tools/render_job.py job.prn out.png 1` shows
+  the dots.
+Not verified: nothing here has been engraved on the laser. Checked on a desk:
+DEgg.lbrn2 in all six dot modes and in Grayscale, and two LightBurn 0.9.24 sample files decode with
+`bad 0` and look right, and the right way up against LightBurn's thumbnail.

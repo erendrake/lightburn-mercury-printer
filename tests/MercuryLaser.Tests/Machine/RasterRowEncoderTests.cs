@@ -34,12 +34,12 @@ public class RasterRowEncoderTests
     }
 
     [Fact]
-    public void Encode_splits_runs_longer_than_255()
+    public void Encode_splits_runs_longer_than_128_as_the_old_driver_does()
     {
-        byte[] row = new byte[600];
+        byte[] row = new byte[300];
         Array.Fill(row, (byte)0xAA);
 
-        byte[] expected = Sent("\x1b*b10W", 0x02, 0x58, 255, 0xAA, 255, 0xAA, 90, 0xAA, 0x00, 0x00);
+        byte[] expected = Sent("\x1b*b10W", 0x01, 0x2C, 128, 0xAA, 128, 0xAA, 44, 0xAA, 0x00, 0x00);
 
         Assert.Equal(expected, RasterRowEncoder.Encode(row));
     }

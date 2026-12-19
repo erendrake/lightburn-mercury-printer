@@ -60,10 +60,10 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 
 | Type | Role |
 |---|---|
-| `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula (and a scaled form for experiment 15), and the 3D mode levels (`ShoulderTable`, `GrayLevel`, `GrayTop`, from the driver's code) |
+| `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula (and a scaled form for experiment 15), the 3D mode level (`DepthByte`), and the stamp experiment's shoulder levels (`ShoulderTable`, `GrayLevel`, `GrayTop`, from the driver's code) |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
-| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder`. Experiments only: `EngraveGray` (3D mode rows), `RedefinePens` (settings sent again partway), `Probe` (an HP-GL shape command) |
+| `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder`. `EngraveGray` sends 3D mode rows (Grayscale pictures and two experiments; never in one job with ordinary rows). Experiments only: `RedefinePens` (settings sent again partway), `Probe` (an HP-GL shape command) |
 | `JobOptions` | How a job is written apart from the drawing: the air mask (`RS`), rows in one direction, row step, bottom up, run-up scale, relative start, extra header pens. Every default is the old driver's form, so a default job is unchanged byte for byte. `For(EngraveOrder)` and `With(EngraveOrder)` turn front to back (D60) into `BottomUp`; ordinary jobs set nothing else, only experiments do (job-format.md section 12) |
 | `ShapeProbe` | The HP-GL shape command a probe sends: circle, arcs, rectangles, wedge, curves (experiment 22) |
 | `EngraveOrder` | Back to front (the old driver's way) or front to back (with the airflow, D60) |
@@ -79,13 +79,23 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 | `Subpath` | One outline, flattened to straight segments, open or closed |
 | `MonoBitmap` | A 1-bit picture in the laser's row layout. Finds its inked bands and copies rows out |
 | `RowRange` | A run of whole rows of a bitmap |
-| `GrayBitmap` | One level per pixel, for 3D mode rows (`JobWriter.EngraveGray`, a guessed form) |
+| `GrayBitmap` | One level per pixel, for 3D mode rows (`JobWriter.EngraveGray`). Copies rows out like `MonoBitmap` |
 | `Hatch` | Parallel lines at an angle clipped to a convex outline, zigzagging; angled fill and cross-hatch as line work (experiment 14) |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
 | `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
 | `BoundingBox` | The upright box around some points |
 | `Length` | Millimetres per inch, and millimetres to pixels and back |
+
+### `Imaging`: pictures
+
+| Type | Role |
+|---|---|
+| `PngDecoder` | Reads the PNG LightBurn keeps in a picture into gray. No package: zlib from .NET, every PNG kind but interlaced. Color to gray by Rec. 601 luma, see-through counts as white |
+| `GrayImage` | A picture as one byte of gray per pixel, 0 black |
+| `ImageAdjustments` | LightBurn's Gamma, Brightness and Contrast on a picture, applied with the usual formulas (close, not exact); Enhance is only reported |
+| `DitherMethod` | Threshold, Ordered (Bayer), Floyd-Steinberg, Jarvis, Stucki, Atkinson |
+| `ImageRasterizer` | Draws a placed picture into a `MonoBitmap`: maps each job pixel back into the picture (several samples when the picture is finer), then dithers row by row (serpentine, three rows of error kept). `DrawDepth` fills a `GrayBitmap` instead, for Grayscale |
 
 ### `LightBurn`: reading `.lbrn2`
 
@@ -98,12 +108,14 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 | `LbrnPathParser` | Parses a path's two text lists |
 | `LbrnVertex`, `LbrnPrimitive` | A path point with its handles; a segment joining two points |
 | `LbrnOutlines` | Builds outlines for rectangles, ellipses and curves |
+| `LbrnImage` | One picture: its gray pixels, size, transform and adjustments, and how its pixels map onto the workspace |
+| `LightBurnImageMode` | An Image layer's Image Mode (`ditherMode`) to a `DitherMethod`, Grayscale, or a note saying why the layer is skipped |
 | `LbrnProject`, `LbrnLayer` | The result: layers with settings and outlines, the device name the file was saved for, the page names, which page was read and which was showing at the save, plus notes. The converter refuses only pages stored in a way not seen in a real file |
 | `LayerKind` | What a layer does: Line, Fill, Offset Fill, Image, Tool, or unknown. `LbrnLayer.Kind` is the one place the file's words are understood |
 | `LightBurnOrigin` | The corner LightBurn measures from. `LightBurnConverter.OriginOf` reads it from the file's mirror flags; it is not a setting |
 | `LightBurnPalette` | The fixed color of each LightBurn layer, by layer number |
 | `LightBurnConverter` | Layers to `PenWork`: mode, power, speed, passes, order, and the coordinate flip |
-| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D50) |
+| `LightBurnResolution`, `ResolutionChoice` | The job DPI from the Fill layers' line interval and the Image layers' DPI, and warnings for a DPI the laser lacks, layers that disagree, PPI or frequency switched on (D50) |
 
 Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
@@ -136,14 +148,15 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 
 | Type | Role |
 |---|---|
-| `PenWork` | Everything one pen has to do: fills and cuts in page pixels, with power, speed, passes. Two flags only experiments change: `AirWhileEngraving` (default on) and `KeepEveryPoint` (skip `PathSimplifier`) |
+| `PenWork` | Everything one pen has to do: fills, pictures and cuts in page pixels, with power, speed, passes. Two flags only experiments change: `AirWhileEngraving` (default on) and `KeepEveryPoint` (skip `PathSimplifier`) |
 | `FillRegion` | Outlines filled together, with their fill rule |
-| `JobBuilder` | Validates, checks the table bounds, engraves all fills (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer exactly as given; only when none are passed does the `engraveOrder` setting choose the row order and the order of fills. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared, through `WriterJob`, with every experiment that writes with `JobWriter` directly, except 18, whose job starts wherever the head is, so it has no place on the table to check and no park |
+| `PlacedImage` | A picture to engrave, as dots or depth: its adjusted gray pixels, the transform onto the page, and the dither |
+| `JobBuilder` | Validates, checks the table bounds, engraves all fills and pictures (in pen order, or front first), cuts all paths (inner ones first, flagging outlines cut too early), writes the report, parks the head. Passes `JobOptions` through to the writer exactly as given; only when none are passed does the `engraveOrder` setting choose the row order and the order of fills. Its bed check and park (`Bed`, `CheckOnBed`, `ParkAtPageX`, internal) are shared, through `WriterJob`, with every experiment that writes with `JobWriter` directly, except 18, whose job starts wherever the head is, so it has no place on the table to check and no park |
 | `CutPlanner` | Internal: the order of the cuts (D61), and a note for each outline cut before something inside it |
 | `JobReport` | Internal: the text report, from the pen rows, the placement and the notes |
 | `CutOrder` | How cuts are ordered: as listed, inner first in each layer (LightBurn's default), or inner first across layers |
 | `CutItem` | One placed cut path with its pen and nesting depth |
-| `EngraveArea` | One pen's picture placed on the page, or a band of it when engraving front to back |
+| `EngraveArea` | One pen's bitmap placed on the page (with a level per pixel in 3D mode), or a band of it when engraving front to back |
 | `BedInUse` | Internal: the bed the table check uses, in mm (the Settings bed, never bigger than the table) |
 | `PenPalette` | A color per pen, filled into a picture whose shapes have none (the Experiments window's pictures) |
 | `PenSummary` | One row of the pen list: settings, what it will do, and its color |
@@ -205,7 +218,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `FieldEditGate` | Keeps experiment 25's job in step with its typed fields: no send while a rebuild is due |
 | `StampInput` | The stamp picture and its angle, depth and mirror choice, from the window |
 | `StampArtwork` | Frames stamp text in an oval ring; the default block T for the command line and tests; `Inverted`, `Mirrored`, the size check |
-| `StampShoulder` | Turns a standing picture into 3D mode levels with a sloped shoulder (a guess, job-format.md section 12) |
+| `StampShoulder` | Turns a standing picture into 3D mode levels with a sloped shoulder (our own slope, job-format.md section 12) |
 
 `Experiments/Catalog` holds one static class per experiment (`MaterialSettingsExperiment` 1,
 `FaintestMarkExperiment` 2, `ShowWhereExperiment` 3, `OutlinePowerExperiment` 4,
@@ -219,7 +232,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 an `Experiment` property, plus internal helpers: `ExperimentShapes` (fill squares and
 outlined boxes), `FillSettingsText` and `ChrisAsksText` (shared lines of dad's text),
 `WriterJob` (picture, report, bed check and park for jobs written with `JobWriter`
-directly) and `ProbeShape` (one probe of experiment 22). `GrayRampExperiment.WaitForCapture`
+directly) and `ProbeShape` (one probe of experiment 22). `GrayRampExperiment.WaitForChris`
 is the "wait until Chris has the capture" line that experiments 23 and 25 share.
 
 ### `Calibration`

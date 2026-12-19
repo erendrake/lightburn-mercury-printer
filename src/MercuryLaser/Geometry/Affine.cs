@@ -21,6 +21,20 @@ public readonly record struct Affine(double M11, double M12, double M21, double 
         M21 * outer.M11 + M22 * outer.M21, M21 * outer.M12 + M22 * outer.M22,
         Dx * outer.M11 + Dy * outer.M21 + outer.Dx, Dx * outer.M12 + Dy * outer.M22 + outer.Dy);
 
+    /// <summary>The transform that undoes this one.</summary>
+    /// <exception cref="InvalidOperationException">This transform flattens everything onto a line or a point.</exception>
+    public Affine Inverse()
+    {
+        double determinant = M11 * M22 - M12 * M21;
+        if (Math.Abs(determinant) < 1e-12) throw new InvalidOperationException("This transform cannot be undone: it has no area.");
+        double m11 = M22 / determinant, m12 = -M12 / determinant;
+        double m21 = -M21 / determinant, m22 = M11 / determinant;
+        return new Affine(m11, m12, m21, m22, -(Dx * m11 + Dy * m21), -(Dx * m12 + Dy * m22));
+    }
+
+    /// <summary>Scales by <paramref name="sx"/> and <paramref name="sy"/>, then moves by <paramref name="dx"/>, <paramref name="dy"/>.</summary>
+    public static Affine ScaleThenMove(double sx, double sy, double dx, double dy) => new(sx, 0, 0, sy, dx, dy);
+
     /// <summary>Parses six numbers separated by spaces or commas.</summary>
     public static Affine Parse(string text)
     {
