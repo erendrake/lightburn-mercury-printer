@@ -1114,10 +1114,8 @@ From the experiments run on 2026-12-19 (testing.md, "Results").
   dark line in the same setting just before the power 0 line.
 - **28 engraves one built-in picture as Grayscale and as dots.** The picture is made by
   arithmetic, so a job is the same on every PC.
-- **Leaving a step that was sent asks three questions** (Chris): material, restarted just
-  before or not, what happened. The first results had to be marked "assumed" because nobody
-  had written these down. It asks on the way out, not after Send, because only then has the
-  laser finished. Skip is always there, and nothing is asked twice.
+- **No questions after a step** (Chris). Asking for the material, a restart and the result
+  in the Experiments window was built and taken out again before release.
 - **26 compares 3D levels with ordinary fills** on the same wood.
 - **27 is a 9 x 9 grid of speed against power**, 10 to 90 percent. The filled version uses
   3D mode: 9 speeds are 9 pens and the powers are levels, so it does not need settings

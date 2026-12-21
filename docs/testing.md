@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1331 pass on Chris's Windows PC, 2026-12-20, with D66. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1328 pass on Chris's Windows PC, 2026-12-20, with D66. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -30,7 +30,6 @@ row and add the date.
 | Stamp shoulder (experiment 25, step 2) | **Not run.** Rendered on a desk only | The row form is captured; the slope is ours and wider than the old driver's own (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
 | The window on the send and follow rules from the library (D64) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-18. **Never seen running** | The rules themselves are covered by tests. 74 jobs (the test pattern in several forms, the sample drawings, all the experiments) came out with the same bytes before and after the change |
 | Experiments window (D62) | **Used at dad's** in Laser Send 0.3.1, 2026-12-19: it sent experiments 4, 19, 20 and 23. The version with 26 to 28 opened on Chris's PC in dark mode, 2026-12-20 | See "First look at the Experiments window" below |
-| The questions after a step is sent (`ResultForm`) | Seen on Chris's PC in dark mode, 2026-12-20, opened by a small test program with a made-up send: asked on Next and on closing, saved, and moved on. **Not seen after a real send** | `ExperimentResultLogTests` cover what is kept |
 | Experiment jobs on the laser | **4 (step 1), 19 version 1, 20 and 23 have run** (2026-12-19). The rest, 3 version 2, 19 version 2, 26, 27 and 28 have not. Every step that sends builds at the defaults and decodes with `JobDecoder` (experiment 24 at `heightMm` 10). 3 version 2, 19 version 2, 26, 27 and 28 were also decoded by `tools/render_job.py` with `bad 0` (2026-12-20) | `CatalogTests`, `GridExperimentsTests`; "Results" under Experiments |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
@@ -471,10 +470,6 @@ Seen on Chris's PC in dark mode on 2026-12-20 (experiment 28 step 1 only). Still
   (178 mm) wide ..."). In experiment 25 it grows as longer text is typed.
 - A step that sends nothing: the button reads "Nothing to send for this step"
   and the picture is hidden.
-- After a step is sent, Next, Back, picking another experiment, closing, or sending again
-  first asks three questions: the material, whether the laser was restarted just before, and
-  what happened. Skip saves nothing. Each send is asked about once. The material is offered
-  again next time. Answers go to `results.jsonl` beside the send log, and to `activity.log`.
 - A lowered limit (`"limits": { "maxSpeed": 40 }`): a step above it shows a
   refusal ending "Tell Chris." and Send stays gray.
 - The "For Chris" line shows the numbers in use and marks overrides "(changed

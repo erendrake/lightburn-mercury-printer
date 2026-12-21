@@ -208,7 +208,6 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `ExperimentGroup`, `ExperimentGroupText` | The five groups and their headings |
 | `ExperimentCatalog` | `All`, every experiment in order, `Get(number)`, and the `Retired` numbers |
 | `BlockFont` | The one built-in label font (5 x 7 dots) for experiment 27 |
-| `ExperimentResult`, `RestartAnswer`, `ExperimentResultLog` | What dad said about a step he sent, kept as a JSON line in `results.jsonl` beside the send log and in words in the diary |
 | `TestPicture` | The built-in gray picture for experiment 28 (ball, white-to-black strip, fine lines) |
 | `ExperimentParameter`, `ParameterUnit` | A named number or list with its default, range, count limits and unit |
 | `ExperimentValues` | The numbers one experiment uses: defaults plus valid overrides. `Describe()` marks the changed ones |
@@ -305,8 +304,6 @@ when `--config` names a file.
 - `LaserSend/StampFields`, `LaserSend/StampDrawing`: experiment 25's boxes
   (text, font, angle, depth, mirror) and the drawing of the text with a
   Windows font into a black and white picture, framed by `StampArtwork`.
-- `LaserSend/ResultForm`: the three questions the Experiments window asks about a step that
-  was sent, when dad moves on from it.
 - `LaserSend/SettingsForm`: the Settings page. Address, queue name, LPR or raw,
   a Check connection button, the bed size in inches, Save and Cancel. Saves into `LocalState`. Sizes
   itself to its contents.
