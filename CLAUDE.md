@@ -35,8 +35,8 @@ format, the LightBurn file format, architecture, and testing.
    tools, port forwards, or cloud sync involving it. Remote access goes to the
    64-bit PC only.
 3. **The laser stays stock.** No controller swap, no firmware changes.
-4. **Do not present unverified behavior as verified.** As of the last update to
-   this file, nothing here has run on the real laser. See `docs/testing.md` and
+4. **Do not present unverified behavior as verified.** Some of this
+   has run on the real laser and much has not. See `docs/testing.md` and
    keep its status table current when something gets tested.
 5. Do not commit or push unless asked. **Merging to `main` is releasing** (D63): dad's
    Laser Send installs it by itself. Never merge unless asked.
@@ -216,14 +216,15 @@ by Layer is on), and an outline cut before another layer's lines inside it is
 flagged; not run on the laser.
 The rules for sending and following live in the library (D64), not in the window; the
 window with them has been compiled, not run. An Experiments window (D62) opens from the
-main window: 25 guided experiments for dad, numbers changeable from
+main window: 26 guided experiments for dad (1 to 28; 20 and 23 are retired), numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
-each job before it is sent. It is compiled, not run on Windows, and nothing
-from it has been sent to the laser; its new job forms are guesses, driver
-code or captures, none run (job-format.md section 12). About 1300 unit tests pass under
+each job before it is sent. Experiments 4, 19, 20 and 23 ran on 2026-12-19
+(testing.md, "Results"): settings must go out in full sets of 16 or later jobs are
+off by one until a restart, so `SettingsBlockCheck` refuses anything else (D66); power 0
+may not mean off (3 version 2 tests it, and a power 0 layer gets a warning); 3D mode works, and dad has engraved Grayscale pictures. About 1330 unit tests pass under
 `dotnet test` on a Mac (point it at the test project, since the window only
 builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
-choice and everything after it. Not done yet: the window has not sent to the laser or been seen with
-the origin mark, the bed size, the Page list or the Experiments window, no file saved by dad's LightBurn has been cut,
-a LightBurn text object has not been tried, and no picture has been engraved. See `docs/testing.md`.
+choice and everything after it. Not done yet: the window has not been seen with
+the origin mark, the bed size or the Page list, no file saved by dad's LightBurn has been cut,
+a LightBurn text object has not been tried, and 3 version 2, 19 version 2, 26, 27 and 28 have not run. See `docs/testing.md`.

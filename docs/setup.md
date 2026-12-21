@@ -155,7 +155,7 @@ Comments and trailing commas are allowed. Example, from the design:
   experiment uses its defaults. Numbers that pass but make a job too big for
   the table or for 16 settings give a plain message on that step instead, and
   Send stays off.
-- `mercury experiment <n> [<step>]` writes the jobs as `E<n>S<m>.prn` with the
+- `mercury experiment <n> [<step>]` writes the jobs as `E<n>S<m>.prn` (`E19V2S1.prn` for a version 2) with the
   same file, for `tools/render_job.py`. It never sends.
 
 ## Rules of thumb for drawings
@@ -202,7 +202,7 @@ Comments and trailing commas are allowed. Example, from the design:
 | "This LightBurn file has pages (...) stored in a way Laser Send has not seen before ..." | Rare. Put the work to be sent in a file with a single page. |
 | Amber "Not ready to send. The print server's queue name has not been set yet. Click Settings." | Type the queue name under Settings (print-server.md says where to find it). |
 | The purple origin mark is not in the front left corner | The file was saved while the LightBurn device had its origin in another corner (back left, for a while). The job still matches LightBurn's screen. To move the origin: set it in LightBurn's Device Settings, check the drawing is the right way up, save it again. |
-| "This job has a Grayscale picture ..." | Nobody has run one on the laser yet. Use scrap the first time. |
+| "Layer ... has its power at 0, but the laser may still burn there. ..." | If the layer should not be burned, switch off Output for it in LightBurn and save. |
 | "This file was saved with LightBurn's origin at the front right (or back right) corner. ..." | Laser Send has never been checked with a right-hand origin. Compare the picture of the job with LightBurn's screen before sending, or change the device's origin to front left and save again. |
 | A question box before sending | It lists what is worth a second thought: unsaved changes in LightBurn, the same job sent a moment ago, or a LightBurn machine that does not match. No is the safe answer. |
 | Amber strip above the list | Something in the drawing was skipped or changed. Read it, or the lines marked "Check:" in the details, before sending. |

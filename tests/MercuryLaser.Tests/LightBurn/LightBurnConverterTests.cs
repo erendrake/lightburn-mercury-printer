@@ -305,6 +305,28 @@ public class LightBurnConverterTests
         Assert.Contains("Note: Layer C00 speed 2000 mm/s is faster than the laser's top speed, 1067 mm/s. Used the top speed.", job.Report);
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(0.4, true)]                                             // sent as whole percent, so this is 0 too
+    [InlineData(1, false)]
+    public void A_layer_at_power_0_warns_that_the_laser_may_still_burn(double power, bool warns)
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0, power: power), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Equal(warns ? 0 : 1, JobDecoder.Decode(job.Bytes).Pens[0].PowerPercent);
+        Assert.Equal(warns, job.Warnings.Any(w => w.StartsWith("Layer C00 has its power at 0, but the laser may still burn there.")));
+    }
+
+    [Fact]
+    public void A_power_0_layer_that_sends_nothing_does_not_warn()
+    {
+        LaserJob job = Convert(
+            LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10),
+            LbrnXml.Layer(1, power: 0, output: false, priority: 1), LbrnXml.Square(1, 200, 100, 10));
+
+        Assert.DoesNotContain(job.Warnings, w => w.Contains("power at 0"));
+    }
+
     [Fact]
     public void A_speed_below_the_lasers_slowest_is_used_as_the_slowest_and_reported()
     {

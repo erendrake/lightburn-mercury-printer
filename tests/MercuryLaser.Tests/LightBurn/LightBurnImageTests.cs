@@ -208,9 +208,9 @@ public class LightBurnImageTests
     }
 
     [Fact]
-    public void Grayscale_says_it_has_not_been_tried_on_the_laser()
+    public void Grayscale_has_no_warning_now_that_it_has_been_engraved()
     {
-        Assert.Contains(Convert(BlackPicture("grayscale")).Warnings, w => w.Contains("try it on scrap first"));
+        Assert.DoesNotContain(Convert(BlackPicture("grayscale")).Warnings, w => w.Contains("Grayscale") || w.Contains("scrap"));
     }
 
     [Fact]

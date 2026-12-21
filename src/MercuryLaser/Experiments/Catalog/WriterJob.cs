@@ -38,6 +38,16 @@ internal static class WriterJob
     public static PictureShape Lines(int pen, params IReadOnlyList<Point2>[] outlines) =>
         new(pen, null, Filled: false, EvenOdd: false, outlines);
 
+    /// <summary>One pen's filled box in the picture, in millimetres from the home corner.</summary>
+    public static PictureShape FilledBox(int pen, double leftMm, double topMm, double widthMm, double depthMm) =>
+        new(pen, null, Filled: true, EvenOdd: false,
+        [
+            [
+                new Point2(leftMm, topMm), new Point2(leftMm + widthMm, topMm), new Point2(leftMm + widthMm, topMm + depthMm),
+                new Point2(leftMm, topMm + depthMm), new Point2(leftMm, topMm),
+            ],
+        ]);
+
     /// <summary>A finished job with its picture and a short report, laid out like <see cref="JobBuilder"/>'s.</summary>
     public static LaserJob Make(LaserSettings settings, byte[] bytes, IReadOnlyList<PenSummary> pens,
                                 IReadOnlyList<PictureShape> shapes, string placement, IReadOnlyList<string> notes)

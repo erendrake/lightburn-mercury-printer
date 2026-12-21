@@ -100,16 +100,33 @@ public class EverydayExperimentsTests
     }
 
     [Fact]
-    public void Experiment_3_is_line_work_at_power_0_only()
+    public void Experiment_3_steps_2_and_3_are_line_work_at_power_0_only()
     {
         Experiment e = ShowWhereExperiment.Create();
-        DecodedJob job = JobDecoder.Decode(BuildStep(e, 0).Bytes);
-        Assert.Empty(job.Rows);
-        Assert.NotEmpty(job.Cuts);
-        Assert.Equal(0, job.Pens[0].PowerPercent);
-        Assert.All(job.Cuts, c => Assert.Equal(1, c.Pen));
-        Assert.Contains("faintest-mark test (experiment 2)", string.Join(" ", e.Steps[0].SetUp));
-        Assert.Equal(2, e.Steps.Count);
+        Assert.Equal(3, e.Steps.Count);
+        foreach (int step in new[] { 1, 2 })
+        {
+            DecodedJob job = JobDecoder.Decode(BuildStep(e, step).Bytes);
+            Assert.Empty(job.Rows);
+            Assert.NotEmpty(job.Cuts);
+            Assert.Equal(0, job.Pens[0].PowerPercent);
+            Assert.All(job.Cuts, c => Assert.Equal(1, c.Pen));
+        }
+    }
+
+    [Fact]
+    public void Experiment_3_puts_a_dark_line_in_the_same_setting_just_before_the_power_0_one()
+    {
+        Experiment e = ShowWhereExperiment.Create();
+        DecodedJob dark = JobDecoder.Decode(BuildStep(e, 0).Bytes), zero = JobDecoder.Decode(BuildStep(e, 1).Bytes);
+        Assert.Equal(new PenSetting(100, 40), dark.Pens[0]);
+        Assert.Equal(new PenSetting(100, 0), zero.Pens[0]);
+        Assert.All(dark.Cuts.Concat(zero.Cuts), c => Assert.Equal(1, c.Pen));
+
+        // Side by side, not touching, so a mark from step 2 cannot be mistaken for step 1's.
+        Assert.True(zero.CutPoints(1).Max(p => p.X) < dark.CutPoints(1).Min(p => p.X));
+        Assert.Contains(ChrisAsksText.Restart, e.Steps[0].SetUp);
+        Assert.Contains("Do not switch the laser off", string.Join(" ", e.Steps[1].SetUp));
     }
 
     [Fact]
@@ -117,7 +134,7 @@ public class EverydayExperimentsTests
     {
         Experiment e = ShowWhereExperiment.Create();
         Dictionary<string, IReadOnlyList<double>> overrides = new() { ["widthMm"] = new double[] { 900 } };
-        Assert.Throws<InvalidOperationException>(() => BuildStep(e, 0, overrides));
+        Assert.Throws<InvalidOperationException>(() => BuildStep(e, 2, overrides));
     }
 
     [Theory]
@@ -169,7 +186,7 @@ public class EverydayExperimentsTests
     [Fact]
     public void Experiment_3_rectangle_sits_front_left()
     {
-        DecodedJob job = JobDecoder.Decode(BuildStep(ShowWhereExperiment.Create(), 0).Bytes);
+        DecodedJob job = JobDecoder.Decode(BuildStep(ShowWhereExperiment.Create(), 2).Bytes);
         List<PixelPoint> points = job.CutPoints(1);
         AssertBox(Mm(points.Min(p => p.X) - XOffset), Mm(points.Max(p => p.Y)),
                   Mm(points.Max(p => p.X) - XOffset), Mm(points.Min(p => p.Y)));
@@ -186,11 +203,11 @@ public class EverydayExperimentsTests
     }
 
     [Fact]
-    public void Experiment_3_second_step_says_when_you_are_done()
+    public void Experiment_3_only_goes_on_the_material_after_a_clean_test()
     {
         Experiment e = ShowWhereExperiment.Create();
-        Assert.Contains("you are done", string.Join(" ", e.Steps[1].SetUp));
-        Assert.Contains("Watch the head", string.Join(" ", e.Steps[0].WatchFor));
+        Assert.StartsWith("Only do this if step 2 left no mark.", e.Steps[2].SetUp[0]);
+        Assert.Contains("Do not do step 3", string.Join(" ", e.Steps[1].IfSomethingGoesWrong!));
     }
 
     [Fact]

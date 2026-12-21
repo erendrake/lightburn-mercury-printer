@@ -20,7 +20,7 @@ public static class ExperimentMenu
 
     /// <summary>"8. Does the air turn on?", with "(only when Chris asks)" after it when that applies.</summary>
     public static string Label(Experiment experiment) =>
-        $"{experiment.Number}. {experiment.Title}" + (experiment.OnlyWhenChrisAsks ? " (only when Chris asks)" : "");
+        $"{experiment.Number}. {experiment.Title}" + (experiment.Version > 1 ? $" (version {experiment.Version})" : "") + (experiment.OnlyWhenChrisAsks ? " (only when Chris asks)" : "");
 
     /// <summary>
     /// The entry to select when <paramref name="wanted"/> was asked for. A heading cannot be

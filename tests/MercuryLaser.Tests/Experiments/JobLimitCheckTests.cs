@@ -85,28 +85,6 @@ public sealed class JobLimitCheckTests
 
     private static readonly PenSetting Gentle = new(100, 10);
 
-    private static LaserJob SeventeenthPen(bool select)
-    {
-        JobWriter writer = new(500, "T", [Gentle], new JobOptions { ExtraHeaderPens = [new PenSetting(950, 90)] });
-        if (select) writer.CutPath(17, Square);
-        writer.CutPath(1, Square);
-        return new LaserJob(writer.Finish(null), "");
-    }
-
-    [Fact]
-    public void A_selected_17th_pen_over_the_limit_is_named()
-    {
-        Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json.",
-                      "This step runs at power 90, above the limit of 50 in experiments.json."],
-            JobLimitCheck.Warnings(SeventeenthPen(select: true), new ExperimentLimits(MaxPower: 50)));
-    }
-
-    [Fact]
-    public void An_unselected_17th_pen_over_the_limit_is_ignored()
-    {
-        Assert.Empty(JobLimitCheck.Warnings(SeventeenthPen(select: false), new ExperimentLimits(MaxPower: 50)));
-    }
-
     private static LaserJob Redefined(IReadOnlyList<PenSetting> pairs)
     {
         JobWriter writer = new(500, "T", [Gentle]);
@@ -117,11 +95,11 @@ public sealed class JobLimitCheckTests
     }
 
     [Fact]
-    public void One_pair_sent_again_over_the_limit_is_named()
+    public void A_set_sent_again_over_the_limit_is_named()
     {
         Assert.Equal(["This step runs at speed 95, above the limit of 90 in experiments.json.",
                       "This step runs at power 90, above the limit of 50 in experiments.json."],
-            JobLimitCheck.Warnings(Redefined([new PenSetting(950, 90)]), new ExperimentLimits(MaxPower: 50)));
+            JobLimitCheck.Warnings(Redefined([new PenSetting(950, 90), .. Enumerable.Repeat(Gentle, 15)]), new ExperimentLimits(MaxPower: 50)));
     }
 
     [Fact]
@@ -190,7 +168,7 @@ public sealed class JobLimitCheckTests
     [Fact]
     public void A_negative_air_mask_still_ends_the_header()
     {
-        LaserJob job = CutWith([Gentle], 1, new JobOptions { AirMask = -1 }, [new PenSetting(950, 90)]);
+        LaserJob job = CutWith([Gentle], 1, new JobOptions { AirMask = -1 }, [new PenSetting(950, 90), .. Enumerable.Repeat(Gentle, 15)]);
 
         Assert.Contains(Speed95, JobLimitCheck.Warnings(job, new ExperimentLimits()));
     }
@@ -214,7 +192,7 @@ public sealed class JobLimitCheckTests
     [Fact]
     public void A_negative_pair_sent_again_is_named()
     {
-        LaserJob job = CutWith([Gentle], 1, sentAgain: [new PenSetting(-5, 10)]);
+        LaserJob job = CutWith([Gentle], 1, sentAgain: [new PenSetting(-5, 10), .. Enumerable.Repeat(Gentle, 15)]);
 
         Assert.Equal([Unreadable], JobLimitCheck.Warnings(job, new ExperimentLimits()));
     }

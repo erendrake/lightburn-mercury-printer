@@ -109,7 +109,14 @@ public static class LightBurnConverter
         foreach (LbrnLayer layer in sent)
         {
             PenWork pen = PenFor(layer, atDpi, origin, unit, notes, dithers.GetValueOrDefault(layer));
-            if (pen.HasWork) pens.Add(pen);
+            if (!pen.HasWork) continue;
+            pens.Add(pen);
+            if (PenSetting.FromPercent(pen.Speed, pen.Power).PowerPercent == 0)
+            {
+                // Two runs on 2026-12-19 fit the laser keeping its last power when it is sent 0 (docs/testing.md).
+                notes.Add($"Layer {layer.Name} has its power at 0, but the laser may still burn there. " +
+                          "If it should not be burned, switch off Output for that layer in LightBurn and save.");
+            }
         }
 
         if (pages is not null && pens.Count == 0)
@@ -122,11 +129,6 @@ public static class LightBurnConverter
         {
             notes.Add("This file was saved with no machine chosen in LightBurn. Its place on the table may be wrong. " +
                       "Choose the laser in LightBurn, check the drawing, and save it again.");
-        }
-        if (pens.Any(p => p.Images.Any(image => image.IsDepth)))
-        {
-            notes.Add("This job has a Grayscale picture, where darker parts burn deeper. That has not been tried on the " +
-                      "laser yet, so try it on scrap first.");
         }
         if (OriginNote(origin) is string originNote) notes.Add(originNote);
         if (origin != LightBurnOrigin.BottomLeft && pens.Any(p => p.Images.Count > 0))

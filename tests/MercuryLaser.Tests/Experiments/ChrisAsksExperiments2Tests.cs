@@ -9,7 +9,7 @@ using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Experiments;
 
-/// <summary>Experiments 18 to 22 and 24: the only-when-Chris-asks forms, read back with JobDecoder.</summary>
+/// <summary>Experiments 18, 19, 21, 22 and 24: the only-when-Chris-asks forms, read back with JobDecoder.</summary>
 public class ChrisAsksExperiments2Tests
 {
     private const string Untried = FillSettingsText.UntriedText;
@@ -18,7 +18,7 @@ public class ChrisAsksExperiments2Tests
 
     private static Experiment[] All() =>
     [
-        RelativeStartExperiment.Create(), PenChangeExperiment.Create(), SeventeenthPenExperiment.Create(),
+        RelativeStartExperiment.Create(), PenChangeExperiment.Create(),
         MemoryExperiment.Create(), ShapesExperiment.Create(), LargeJobExperiment.Create(),
     ];
 
@@ -50,7 +50,6 @@ public class ChrisAsksExperiments2Tests
     [InlineData(18, 0)]
     [InlineData(19, 0)]
     [InlineData(19, 1)]
-    [InlineData(20, 0)]
     [InlineData(21, 0)]
     [InlineData(22, 0)]
     [InlineData(24, 0)]
@@ -150,20 +149,33 @@ public class ChrisAsksExperiments2Tests
     // ---- 19 ----
 
     [Fact]
-    public void Experiment_19_step_1_sends_one_pair_between_two_squares()
+    public void Experiment_19_is_version_2_everywhere_it_is_named()
+    {
+        Experiment experiment = PenChangeExperiment.Create();
+        Assert.Equal("Experiment 19, version 2", experiment.Name);
+        Assert.Equal("EXPERIMENT 19, VERSION 2  -  STEP 1 OF 2", StepSheet.Heading(experiment, 0));
+        Assert.Contains("(version 2)", ExperimentMenu.Label(experiment));
+        Assert.Equal("E19V2S1SamePen", Decode(experiment, 0).Name);
+        Assert.Equal("E19V2S2NextPen", Decode(experiment, 1).Name);
+        Assert.All(experiment.Steps, step => Assert.Contains(step.SetUp, line => line.StartsWith("Switch the laser off")));
+    }
+
+    [Fact]
+    public void Experiment_19_step_1_sends_all_16_between_two_squares_of_the_same_pen()
     {
         DecodedJob job = Decode(PenChangeExperiment.Create(), 0);
-        Assert.Equal(16, job.Pens.Count);
         Assert.Equal(new PenSetting(100, 10), job.Pens[0]);
         List<PenSetting> sent = Assert.Single(job.Redefinitions);
-        Assert.Equal(new[] { new PenSetting(100, 90) }, sent);
-        Assert.Equal(new[] { 1, 1, 1 }, job.PenSelections);   // the start selects twice, then again after the pair
+        Assert.Equal(16, sent.Count);
+        Assert.Equal(new PenSetting(100, 90), sent[0]);
+        Assert.Equal(job.Pens.Skip(1), sent.Skip(1));
+        Assert.Equal(new[] { 1, 1, 1 }, job.PenSelections);   // the start selects twice, then again after the block
         Assert.Equal(8, job.CutsFor(1).Count());
 
-        // Square A, then the pair, then square B, to the right of A.
-        int pair = job.Commands.IndexOf("FS90");
-        Assert.Equal(4, job.Commands.Take(pair).Count(c => c.StartsWith("PD")));
-        Assert.Equal(4, job.Commands.Skip(pair).Count(c => c.StartsWith("PD")));
+        // Square A, then the block, then square B, to the right of A.
+        int block = job.Commands.IndexOf("FS90");
+        Assert.Equal(4, job.Commands.Take(block).Count(c => c.StartsWith("PD")));
+        Assert.Equal(4, job.Commands.Skip(block).Count(c => c.StartsWith("PD")));
         Assert.True(job.Cuts[4].From.X > job.Cuts.Take(4).Max(c => c.To.X));
     }
 
@@ -182,21 +194,6 @@ public class ChrisAsksExperiments2Tests
         Assert.Equal(4, job.CutsFor(1).Count());
         Assert.Equal(4, job.CutsFor(2).Count());
         Assert.True(job.Commands.IndexOf("SP2") > job.Commands.IndexOf("FS90"));
-    }
-
-    // ---- 20 ----
-
-    [Fact]
-    public void Experiment_20_has_17_pairs_and_uses_the_17th_first()
-    {
-        DecodedJob job = Decode(SeventeenthPenExperiment.Create(), 0);
-        Assert.Equal(17, job.Pens.Count);
-        Assert.All(job.Pens.Take(16), p => Assert.Equal(new PenSetting(100, 10), p));
-        Assert.Equal(new PenSetting(100, 90), job.Pens[16]);
-        Assert.Empty(job.Redefinitions);
-        Assert.Equal(new[] { 17, 17, 1 }, job.PenSelections); // the start selects twice
-        Assert.Equal(4, job.CutsFor(17).Count());
-        Assert.Equal(4, job.CutsFor(1).Count());
     }
 
     // ---- 21 ----
@@ -413,7 +410,7 @@ public class ChrisAsksExperiments2Tests
 
     public static TheoryData<int, int> TableSteps() => new()
     {
-        { 19, 0 }, { 19, 1 }, { 20, 0 }, { 21, 0 }, { 21, 1 }, { 22, 0 }, { 22, 7 }, { 24, 0 },
+        { 19, 0 }, { 19, 1 }, { 21, 0 }, { 21, 1 }, { 22, 0 }, { 22, 7 }, { 24, 0 },
     };
 
     [Theory]
@@ -427,11 +424,11 @@ public class ChrisAsksExperiments2Tests
         Assert.Equal(OffTable, error.Message);
     }
 
-    public static TheoryData<int, int> WriterSteps() => new() { { 23, 0 }, { 25, 0 }, { 25, 1 } };
+    public static TheoryData<int, int> WriterSteps() => new() { { 25, 0 }, { 25, 1 } };
 
     [Theory]
     [MemberData(nameof(WriterSteps))]
-    public void Gray_ramp_and_stamp_use_the_shared_table_check(int number, int step)
+    public void The_stamp_uses_the_shared_table_check(int number, int step)
     {
         Experiment experiment = ExperimentCatalog.Get(number);
         LaserSettings small = new() { WorkspaceWidthMm = 150, WorkspaceHeightMm = 30 };
@@ -444,7 +441,6 @@ public class ChrisAsksExperiments2Tests
     [Theory]
     [InlineData(19, 0)]
     [InlineData(19, 1)]
-    [InlineData(20, 0)]
     public void A_lower_power_limit_catches_the_high_setting(int number, int step)
     {
         Experiment experiment = All().Single(e => e.Number == number);

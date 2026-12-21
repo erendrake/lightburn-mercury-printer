@@ -1,10 +1,19 @@
 namespace MercuryLaser.Experiments.Catalog;
 
-/// <summary>Lines the only-when-Chris-asks experiments (9, 10, 18 to 22 and 24) share, so they read the same way.</summary>
+/// <summary>Lines the only-when-Chris-asks experiments (9, 10, 18, 19, 21, 22, 24 and 26) share, so they read the same way.</summary>
 internal static class ChrisAsksText
 {
     /// <summary>The first setup line of each of these experiments.</summary>
     public const string OnlyWhenAsked = "Only do this when Chris asks you to.";
+
+    /// <summary>The first setup line of a step that waits until Chris has said to go ahead.</summary>
+    public const string WaitForChris = "Wait until Chris says to go ahead. Do not run this before then.";
+
+    /// <summary>
+    /// The restart that puts the laser's 16 settings back in place, for a step whose answer
+    /// would be spoiled if an earlier job had left them one off (experiment 20's lesson).
+    /// </summary>
+    public const string Restart = "Switch the laser off, wait 30 seconds, and switch it back on. Wait until it is ready.";
 
     /// <summary>The material line for the cardboard experiments.</summary>
     public const string Cardboard = "A piece of cardboard, flat and held down";

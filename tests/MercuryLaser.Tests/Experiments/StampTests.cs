@@ -375,14 +375,13 @@ public class StampTests
     }
 
     [Fact]
-    public void Step_2_waits_for_the_same_go_ahead_as_experiment_23()
+    public void Step_2_waits_for_Chris_to_say_go_ahead()
     {
         Experiment e = ExperimentCatalog.Get(25);
         Assert.Equal(ExperimentGroup.Stamps, e.Group);
         Assert.Equal(2, e.Steps.Count);
-        Assert.Equal(GrayRampExperiment.WaitForChris, e.Steps[1].SetUp[0]);
-        Assert.Equal(GrayRampExperiment.WaitForChris, ExperimentCatalog.Get(23).Steps[0].SetUp[0]);
-        Assert.DoesNotContain(GrayRampExperiment.WaitForChris, e.Steps[0].SetUp);
+        Assert.Equal(ChrisAsksText.WaitForChris, e.Steps[1].SetUp[0]);
+        Assert.DoesNotContain(ChrisAsksText.WaitForChris, e.Steps[0].SetUp);
         Assert.Empty(DadText.Problems(e));
         Assert.Empty(JobLimitCheck.Warnings(BuildStep(0), new ExperimentLimits()));
         Assert.Empty(JobLimitCheck.Warnings(BuildStep(1), new ExperimentLimits()));

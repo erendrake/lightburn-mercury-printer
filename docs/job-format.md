@@ -61,6 +61,13 @@ ESC%NUntitled-1 ESC IN; VS500;FS50; (x16) RS65535;PIAuto;IP0,0,2032,2032;SC0,500
 - `VS` = speed, `FS` = power. Driver UI speed 50.0 gives `VS500`, power 50 gives
   `FS50`, so speed is in 0.1% steps and power in whole percent. [verified for the
   default values only]
+- **Always send pairs in full sets of 16.** On 2026-12-19 a job with 17 pairs, and later one
+  with a single extra pair partway, were each followed by a job whose settings came out one
+  place late. It looks as if the laser fills its 16 places in a ring and carries on from where
+  it stopped, even in the next job, until it is switched off. [inferred from burns] That a pair
+  sent partway applies from the next cut is [seen on the laser]. `SettingsBlockCheck` refuses
+  any other job at Send.
+- `FS0` may leave a place's old power as it was. [inferred, not tested; testing.md, "Results"]
 - `RS65535` with default settings. It is the sum of `2^(pen-1)` over the pens with
   "air while engraving" on [code, from the driver's header writer at 0x410c5f].
   Ours writes it from `PenWork.AirWhileEngraving` (default all on). Whether the
@@ -291,7 +298,7 @@ drawing:
 | Several engrave pens | `SP<n>;` between rows, one pen's area after another | driver code. Ran on the laser 2026-12-08: 6 and then 15 engrave pens in one job, and the squares differed |
 | Passes on engraving | the same area is sent again, row by row | our choice. Not run on the laser |
 | Rows from the front edge back (`frontToBack`) | `PR0,-1;` between rows; areas of all pens sorted front edge first, each one finished before the next | our choice (D60). Not run on the laser |
-| A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code. Not run on the laser |
+| A cut-only job | section 7, second form. Note it selects the first pen twice. | driver code. Ran on the laser 2026-12-19 |
 | Pen settings other than speed 50, power 50 | `VS` = speed x 10, `FS` = power | driver UI defaults only. Ran on the laser 2026-12-08 with speeds 1 to 100 and powers 10 to 100: harder settings burned harder. That the units are exactly 0.1% and 1% is not measured |
 
 ## 11. Still open
@@ -305,10 +312,10 @@ drawing:
 3. `VS` / `FS` values other than the defaults: they work (item 2). Whether the
    units are exactly 0.1% and 1% has not been measured.
 4. Whether the laser obeys `RS` (the mask is known from the driver code; experiment 7 tests it).
-5. The vector-only start sequence (section 7, second form).
+5. Answered 2026-12-19: the vector-only start sequence (section 7, second form) runs.
 6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
 7. DPIs other than 500.
-8. 3D mode on the laser: whether it is accepted, whether the bytes are absolute
+8. 3D mode on the laser: it is accepted (2026-12-19). Open: whether the bytes are absolute
    or relative to `FS`, and how deep a level burns.
 9. Whether one job can switch between `ESC %A;` and `ESC %D;`. We never do.
 
@@ -343,7 +350,7 @@ straight after a row belongs to the row, and every other relative move is travel
 
 ### Probe forms
 
-Forms for the "only when Chris asks" experiments (18 to 22): commands the old
+Forms for the "only when Chris asks" experiments (18, 19 and 22): commands the old
 driver never sends, or a start the bed check cannot protect. Like the row forms,
 each is off unless asked for, so a default job is unchanged. Every coordinate is
 in pixels at the job DPI, machine X as usual unless the job starts relative.
@@ -351,8 +358,8 @@ in pixels at the job DPI, machine X as usual unless the job starts relative.
 | Form | How it is asked for | What it writes | Marker |
 |---|---|---|---|
 | Relative start | `JobOptions.RelativeStart` | Line work only. The cut-only start of section 7 with `PU;PR<x>,<y>;` in place of `PU;PA<X>,<Y>;`, so `PU;PR<x>,<y>;SP<pen>;ESC %E;SP<pen>;PR;` after the usual `ESC *t...` setup. x, y are the page position measured from wherever the head is, with no machine X offset. No end-of-job park (`PU;PG;`), since where the top of the table is, relative to the head, is not known. Fill work, a park, and shape probes are refused. Whether the laser homes before the job, wiping out the start, is the main unknown. Only `PU;PR%d,%d;` itself is in the driver for this start, and "no machine X offset" is attested only for the raster form (`PR<x-1>,<y>`); the device setup and `SP;ESC %E;SP;PR;` around it, and its arguments carrying no offset, are inferred from the absolute cut-only form. | [code: the driver's start switch at `0x41109f` and the cut-only pair `PU;PA%d,%d;` / `PU;PR%d,%d;` at `0x4114bd` / `0x411473`; the surrounding bytes inferred] [not run] |
-| A 17th pen | `JobOptions.ExtraHeaderPens` | Extra `VS<speed>;FS<power>;` pairs straight after the usual 16, before `RS`. With one extra pair `SP17;` is accepted; without it, pen 17 is refused. The driver's `PENMAX` is 16 everywhere. | [guess] [not run] |
-| Settings sent again partway | `JobWriter.RedefinePens` | In the line part only: `PU;` then one `VS;FS;` pair or a full block of 16. The next cut or probe sends `SP<pen>;` again, even for the pen already selected. The driver only writes pairs in the header. Not `ESC IN;`, which starts a job. | [guess] [not run] |
+| ~~A 17th pen~~ | removed | Tried on 2026-12-19: a 17th pair in the header gives no 17th pen. It seems to overwrite pen 1 and move the next job's settings (section 3). | [run on the laser] |
+| Settings sent again partway | `JobWriter.RedefinePens` | In the line part only: `PU;` then all 16 `VS;FS;` pairs, never fewer. The next cut or probe sends `SP<pen>;` again, even for the pen already selected. The driver only writes pairs in the header. Not `ESC IN;`, which starts a job. | [run on the laser with one pair: it applied from the next cut] [a full 16: open, experiment 19 version 2] |
 | Shape probes | `JobWriter.Probe` | Travel there with the laser off (`PR;PU<dx>,<dy>;`), `SP<pen>;` if the pen changes, then one shape, size r: `PD;CI<r>;` (circle round the head), `PD;AA<X+r>,<Y>,90;` (quarter arc, absolute centre), `PD;AR<r>,0,90;` (the same arc, centre measured from the head), `EA<X+r>,<Y+r>;` and `ER<r>,<r>;` (square outlines, no `PD` first), `PD;EW<r>,0,90;` (quarter wedge), `PD;BZ<X>,<Y-k>,<X+r-k>,<Y-r>,<X+r>,<Y-r>;` and `PD;BR0,-k,r-k,-r,r,-r;` (a quarter circle as one cubic curve, k = round(0.5523 r)). Then `PU;PA<X>,<Y>;PR;`: where the laser leaves the head after a shape is not known (HP-GL's `CI` returns to the centre, the arcs do not), so the head goes back to the start with an absolute move and relative moves resume. That return is itself unseen: in the capture and in the driver's cut-only start, `PA` only comes before `ESC %E`. If the laser ignores it, everything after the probe, the park included, is offset by wherever the shape left the head. Each shape stays within r of the start on each axis if drawn as HP-GL defines (the square corners and arc ends are r x 1.41 away); an arc drawn wrong can reach 2r to the right. The Mercury's command table in the driver has none of these. | [guess] [not run] |
 
 After a probe, both decoders need a `PA` before the next relative move or row
@@ -367,9 +374,9 @@ header pair in `DecodedJob.Pens`.
 
 ### Gray rows (3D mode)
 
-Experiments 23 (a gray ramp) and 25 (the stamp) send these with
+Experiments 23 (a gray ramp, now retired), 25 (the stamp), 26 and 27 (step 1) send these with
 `JobWriter.EngraveGray`, as Grayscale pictures do. The form is the old driver's, from
-captured jobs: section 6, "3D and stamp mode". It has not run on the laser. What is
+captured jobs: section 6, "3D and stamp mode". It ran once, on pine, on 2026-12-19 (experiment 23). What is
 ours on top of it:
 
 | Part | What we write | Marker |

@@ -3,7 +3,7 @@ namespace MercuryLaser.Geometry;
 /// <summary>
 /// A picture with one byte per pixel: the level the laser is sent in 3D (stamp) mode.
 /// 0 is no burn, the same as a blank pixel in a <see cref="MonoBitmap"/>: the old driver
-/// sends 0 for white. Not tried on the laser.
+/// sends 0 for white.
 /// </summary>
 public sealed class GrayBitmap(int width, int height)
 {
@@ -18,6 +18,15 @@ public sealed class GrayBitmap(int width, int height)
     {
         get => _levels[Index(x, y)];
         set => _levels[Index(x, y)] = value;
+    }
+
+    /// <summary>Sets a box of pixels to one level, up to but not including <paramref name="right"/> and <paramref name="bottom"/>.</summary>
+    public void Fill(int left, int top, int right, int bottom, byte level)
+    {
+        for (int y = top; y < bottom; y++)
+        {
+            for (int x = left; x < right; x++) this[x, y] = level;
+        }
     }
 
     /// <summary>One row, left to right, one byte per pixel.</summary>
