@@ -155,7 +155,9 @@ public sealed class ExperimentOverrides
             Experiment? experiment = catalog.FirstOrDefault(e => e.Number == number);
             if (experiment is null)
             {
-                problems.Add($"{FileName} mentions experiment {number}, but there is no experiment {number}.");
+                problems.Add(ExperimentCatalog.Retired.Contains(number)
+                    ? $"{FileName} mentions experiment {number}, which is finished and has been taken out."
+                    : $"{FileName} mentions experiment {number}, but there is no experiment {number}.");
                 continue;
             }
 

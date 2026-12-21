@@ -169,14 +169,16 @@ public sealed class JobWriter
 
     /// <summary>
     /// Send pen settings again partway through the line part of the job: <c>PU;</c> then
-    /// one <c>VS;FS;</c> pair, or a full block of 16. The driver only ever writes them in
-    /// the header, so whether the laser takes them is a guess. The next cut or probe
-    /// selects its pen again, even the same one, so the new settings have a chance to apply.
+    /// all 16 <c>VS;FS;</c> pairs. The driver only ever writes them in the header, but the
+    /// laser took a pair sent this way on 2026-12-19 and used it from the next cut. Always 16,
+    /// never fewer: a lone pair seems to leave every later job's settings one place off
+    /// (<see cref="SettingsBlockCheck"/>). The next cut or probe selects its pen again, even
+    /// the same one, so the new settings apply.
     /// </summary>
     public void RedefinePens(IReadOnlyList<PenSetting> pairs)
     {
-        if (pairs.Count is not (1 or MercuryMachine.Pens))
-            throw new ArgumentException($"Send one pair or {MercuryMachine.Pens}; {pairs.Count} requested.", nameof(pairs));
+        if (pairs.Count != MercuryMachine.Pens)
+            throw new ArgumentException($"Send all {MercuryMachine.Pens} pairs; {pairs.Count} requested.", nameof(pairs));
         if (!_vectorStarted)
             throw new InvalidOperationException("Pen settings can only be sent again after the line work has started.");
 
@@ -260,8 +262,6 @@ public sealed class JobWriter
             PenSetting pen = i < _pens.Count ? _pens[i] : PenSetting.Unused;
             Ascii(Invariant($"VS{pen.SpeedTenths};FS{pen.PowerPercent};"));
         }
-        foreach (PenSetting extra in _options.ExtraHeaderPens)
-            Ascii(Invariant($"VS{extra.SpeedTenths};FS{extra.PowerPercent};"));
         Ascii(Invariant($"RS{_options.AirMask};PIAuto;IP0,0,2032,2032;SC0,{_dpi},0,{_dpi};"));
     }
 
@@ -315,15 +315,14 @@ public sealed class JobWriter
     }
 
     private PenSetting SettingFor(int pen) =>
-        pen >= 1 && pen <= _pens.Count ? _pens[pen - 1]
-        : pen > MercuryMachine.Pens && pen <= MercuryMachine.Pens + _options.ExtraHeaderPens.Count
-            ? _options.ExtraHeaderPens[pen - MercuryMachine.Pens - 1]
+        pen >= 1 && pen <= _pens.Count
+            ? _pens[pen - 1]
             : throw new ArgumentOutOfRangeException(nameof(pen), $"Pen {pen} has no settings in this job.");
 
-    /// <summary>Pens past 16 exist only when the header has extra pairs for them.</summary>
+    /// <summary>The laser has 16 pens. A 17th was tried on it and does not exist (experiment 20).</summary>
     private void CheckPenNumber(int pen)
     {
-        if (pen > MercuryMachine.Pens + _options.ExtraHeaderPens.Count)
+        if (pen > MercuryMachine.Pens)
             throw new ArgumentOutOfRangeException(nameof(pen), $"Pen {pen} has no settings in this job.");
     }
 

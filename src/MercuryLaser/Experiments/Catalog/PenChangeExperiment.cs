@@ -5,7 +5,7 @@ using MercuryLaser.Machine;
 
 namespace MercuryLaser.Experiments.Catalog;
 
-/// <summary>Experiment 19: settings sent again partway through a job, one pair and then a full block of 16.</summary>
+/// <summary>Experiment 19: settings sent again partway through a job, always as a full block of 16.</summary>
 public static class PenChangeExperiment
 {
     private const double SquareMm = 20;
@@ -21,11 +21,13 @@ public static class PenChangeExperiment
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         19, ExperimentGroup.OnlyWhenChrisAsks, "Can a setting change partway through a job?",
-        "Settings sent again partway through the line work (JobWriter.RedefinePens): PU; then VS;FS; pairs, which the driver only ever writes in the header. " +
-        "Step 1: square A on pen 1 at lowPower, then one pair at highPower, then square B on pen 1 (SP1 sent again). " +
-        "Step 2: square A on pen 1, then a full block of 16 with pen 2 at highPower (the rest as in the header), then square C on pen 2, " +
-        "whose header setting is lowPower. B or C darker than A means that form works, and the 16-setting limit could go. " +
-        "The same darkness means the laser ignores it. Which pen a single pair sets is not known; here it can only be pen 1.",
+        "Version 2, after the runs of 2026-12-19. Version 1's step 1 sent one lone VS;FS; pair partway: it worked, but it seems to have moved " +
+        "every later pen one place along, so its step 2 came out reversed. Both steps now send all 16 pairs partway " +
+        "through the line work (JobWriter.RedefinePens: PU; then the pairs), and both start from a restart. " +
+        "Step 1: square A on pen 1 at lowPower, a block with pen 1 at highPower, then square B on pen 1. " +
+        "Step 2: square A on pen 1, a block with pen 2 at highPower, then square C on pen 2, whose header setting is lowPower. " +
+        "Every other pen is as in the header. Faint then dark on both means blocks of 16 work, and a job could have more than 16 line settings. " +
+        "Dark then faint means the places are off again: restart, then run experiment 4 step 1 as a check.",
         true,
         [
             new ExperimentParameter("lowPower", "Power of the first square, and of the header settings", ParameterUnit.Power, [10], 1, 100),
@@ -34,10 +36,11 @@ public static class PenChangeExperiment
         ],
         [
             new ExperimentStep(
-                "One setting changed partway",
+                "The same setting changed partway",
                 ChrisAsksText.Cardboard,
                 [
                     ChrisAsksText.OnlyWhenAsked,
+                    ChrisAsksText.Restart,
                     FillSettingsText.UntriedText,
                     "Put a piece of cardboard on the table at the front left.",
                     ChrisAsksText.Number(1, "cardboard"),
@@ -45,11 +48,12 @@ public static class PenChangeExperiment
                 WatchFor,
                 context => Build(context, 1),
                 [ChrisAsksText.PanelError, ChrisAsksText.CardboardFire],
-                "Square A pen 1 low, one VS;FS; pair (high), square B pen 1."),
+                "Square A pen 1 low, a block of 16 pairs (pen 1 high), square B pen 1."),
             new ExperimentStep(
-                "Every setting sent again partway",
+                "A second setting changed partway",
                 ChrisAsksText.Cardboard,
                 [
+                    ChrisAsksText.Restart,
                     FillSettingsText.UntriedText,
                     "Put a new piece of cardboard on the table at the front left. Do not reuse the first piece.",
                     ChrisAsksText.Number(2, "cardboard"),
@@ -58,7 +62,10 @@ public static class PenChangeExperiment
                 context => Build(context, 2),
                 [ChrisAsksText.PanelError, ChrisAsksText.CardboardFire],
                 "Square A pen 1 low, a block of 16 pairs (pen 2 high), square C pen 2 (header low)."),
-        ]);
+        ])
+    {
+        Version = 2,
+    };
 
     private static LaserJob Build(ExperimentContext context, int step)
     {
@@ -74,22 +81,14 @@ public static class PenChangeExperiment
         List<Point2> second = WriterJob.Square(secondLeft, corner.Y, SquareMm);
 
         int secondPen = step == 1 ? 1 : 2;
-        JobWriter writer = step == 1
-            ? new JobWriter(dpi, Self.Value.JobName(1, "OnePair"), [lowSetting])
-            : new JobWriter(dpi, Self.Value.JobName(2, "AllSixteen"), [lowSetting, lowSetting]);
+        List<PenSetting> header = step == 1 ? [lowSetting] : [lowSetting, lowSetting];
+        JobWriter writer = new(dpi, Self.Value.JobName(step, step == 1 ? "SamePen" : "NextPen"), header);
         writer.CutPath(1, WriterJob.Pixels(first, dpi));
-        if (step == 1)
-        {
-            writer.RedefinePens([highSetting]);
-        }
-        else
-        {
-            // Pen 2 high; every other pen exactly as the header has it.
-            List<PenSetting> block = [lowSetting, highSetting];
-            block.AddRange(Enumerable.Repeat(PenSetting.Unused, MercuryMachine.Pens - 2));
-            writer.RedefinePens(block);
-        }
 
+        // The second square's pen high; every other pen exactly as the header has it.
+        List<PenSetting> block = [.. header, .. Enumerable.Repeat(PenSetting.Unused, MercuryMachine.Pens - header.Count)];
+        block[secondPen - 1] = highSetting;
+        writer.RedefinePens(block);
         writer.CutPath(secondPen, WriterJob.Pixels(second, dpi));
         byte[] bytes = writer.Finish(WriterJob.ParkX(settings, secondLeft + SquareMm, dpi));
 

@@ -1081,7 +1081,8 @@ showed what the old driver sends (job-format.md, section 6).
   in between, over the laser's 200 levels. With Min Power 0 this is exactly the
   old driver's formula. The laser takes one raster mode per job, so in a job with
   a Grayscale picture the Fill layers and dots go out in 3D mode too, at their
-  pen's full power. Each such job carries a note that it is untried.
+  pen's full power. Each such job carried a note that it was untried, until
+  2026-12-20: grayscale has been engraved, so Chris had it removed.
 - **Runs of 128:** the captures show the driver never packs more than 128 copies
   in one pair. We allowed 255, and now split at 128 in every job.
 - **Skipped with a note:** any Image Mode not in the list above (Newsprint, Halftone, Sketch, ...), and
@@ -1093,6 +1094,37 @@ showed what the old driver sends (job-format.md, section 6).
 - **The window's picture of the job** shows a picture as the area it covers, in
   the layer's color, not its dots. `tools/render_job.py job.prn out.png 1` shows
   the dots.
-Not verified: nothing here has been engraved on the laser. Checked on a desk:
+On the laser: 3D mode ran on 2026-12-19 (experiment 23), and dad has engraved several
+Grayscale pictures. No dots picture is on record. How deep a level burns is still open (experiment 26). Checked on a desk:
 DEgg.lbrn2 in all six dot modes and in Grayscale, and two LightBurn 0.9.24 sample files decode with
 `bad 0` and look right, and the right way up against LightBurn's thumbnail.
+
+### D66. After the first runs: retire 20, version 2 of 19, and a labeled grid (Chris)
+From the experiments run on 2026-12-19 (testing.md, "Results").
+- **Retired numbers are never used again.** 20 is gone from the window and the code, with
+  the 17th-pen option. So is 23: 3D mode works, and 26 asks what a level is worth. The number stays taken, so old logs and job names keep their meaning.
+- **An experiment whose jobs change after it has been released gets a version**, shown in the
+  window, the send log and the job name (`E19V2S1`). 19 version 2 sends all 16
+  settings in both steps and starts each from a restart.
+- **Jobs whose settings are not in full sets of 16 are refused** in `JobSender`, the one
+  place every send passes, so an old `.prn` is caught too. The cost of a miss is
+  every later job coming out wrong until the laser is switched off.
+- **A layer at power 0 that sends work gets a warning** that the laser may still burn. It is
+  not skipped or refused: whether power 0 is off is not known. 3 version 2 tests it, with a
+  dark line in the same setting just before the power 0 line.
+- **28 engraves one built-in picture as Grayscale and as dots.** The picture is made by
+  arithmetic, so a job is the same on every PC.
+- **Leaving a step that was sent asks three questions** (Chris): material, restarted just
+  before or not, what happened. The first results had to be marked "assumed" because nobody
+  had written these down. It asks on the way out, not after Send, because only then has the
+  laser finished. Skip is always there, and nothing is asked twice.
+- **26 compares 3D levels with ordinary fills** on the same wood.
+- **27 is a 9 x 9 grid of speed against power**, 10 to 90 percent. The filled version uses
+  3D mode: 9 speeds are 9 pens and the powers are levels, so it does not need settings
+  changed partway. Its pens are at power 100, where a level means the same power whichever way 26
+  comes out. The outline version sends all 16 settings again five times and
+  waits for 19 version 2. The fastest row is at the front and burns first, the slowest at the
+  back and last, because the air runs from front to back and soot from the strong squares
+  would spoil the clean ones (Chris). 26 burns its second row behind the first for the same reason. The labels are written last (Chris). In the outline
+  version they are line strokes, since a job cannot engrave after line work. They use a small font of our own, so a job is the same on
+  every PC. The speed cap of 90 stays; 100 is a change to `experiments.json`.

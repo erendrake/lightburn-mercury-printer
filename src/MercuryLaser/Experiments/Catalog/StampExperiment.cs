@@ -24,6 +24,9 @@ public static class StampExperiment
     /// <inheritdoc cref="MaxWidthMm"/>
     public const double MaxHeightMm = 150;
 
+    /// <summary>Lowest power allowed: under it there are too few gray levels for the slope of step 2.</summary>
+    public const int MinPower = 5;
+
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
@@ -40,11 +43,11 @@ public static class StampExperiment
         "The step is round(15 d / width), so pixels closer than width / 30 get step 0 and stay standing: on a wide shoulder the letters come out slightly fatter than in step 1 " +
         "(about 0.1 mm at 30 degrees, 2 mm deep, 500 DPI). " +
         "Depth only sets the slope's width; how deep a level burns is not known, so it does not set the power. " +
-        "The old driver's own stamp mode slopes over 4 pixels inside the burned edge; this slope is wider and ours. Run step 2 after experiment 23 has shown how levels read. " +
+        "The old driver's own stamp mode slopes over 4 pixels inside the burned edge; this slope is wider and ours. 3D mode itself works (experiment 23, now retired, and dad's Grayscale pictures); only the slope is untried. " +
         "Mirror flips both steps left to right. Pictures over 200 x 150 mm are refused.",
         false,
         [
-            new ExperimentParameter("power", "Power of the burn; in step 2 the gray levels scale with it", ParameterUnit.Power, [50], GrayRampExperiment.MinPower, 100),
+            new ExperimentParameter("power", "Power of the burn; in step 2 the gray levels scale with it", ParameterUnit.Power, [50], MinPower, 100),
             new ExperimentParameter("speed", "Speed of the burn", ParameterUnit.Speed, [20], 1, 90),
             new ExperimentParameter("marginMm", "Space between the text and the oval, and around the oval", ParameterUnit.Millimetres, [StampArtwork.DefaultMarginMm], 1, 20),
             new ExperimentParameter("ringMm", "Width of the oval", ParameterUnit.Millimetres, [StampArtwork.DefaultRingMm], 1, 10),
@@ -71,7 +74,7 @@ public static class StampExperiment
                 "The stamp with sloped sides",
                 "A new piece of the same rubber or wood, flat and held down",
                 [
-                    GrayRampExperiment.WaitForChris,
+                    ChrisAsksText.WaitForChris,
                     "Keep the same words and boxes as in step 1, so the two can be compared.",
                     "Put the new piece on the table at the front left.",
                 ],
@@ -85,7 +88,7 @@ public static class StampExperiment
                     "If the laser shows an error on its screen, write down what it says, switch the laser off and on, and tell Chris.",
                     "If the rubber or wood smokes a lot or catches fire, press Stop on the laser and tell Chris.",
                 ],
-                "3D mode with the shoulder. The row form is captured, the slope is ours; not run."),
+                "3D mode with the shoulder. 3D mode has run (experiment 23); the slope is ours and has not."),
         ]);
 
     /// <summary>Refuses a stamp picture over <see cref="MaxWidthMm"/> x <see cref="MaxHeightMm"/>, saying how big it would be.</summary>
@@ -137,7 +140,7 @@ public static class StampExperiment
             writer.EngraveGray(1, left, top, shoulder);
             burns = (x, y) => shoulder[x, y] != 0;
             int widthPx = StampShoulder.WidthPx(stamp.AngleDegrees, stamp.DepthMm, dpi);
-            how = $"3D mode (not run yet), shoulder {stamp.AngleDegrees:0.#} degrees for {stamp.DepthMm:0.##} mm deep, {widthPx} px wide, " +
+            how = $"3D mode, shoulder {stamp.AngleDegrees:0.#} degrees for {stamp.DepthMm:0.##} mm deep, {widthPx} px wide, " +
                   $"levels up to {MercuryMachine.GrayLevel(15, pen.PowerPercent)}";
         }
 

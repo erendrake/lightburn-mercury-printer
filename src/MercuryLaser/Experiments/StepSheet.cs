@@ -16,7 +16,7 @@ public static class StepSheet
     /// <param name="experiment">The experiment.</param>
     /// <param name="stepIndex">The step, counted from 0.</param>
     public static string Heading(Experiment experiment, int stepIndex) =>
-        $"EXPERIMENT {experiment.Number}  -  STEP {stepIndex + 1} OF {experiment.Steps.Count}";
+        $"{experiment.Name.ToUpperInvariant()}  -  STEP {stepIndex + 1} OF {experiment.Steps.Count}";
 
     /// <summary>The parts of a step, leaving out any that would be empty.</summary>
     /// <param name="step">The step.</param>

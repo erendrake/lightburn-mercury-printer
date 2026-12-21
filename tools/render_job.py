@@ -26,7 +26,7 @@ must be an absolute PA; a relative move or row before it is counted as bad.
 Rows after ESC %D; (3D mode) are gray: one byte per pixel, a level, 0 for no burn.
 Their length and the move after them count pixels, and a right-to-left row is the
 bytes in reverse order. The form is the old driver's, from captured jobs, but has
-not run on the laser, so gray rows are counted under "experimental" and drawn
+run on the laser only once (2026-12-19), so gray rows are counted under "experimental" and drawn
 in shades of gray, darker for a higher level. ESC %A; goes back to 1-bit rows.
 
 Format notes: docs/job-format.md
@@ -202,7 +202,7 @@ def summarize(tokens, rows, cuts, pen_order, bad, end, experimental):
         ys = [v for c in by_pen[pen] for v in (c[1], c[3])]
         print(f"  cut pen {pen}: {len(by_pen[pen])} segments, x {min(xs)}..{max(xs)}  y {min(ys)}..{max(ys)}")
     if experimental["notes"]:
-        print("experimental (forms never run on the laser):")
+        print("experimental (forms the old driver never sends, or barely tried on the laser):")
         for note in experimental["notes"]:
             print("  " + note)
 

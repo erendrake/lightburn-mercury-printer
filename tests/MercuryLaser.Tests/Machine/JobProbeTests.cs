@@ -7,7 +7,7 @@ namespace MercuryLaser.Tests.Machine;
 
 /// <summary>
 /// The forms only the "only when Chris asks" experiments use: a start measured from the
-/// head, a 17th pen, settings changed partway through, and HP-GL shape commands. Every
+/// head, settings changed partway through, and HP-GL shape commands. Every
 /// one is a guess or read from the driver; none has run on the laser.
 /// </summary>
 public class JobProbeTests
@@ -67,57 +67,29 @@ public class JobProbeTests
         Assert.Throws<InvalidOperationException>(() => writer.Finish(700));
     }
 
-    // ---- a 17th pen ----
-
     [Fact]
-    public void Seventeen_header_pairs_decode_and_SP17_is_allowed()
-    {
-        PenSetting strong = new(100, 90);
-        JobWriter writer = new(500, "Job", TwoPens, new JobOptions { ExtraHeaderPens = [strong] });
-        writer.CutPath(17, Square);
-        writer.CutPath(1, Square);
-        DecodedJob job = JobDecoder.Decode(writer.Finish(null));
-
-        Assert.Equal(17, job.Pens.Count);
-        Assert.Equal(strong, job.Pens[16]);
-        Assert.Equal(TwoPens[0], job.Pens[0]);
-        Assert.Equal([17, 17, 1], job.PenSelections);                  // cut-only start selects twice
-        Assert.Equal(4, job.CutsFor(17).Count());
-    }
-
-    [Fact]
-    public void SP17_is_refused_without_an_extra_pen()
+    public void There_is_no_17th_pen()
     {
         JobWriter writer = new(500, "Job", TwoPens);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => writer.CutPath(17, Square));
     }
 
-    [Fact]
-    public void SP18_is_refused_with_one_extra_pen()
-    {
-        JobWriter writer = new(500, "Job", TwoPens, new JobOptions { ExtraHeaderPens = [new(100, 90)] });
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => writer.CutPath(18, Square));
-    }
-
     // ---- settings changed partway through ----
 
-    [Theory]
-    [InlineData(1)]
-    [InlineData(16)]
-    public void Redefining_pens_mid_job_writes_that_many_pairs(int count)
+    [Fact]
+    public void Redefining_pens_mid_job_writes_all_16_pairs()
     {
         PenSetting strong = new(100, 90);
         JobWriter writer = new(500, "Job", TwoPens);
         writer.CutPath(1, Square);
-        writer.RedefinePens(Enumerable.Repeat(strong, count).ToArray());
+        writer.RedefinePens(Enumerable.Repeat(strong, 16).ToArray());
         writer.CutPath(1, Square.Select(p => new PixelPoint(p.X + 1000, p.Y)).ToArray());
         DecodedJob job = JobDecoder.Decode(writer.Finish(null));
 
         Assert.Equal(16, job.Pens.Count);                               // the header is unchanged
         List<PenSetting> block = Assert.Single(job.Redefinitions);
-        Assert.Equal(count, block.Count);
+        Assert.Equal(16, block.Count);
         Assert.All(block, pen => Assert.Equal(strong, pen));
         Assert.Contains("PD0,-500;PU;VS100;FS90;", job.CommandText);
         Assert.Equal([1, 1, 1], job.PenSelections);                     // the pen is selected again after
@@ -126,7 +98,8 @@ public class JobProbeTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(2)]
+    [InlineData(1)]
+    [InlineData(15)]
     [InlineData(17)]
     public void Redefining_any_other_number_of_pairs_is_refused(int count)
     {
@@ -142,7 +115,7 @@ public class JobProbeTests
         JobWriter writer = new(500, "Job", TwoPens);
         writer.FillRect(1, 100, 100, 50, 50);
 
-        Assert.Throws<InvalidOperationException>(() => writer.RedefinePens([new PenSetting(100, 90)]));
+        Assert.Throws<InvalidOperationException>(() => writer.RedefinePens(Enumerable.Repeat(new PenSetting(100, 90), 16).ToArray()));
     }
 
     // ---- shape probes ----
@@ -215,7 +188,7 @@ public class JobProbeTests
     [Fact]
     public void Default_options_still_write_the_same_bytes()
     {
-        JobOptions spelledOut = new() { RelativeStart = false, ExtraHeaderPens = [] };
+        JobOptions spelledOut = new() { RelativeStart = false };
 
         byte[] withNull = CutAndFill(null);
 

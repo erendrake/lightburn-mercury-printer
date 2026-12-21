@@ -58,10 +58,4 @@ public sealed record JobOptions
     /// fill work, a park at the end, and shape probes in such a job.
     /// </summary>
     public bool RelativeStart { get; init; }
-
-    /// <summary>
-    /// <c>VS;FS;</c> pairs written after the usual 16, for the 17th-pen test. With one extra
-    /// pair <see cref="JobWriter"/> accepts pen 17. Empty (the default) writes the usual 16.
-    /// </summary>
-    public IReadOnlyList<PenSetting> ExtraHeaderPens { get; init; } = [];
 }

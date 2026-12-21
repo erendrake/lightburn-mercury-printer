@@ -96,13 +96,13 @@ public class MaterialSizeTests
         // 100 x 60 mm of work, 30 mm in and 20 mm up, 25 mm spare: 155 x 105 mm.
         Assert.Equal(
             "It must be at least 7 inches (178 mm) wide and 5 inches (127 mm) deep, measured from the front left corner of the table.",
-            SizeOf(3, 1));
+            SizeOf(3, 3));
     }
 
     [Fact]
     public void The_size_follows_a_number_Chris_changes()
     {
-        Assert.Contains("11 inches (279 mm) wide", SizeOf(3, 1, ("widthMm", 210)));
+        Assert.Contains("11 inches (279 mm) wide", SizeOf(3, 3, ("widthMm", 210)));
     }
 
     [Fact]

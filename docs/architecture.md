@@ -62,6 +62,8 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 |---|---|
 | `MercuryMachine` | Constants: 16 pens, 597 x 410 mm table (measured, D54 and D56; the biggest bed allowed), DPI choices, the X offset, the run-up padding formula (and a scaled form for experiment 15), the 3D mode level (`DepthByte`), and the stamp experiment's shoulder levels (`ShoulderTable`, `GrayLevel`, `GrayTop`, from the driver's code) |
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
+| `JobCommands` | Reads a finished job's plain commands, skipping names and row contents. For the checks below |
+| `SettingsBlockCheck` | Refuses a job whose settings are not in full sets of 16 (D66). `JobSender` runs it on every send |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
 | `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder`. `EngraveGray` sends 3D mode rows (Grayscale pictures and two experiments; never in one job with ordinary rows). Experiments only: `RedefinePens` (settings sent again partway), `Probe` (an HP-GL shape command) |
 | `JobOptions` | How a job is written apart from the drawing: the air mask (`RS`), rows in one direction, row step, bottom up, run-up scale, relative start, extra header pens. Every default is the old driver's form, so a default job is unchanged byte for byte. `For(EngraveOrder)` and `With(EngraveOrder)` turn front to back (D60) into `BottomUp`; ordinary jobs set nothing else, only experiments do (job-format.md section 12) |
@@ -204,15 +206,18 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 |---|---|
 | `Experiment`, `ExperimentStep` | One experiment: number, group, dad's title, the "For Chris" text, whether it is only for when Chris asks, its parameters and its steps. A step has dad's text (material, setup, what to look for, what to do if something goes wrong), a build function or none, `StartAfterSending`, and `BuildJob`, which builds and turns an off-table refusal into words for experiments |
 | `ExperimentGroup`, `ExperimentGroupText` | The five groups and their headings |
-| `ExperimentCatalog` | `All`, every experiment in order, and `Get(number)` |
+| `ExperimentCatalog` | `All`, every experiment in order, `Get(number)`, and the `Retired` numbers |
+| `BlockFont` | The one built-in label font (5 x 7 dots) for experiment 27 |
+| `ExperimentResult`, `RestartAnswer`, `ExperimentResultLog` | What dad said about a step he sent, kept as a JSON line in `results.jsonl` beside the send log and in words in the diary |
+| `TestPicture` | The built-in gray picture for experiment 28 (ball, white-to-black strip, fine lines) |
 | `ExperimentParameter`, `ParameterUnit` | A named number or list with its default, range, count limits and unit |
 | `ExperimentValues` | The numbers one experiment uses: defaults plus valid overrides. `Describe()` marks the changed ones |
 | `ExperimentOverrides`, `ExperimentLimits` | Reads `experiments.json` (current folder, then beside the program): limits (power 100, speed 90 by default) and per-experiment numbers. Bad content becomes plain `Problems`, never an exception |
 | `ExperimentContext` | What a step's build gets: the settings, the values, and the stamp picture for experiment 25 |
 | `ExperimentLayout` | Where experiment work goes: 30 mm from the left, 20 mm up from the front of the bed in use |
-| `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway and a 17th pen. Fails closed. The only gate before an experiment is sent |
+| `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway. Fails closed. `SettingsBlockCheck` is the other gate, at Send |
 | `ExperimentSendCheck`, `SendDecision`, `SendDecisionKind` | Before sending: refuse over the limits, ask about a repeat, or send |
-| `MaterialSize` | How big a piece of material a step needs, worked out from the job's picture: whole inches, measured from the front left corner of the table, with 25 mm to spare. Experiments 5, 18 and 21 (step 1) give the size in their own words instead (`MaterialGivesSize`) |
+| `MaterialSize` | How big a piece of material a step needs, worked out from the job's picture: whole inches, measured from the front left corner of the table, with 25 mm to spare. Experiments 5, 18, 21 (step 1) and 26 give the size in their own words instead (`MaterialGivesSize`) |
 | `DadText` | The banned words and the check that dad's text avoids them |
 | `StepSheet`, `StepSection` | What the window shows for a step, in order: heading, sections, the send line (`SendLine`, or `SendOnlyLine` for experiment 21) and the "For Chris" line |
 | `ExperimentMenu`, `ExperimentMenuEntry` | The dropdown's entries: group headings and experiments, and which are selectable |
@@ -228,13 +233,14 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 `SameSpotTwiceExperiment` 11, `CornersExperiment` 12, `RowDirectionExperiment` 13,
 `AngledFillExperiment` 14, `RunUpExperiment` 15, `RowSpacingExperiment` 16,
 `BottomUpExperiment` 17, `RelativeStartExperiment` 18, `PenChangeExperiment` 19,
-`SeventeenthPenExperiment` 20, `MemoryExperiment` 21, `ShapesExperiment` 22,
-`GrayRampExperiment` 23, `LargeJobExperiment` 24, `StampExperiment` 25), each with
+`MemoryExperiment` 21, `ShapesExperiment` 22,
+`LargeJobExperiment` 24, `StampExperiment` 25,
+`GrayMatchExperiment` 26, `MaterialGridExperiment` 27, `DotsOrShadesExperiment` 28; 20 and 23 are retired), each with
 an `Experiment` property, plus internal helpers: `ExperimentShapes` (fill squares and
 outlined boxes), `FillSettingsText` and `ChrisAsksText` (shared lines of dad's text),
 `WriterJob` (picture, report, bed check and park for jobs written with `JobWriter`
-directly) and `ProbeShape` (one probe of experiment 22). `GrayRampExperiment.WaitForChris`
-is the "wait until Chris has the capture" line that experiments 23 and 25 share.
+directly) and `ProbeShape` (one probe of experiment 22). `ChrisAsksText.WaitForChris`
+is the first line of experiment 25's step 2.
 
 ### `Calibration`
 
@@ -299,6 +305,8 @@ when `--config` names a file.
 - `LaserSend/StampFields`, `LaserSend/StampDrawing`: experiment 25's boxes
   (text, font, angle, depth, mirror) and the drawing of the text with a
   Windows font into a black and white picture, framed by `StampArtwork`.
+- `LaserSend/ResultForm`: the three questions the Experiments window asks about a step that
+  was sent, when dad moves on from it.
 - `LaserSend/SettingsForm`: the Settings page. Address, queue name, LPR or raw,
   a Check connection button, the bed size in inches, Save and Cancel. Saves into `LocalState`. Sizes
   itself to its contents.

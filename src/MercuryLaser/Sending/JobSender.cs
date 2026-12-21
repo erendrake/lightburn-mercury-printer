@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Sockets;
 using MercuryLaser.Configuration;
+using MercuryLaser.Machine;
 
 namespace MercuryLaser.Sending;
 
@@ -27,6 +28,7 @@ public static class JobSender
     /// <param name="progress">Told about each try that failed and will be repeated.</param>
     /// <param name="plan">How patient to be. <see cref="RetryPlan.Default"/> when left out.</param>
     /// <exception cref="SendFailedException">The job was not delivered. The message says what to do.</exception>
+    /// <exception cref="InvalidOperationException">The settings are not ready, or the job would upset later ones (<see cref="SettingsBlockCheck"/>).</exception>
     public static SendOutcome Send(LaserSettings settings, byte[] job, Action<SendProgress>? progress = null,
                                    RetryPlan? plan = null) =>
         Send(settings, job, progress, plan ?? RetryPlan.Default, SendOnce);
@@ -37,6 +39,7 @@ public static class JobSender
     {
         if (Problem(settings) is (string cause, string fix))
             throw new InvalidOperationException(fix.Length > 0 ? $"{cause} {fix}" : cause);
+        if (SettingsBlockCheck.Problem(job) is string refusal) throw new InvalidOperationException(refusal);
 
         Stopwatch clock = Stopwatch.StartNew();
         int tries = plan.Waits.Count + 1;

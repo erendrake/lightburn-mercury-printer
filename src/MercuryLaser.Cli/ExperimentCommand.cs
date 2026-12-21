@@ -17,7 +17,7 @@ public static class ExperimentCommand
         PrintProblems(overrides);
         foreach (Experiment experiment in ExperimentCatalog.All)
         {
-            Console.WriteLine($"{experiment.Number}. {experiment.Title}  [{experiment.Group.Heading()}]");
+            Console.WriteLine($"{experiment.Number}. {experiment.Title}{(experiment.Version > 1 ? $" (version {experiment.Version})" : "")}  [{experiment.Group.Heading()}]");
             ExperimentValues values = overrides.ValuesFor(experiment);
             foreach (ExperimentParameter parameter in experiment.Parameters)
             {
@@ -68,7 +68,7 @@ public static class ExperimentCommand
             throw new InvalidOperationException("-o can only be used with one step, such as `mercury experiment 7 2 -o job.prn`.");
         }
 
-        Console.WriteLine($"Experiment {number}: {experiment.Title}");
+        Console.WriteLine($"{experiment.Name}: {experiment.Title}");
         if (experiment.ForChris.Length > 0) Console.WriteLine($"For Chris: {experiment.ForChris}");
         Console.WriteLine(values.Describe());
         foreach (int s in steps)
@@ -81,7 +81,7 @@ public static class ExperimentCommand
             }
 
             LaserJob job = step.BuildJob(context);
-            string path = outputPath ?? Path.Combine(folder, $"E{number}S{s}.prn");
+            string path = outputPath ?? Path.Combine(folder, $"{experiment.StepCode(s)}.prn");
             File.WriteAllBytes(path, job.Bytes);
             Console.WriteLine($"Step {s}: {step.Title}");
             Console.WriteLine(string.Join(" ", StepSheet.Sections(step, MaterialSize.For(step, job))[0].Lines));

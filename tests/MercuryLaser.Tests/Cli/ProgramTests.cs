@@ -247,7 +247,8 @@ public sealed class ProgramTests : IDisposable
 
         foreach (Experiment experiment in ExperimentCatalog.All)
         {
-            Assert.Contains($"{experiment.Number}. {experiment.Title}  [{experiment.Group.Heading()}]", _out.ToString());
+            string version = experiment.Version > 1 ? $" (version {experiment.Version})" : "";
+            Assert.Contains($"{experiment.Number}. {experiment.Title}{version}  [{experiment.Group.Heading()}]", _out.ToString());
         }
     }
 
@@ -273,7 +274,7 @@ public sealed class ProgramTests : IDisposable
 
         Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "3", null, null, _folder.Path));
 
-        string[] files = Directory.GetFiles(_folder.Path, "E3S*.prn");
+        string[] files = Directory.GetFiles(_folder.Path, "E3V2S*.prn");
         Assert.Equal(sending, files.Length);
         foreach (string file in files) Assert.NotEmpty(JobDecoder.Decode(File.ReadAllBytes(file)).PenSelections);
         Assert.DoesNotContain("Sending", _out.ToString());

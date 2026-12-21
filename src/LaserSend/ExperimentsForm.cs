@@ -24,6 +24,9 @@ namespace LaserSend;
 /// window does, also after the window was closed and opened again. Every send goes through
 /// <see cref="JobSendRunner"/> into the same logs.
 ///
+/// After a step has been sent, leaving it (or sending again) asks three short questions about
+/// how it went (<see cref="ResultForm"/>), so the results no longer depend on memory.
+///
 /// The stamp test (experiment 25) shows its own boxes under the step's title
 /// (<see cref="StampFields"/>). Changing one turns Send off at once and builds the step's job,
 /// picture and status again (not the text, so it stays scrolled where it was);
@@ -80,6 +83,7 @@ internal sealed class ExperimentsForm : Form
     private readonly JobSendRunner _sender;
     private readonly SendLog _sendLog;
     private readonly LastSentJob _lastSent = new();
+    private readonly ExperimentResultLog _results;
     private readonly FieldEditGate _fieldGate = new();
 
     private int _selected = -1;             // the picked line of the list
@@ -91,6 +95,8 @@ internal sealed class ExperimentsForm : Form
     private LaserJob? _job;                 // the step's job, when it built and may be sent
     private bool _canSend;                  // a job is ready, within the limits, and the settings can reach the laser
     private bool _sending;
+    private ExperimentResult? _unanswered;  // the step sent last, until its questions have been asked
+    private string _lastMaterial = "";      // offered again: the next step is often on the same piece
 
     /// <param name="state">What was saved on the Settings page: where the laser is and the bed size.</param>
     /// <param name="sendLog">The send log the main window uses.</param>
@@ -100,6 +106,7 @@ internal sealed class ExperimentsForm : Form
         _state = state;
         _sendLog = sendLog;
         _sender = new JobSendRunner(sendLog, activity, this);
+        _results = new ExperimentResultLog(sendLog.Folder, activity);
         _overrides = ExperimentOverrides.Load(null);
         _entries = ExperimentMenu.Entries(ExperimentCatalog.All);
 
@@ -200,7 +207,12 @@ internal sealed class ExperimentsForm : Form
         };
         FormClosing += (_, e) =>
         {
-            if (!_sending) return;
+            if (!_sending)
+            {
+                if (e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)) AskWhatHappened();
+                return;
+            }
+
             e.Cancel = true;            // the send is still going: its result has to land somewhere
             ShowStatus("Wait until the job has gone to the laser, then close this window.", MessageKind.Warning);
         };
@@ -232,6 +244,7 @@ internal sealed class ExperimentsForm : Form
         }
 
         if (index == _selected || index < 0) return;
+        AskWhatHappened();
         _selected = index;
         _experiment = _entries[index].Experiment;
         _stepIndex = 0;
@@ -241,8 +254,21 @@ internal sealed class ExperimentsForm : Form
     private void MoveTo(int stepIndex)
     {
         if (_experiment is null || stepIndex < 0 || stepIndex >= _experiment.Steps.Count) return;
+        AskWhatHappened();
         _stepIndex = stepIndex;
         ShowStep();
+    }
+
+    /// <summary>
+    /// Asks how the step sent last went, once. Called when dad moves on, because only then has
+    /// the laser finished and he has seen the result.
+    /// </summary>
+    private void AskWhatHappened()
+    {
+        if (_unanswered is not ExperimentResult sent) return;
+        _unanswered = null;
+        using ResultForm questions = new(sent with { Material = _lastMaterial }, _results);
+        if (questions.ShowDialog(this) == DialogResult.OK) _lastMaterial = questions.Material;
     }
 
     /// <summary>Shows the current step and builds its job, so the picture and the Send button are ready.</summary>
@@ -421,6 +447,8 @@ internal sealed class ExperimentsForm : Form
     {
         if (!_canSend || !_fieldGate.MaySend(jobReady: true) || _sending || _experiment is not Experiment experiment || _job is not LaserJob job || _settings is not LaserSettings settings) return;
 
+        AskWhatHappened();              // about the last run, before this one replaces it
+
         // Checked again here, so nothing past the limits can go out whatever led up to it.
         SendDecision decision = ExperimentSendCheck.Decide(job, _overrides.Limits, _lastSent, _sendLog);
         if (decision.Kind == SendDecisionKind.Refuse)
@@ -440,9 +468,13 @@ internal sealed class ExperimentsForm : Form
         UpdateButtons();
         try
         {
-            string logName = $"Experiment {experiment.Number}, step {_stepIndex + 1}";
+            string logName = $"{experiment.Name}, step {_stepIndex + 1}";
             bool startAfter = experiment.Steps[_stepIndex].StartAfterSending;
-            if (await _sender.SendAsync(settings, job, logName, ShowStatus, startAfterSending: startAfter)) _lastSent.Remember(job.Bytes, DateTimeOffset.Now);
+            if (await _sender.SendAsync(settings, job, logName, ShowStatus, startAfterSending: startAfter))
+            {
+                _lastSent.Remember(job.Bytes, DateTimeOffset.Now);
+                _unanswered = new ExperimentResult(DateTimeOffset.Now, logName, SendLog.HashOf(job.Bytes), "", RestartAnswer.NotAnswered, "");
+            }
         }
         finally
         {

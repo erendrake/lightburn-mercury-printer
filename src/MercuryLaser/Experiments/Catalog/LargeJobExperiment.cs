@@ -20,6 +20,7 @@ public static class LargeJobExperiment
     /// <summary>Builds the experiment. Nothing big is made until the step's job is asked for.</summary>
     public static Experiment Create() => new(
         24, ExperimentGroup.OnlyWhenChrisAsks, "Does a very large job run to the end?",
+        "A power 0 setting may not turn the laser off: two runs on 2026-12-19 fit the laser keeping the place's last power when it is sent FS0 (docs/testing.md). So run experiment 3 on cardboard before this one, right after a job that burned with its first setting. " +
         "A 1-bit fill at FS0 (no burn), speed 90, pen 1, every row alternating 0xAA / 0x55 bytes so each byte is its own run (2 bytes each in the job). " +
         "At the defaults, 130 x 400 mm at 1000 DPI, the job is about 20.6 MB (19.7 MiB), over the 16 MB of memory the manual gives. " +
         "Does it stream through, or stop? About 15,700 rows of about 170 mm with run-up: roughly an hour if speed 90 is about 960 mm/s (not measured). " +
