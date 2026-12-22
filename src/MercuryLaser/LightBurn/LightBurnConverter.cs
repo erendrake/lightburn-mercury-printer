@@ -108,7 +108,7 @@ public static class LightBurnConverter
         List<PenWork> pens = [];
         foreach (LbrnLayer layer in sent)
         {
-            PenWork pen = PenFor(layer, atDpi, origin, unit, notes, dithers.GetValueOrDefault(layer));
+            PenWork pen = PenFor(layer, atDpi, origin, shown, notes, dithers.GetValueOrDefault(layer));
             if (!pen.HasWork) continue;
             pens.Add(pen);
             if (PenSetting.FromPercent(pen.Speed, pen.Power).PowerPercent == 0)
@@ -147,7 +147,7 @@ public static class LightBurnConverter
         string readAs = $"Read as: LightBurn {project.AppVersion} file{onlyPage}, origin {CornerName(origin)} (as saved in the file), " +
                         $"workspace {shown.Distance.Size(settings.WorkspaceWidthMm, settings.WorkspaceHeightMm)}, " +
                         $"speeds in {unit.Label} where {unit.Write(MercuryMachine.TopSpeedMmPerSecond)} is the laser's 100%. " +
-                        $"Resolution {resolution.Description}";
+                        $"Resolution {resolution.Description}{LightBurnKerf.Describe(sent, shown.Distance)}";
 
         CutOrder cutOrder = !project.InnerShapesFirst ? CutOrder.AsListed
                           : project.OrderByLayer ? CutOrder.InnerFirstInEachLayer
@@ -235,9 +235,10 @@ public static class LightBurnConverter
     };
 
     /// <param name="dither">For an Image layer: how its pictures become dots. Null for depth (Grayscale).</param>
-    private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, SpeedUnit unit,
+    private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, DisplayUnits shown,
                                   List<string> notes, DitherMethod? dither)
     {
+        SpeedUnit unit = shown.Speed;
         const double Top = MercuryMachine.TopSpeedMmPerSecond;
         const double Slowest = MercuryMachine.SlowestSpeedMmPerSecond;
         if (layer.Speed > Top)
@@ -273,10 +274,16 @@ public static class LightBurnConverter
                       "The pictures were skipped.");
         }
 
+        if (layer.Kind != LayerKind.Line && layer.KerfMm != 0)
+        {
+            notes.Add($"Layer {layer.Name} has a kerf offset of {shown.Distance.WriteFine(layer.KerfMm)}, but kerf only " +
+                      "works on Line layers. It was engraved without it.");
+        }
+
         switch (layer.Kind)
         {
             case LayerKind.Line:
-                foreach (Subpath path in layer.Paths) pen.Cuts.Add(ToPixels(path));
+                foreach (Subpath path in LightBurnKerf.Apply(layer, settings.Dpi, shown.Distance, notes)) pen.Cuts.Add(ToPixels(path));
                 break;
 
             case LayerKind.Fill or LayerKind.OffsetFill:

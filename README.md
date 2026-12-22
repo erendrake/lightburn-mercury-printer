@@ -27,7 +27,7 @@ that changes code is released this way (`docs/decisions.md`, D63).
 ## Layout
 
 - `src/MercuryLaser` the library: job format, LightBurn and XPS readers,
-  conversion, sending. No packages.
+  conversion, sending. One package, Clipper2.
 - `src/MercuryLaser.Cli` command line (`mercury`): test pattern, convert, send.
 - `src/LaserSend` the window dad uses. Open or drop a `.lbrn2`, or tick Follow
   LightBurn to load whatever LightBurn has open. Read the list, click Send to

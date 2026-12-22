@@ -37,6 +37,10 @@ public sealed record DistanceUnit(string Label, double PerMillimetre, string For
     /// <summary>A length in millimetres written in this unit, for example "1.5 in".</summary>
     public string Write(double mm) => $"{Number(mm)} {Label}";
 
+    /// <summary>A small length in millimetres, such as a kerf, with enough digits to see it: "0.075 mm".</summary>
+    public string WriteFine(double mm) =>
+        $"{(mm * PerMillimetre).ToString("0.####", CultureInfo.CurrentCulture)} {Label}";
+
     /// <summary>A width and height in millimetres, for example "25 x 18.03 in".</summary>
     public string Size(double widthMm, double heightMm) => $"{Number(widthMm)} x {Number(heightMm)} {Label}";
 }

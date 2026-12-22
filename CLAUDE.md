@@ -43,7 +43,7 @@ format, the LightBurn file format, architecture, and testing.
 
 ## Layout
 
-    src/MercuryLaser/            class library: ALL of the logic, no NuGet packages
+    src/MercuryLaser/            class library: ALL of the logic; one NuGet package, Clipper2 (kerf, D67)
       Machine/                   job format: JobWriter, RasterRowEncoder, PenSetting, MercuryMachine
       Geometry/                  Length, Point2, PixelPoint, Affine, Subpath, MonoBitmap, PolygonRasterizer, PathSimplifier
       Imaging/                   pictures: PngDecoder, GrayImage, ImageAdjustments, ImageRasterizer (resample + dither)
@@ -116,7 +116,8 @@ The ones that matter most:
 
 Other conventions:
 
-- No NuGet packages in `src/`, except Velopack in LaserSend (D63). Ask before adding one.
+- No NuGet packages in `src/`, except Velopack in LaserSend (D63) and
+  Clipper2 in the library (D67). Ask before adding one.
 - Coordinates: LightBurn side is millimetres. Job side is pixels at the job DPI,
   top-left origin, Y down ("page pixels"). `JobWriter` adds the machine X offset.
 - Errors the user can cause are `InvalidOperationException` (or
@@ -221,7 +222,8 @@ main window: 26 guided experiments for dad (1 to 28; 20 and 23 are retired), num
 each job before it is sent. Experiments 4, 19, 20 and 23 ran on 2026-12-19
 (testing.md, "Results"): settings must go out in full sets of 16 or later jobs are
 off by one until a restart, so `SettingsBlockCheck` refuses anything else (D66); power 0
-may not mean off (3 version 2 tests it, and a power 0 layer gets a warning); 3D mode works, and dad has engraved Grayscale pictures. About 1330 unit tests pass under
+may not mean off (3 version 2 tests it, and a power 0 layer gets a warning); 3D mode works, and dad has engraved Grayscale pictures. A Line layer's Kerf Offset moves its cuts (D67): holes the other way,
+open shapes stay on the line with a note; not cut, and no file with it seen. About 1340 unit tests pass under
 `dotnet test` on a Mac (point it at the test project, since the window only
 builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
