@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- All the real code: job format, LightBurn and XPS readers, conversion, sending. One package: Clipper2, for kerf (D67). -->
+  <!-- All the real code: job format, LightBurn and XPS readers, conversion, sending. One package: Clipper2, for kerf (D69). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>MercuryLaser</RootNamespace>

@@ -3,7 +3,7 @@ using MercuryLaser.Geometry;
 
 namespace MercuryLaser.LightBurn;
 
-/// <summary>Applies a Line layer's Kerf Offset and says what it could not do. See docs/decisions.md D67.</summary>
+/// <summary>Applies a Line layer's Kerf Offset and says what it could not do. See docs/decisions.md D69.</summary>
 internal static class LightBurnKerf
 {
     /// <summary>The layer's outlines, moved by its kerf offset. Unchanged when it has none.</summary>

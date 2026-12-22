@@ -3,14 +3,14 @@
 Keep the status table current. When something is tried on the laser, change its
 row and add the date.
 
-## Status as of 2026-12-20
+## Status as of 2026-12-21
 
 | Thing | Status | Evidence |
 |---|---|---|
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1342 pass on a Mac, 2026-12-22, with D67. Before that, 1328 pass on Chris's Windows PC, 2026-12-20, with D66. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1353 of 1354 pass on a Mac, 2026-12-22, with D69. The other, a slow-server timing test in `RawTcpClientTests`, sends too fast there to prove anything, with or without D69. Before that, 1328 pass on Chris's Windows PC, 2026-12-21, with D67. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -23,34 +23,36 @@ row and add the date.
 | Laser applies different power per pen, on cuts | **Yes** (2026-12-19). Experiment 4 step 1 on clean cardboard went from faint to dark in drawing order, powers 10 to 70. The first run, right after experiment 20, came out in the wrong order | "Results" under Experiments |
 | Laser applies different power per pen, inside engraving | **A hint, not a test.** On the unfocused cardboard run of 2026-12-08 only two filled squares showed: power 60 at speed 50 best, power 40 at speed 50 faintly. That is the order the settings predict. Repeated on wood, in focus, the same day: all the squares could be told apart, but they did not differ much (Chris) | Chris, on site. So pen changes inside engraving do something. How much, and whether in proportion, is what a wider grid is for: 15 fills from power 40 to 100 and speed 50 down to 10 (`FillGrid15`). That grid ran on wood the same day, a 16-pen job with every pen its own setting: "this all worked, looks great" (Chris). The slower, higher-power squares burned too much to be useful, so the useful engraving range on that wood is at or below about power 40 at speed 50. Which squares looked how was not written down |
 | Cuts-only job (no engraving first) | **Runs.** Experiment 4 step 1, five outlines and no fill, ran to the end on cardboard twice (2026-12-19) | "Results" under Experiments |
-| Gray rows, 3D mode (`JobWriter.EngraveGray`, `ESC %D;`) | **Accepted** (experiment 23, pine, 2026-12-19): no panel error, and higher levels burned more. Whether a level is a power of its own or a share of the pen's is open: experiment 26. The form is the old driver's: our writer makes two captured 3D jobs byte for byte | `CapturedDepthJobTests`; job-format.md, section 6; "Results" under Experiments |
+| Gray rows, 3D mode (`JobWriter.EngraveGray`, `ESC %D;`) | **Works** (experiments 23, 26, 27 and 28, 2026-12-19 and 2026-12-21). A level is **likely** a power of its own, not a share of the pen's: the same levels burned about as dark at pen power 50 as at 100. Ordinary fills looked darker than levels of the same power from 20 up, but the grain ran the other way, so that is **open**. The form is the old driver's: our writer makes two captured 3D jobs byte for byte | `CapturedDepthJobTests`; job-format.md, section 6; "Results, 2026-12-21" under Experiments |
 | Experiment 23, gray ramp (ten bands, levels 0 to 99 at power 50) | **Run once** on pine, 2026-12-19: band 1 blank, band 2 faint, 3 to 10 burned, nearly one color but deeper toward the end by feel. It ran after experiment 19 with no restart, so its settings may have been off | "Results" under Experiments |
-| LightBurn's Kerf Offset (`kerf`, D67) | **Not cut, and no file with it seen.** Covered by tests that measure the decoded cuts | Save a 20 mm square with a 5 mm hole and kerf set in LightBurn, compare the job picture with LightBurn's Preview, then cut it and measure |
+| LightBurn's Kerf Offset (`kerf`, D69) | **Not cut, and no file with it seen.** Covered by tests that measure the decoded cuts | Save a 20 mm square with a 5 mm hole and kerf set in LightBurn, compare the job picture with LightBurn's Preview, then cut it and measure |
 | Cuts inside an outline before it, from LightBurn's Optimization Settings (D61) | **Not run on the laser.** Decoded with `bad 0` on a made-up file (hole cut before its outline, the warning for another layer inside it). Reading `Optimize_ByLayer` as a place in a list is inferred, and LightBurn's Preview has not been compared on a nested file | Save a file in LightBurn with a part, a hole and a score line inside it, compare Preview's order with the job |
 | Engraving front to back (`engraveOrder: frontToBack`, D60) | **Not run on the laser.** Decodes with `bad 0` and the same picture as back to front for the test pattern and two LightBurn files | Build `mercury make` and `mercury make --front-to-back`, cut both on scrap, and compare how clean they are and whether the rows line up |
 | Stamp shoulder (experiment 25, step 2) | **Not run.** Rendered on a desk only | The row form is captured; the slope is ours and wider than the old driver's own (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
 | The window on the send and follow rules from the library (D64) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-18. **Never seen running** | The rules themselves are covered by tests. 74 jobs (the test pattern in several forms, the sample drawings, all the experiments) came out with the same bytes before and after the change |
-| Experiments window (D62) | **Used at dad's** in Laser Send 0.3.1, 2026-12-19: it sent experiments 4, 19, 20 and 23. The version with 26 to 28 opened on Chris's PC in dark mode, 2026-12-20 | See "First look at the Experiments window" below |
-| Experiment jobs on the laser | **4 (step 1), 19 version 1, 20 and 23 have run** (2026-12-19). The rest, 3 version 2, 19 version 2, 26, 27 and 28 have not. Every step that sends builds at the defaults and decodes with `JobDecoder` (experiment 24 at `heightMm` 10). 3 version 2, 19 version 2, 26, 27 and 28 were also decoded by `tools/render_job.py` with `bad 0` (2026-12-20) | `CatalogTests`, `GridExperimentsTests`; "Results" under Experiments |
+| Experiments window (D62) | **Used at dad's** in Laser Send 0.3.1, 2026-12-19: it sent experiments 4, 19, 20 and 23. The version with 26 to 28 opened on Chris's PC in dark mode, 2026-12-20, and dad ran 3, 19, 26, 27 and 28 with it on 2026-12-21 | See "First look at the Experiments window" below |
+| Experiment jobs on the laser | **3 version 2, 4 (step 1), 19 (both versions), 20, 23, 26, 27 version 1 and 28 have run.** The rest, and 27 version 2's outlines, have not. Every step that sends builds at the defaults and decodes with `JobDecoder`. 27 version 2's seven jobs also decode with `bad 0` in `tools/render_job.py`, and its six outline jobs drawn over each other make one whole grid (2026-12-21) | `CatalogTests`, `GridExperimentsTests`; "Results" under Experiments |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
-| Settings sent again partway through the line work | **One pair works** and applies from the next cut (experiment 19 version 1, 2026-12-19), but it seems to move every later pen along. A full set of 16 is **open**: it ran once, on a laser that was probably already off by one. Experiment 19 version 2 | "Results" under Experiments |
+| Settings sent again partway through the line work | **Not safe.** Right with one square before the change (experiment 19 version 2, both steps, 2026-12-21). With 16 squares before each new set (27 version 1 step 2) the squares from the 7th of each set on seem to have burned with the next set's settings. Only experiment 19 still does it | "Results, 2026-12-21" under Experiments |
 | Probe forms: relative start, HP-GL shapes | **Not run** | All guesses but the relative start's `PU;PR`. Decoded on a desk only. Experiments 18 and 22, only when Chris asks |
 | A job whose settings are not in full sets of 16 is refused at Send (`SettingsBlockCheck`, D66) | Covered by tests, including the four captured jobs passing | `SettingsBlockCheckTests` |
+| Power 0 | **Does not turn the laser off** (experiment 3 version 2, 2026-12-21): the outline at power 0 came out about as dark as the square before it. A LightBurn layer at power 0 is refused, and so is any job that works at power 0, at Send (`ZeroPowerCheck`, D67) | "Results, 2026-12-21" under Experiments; `ZeroPowerCheckTests` |
+| Engraving that jumps sideways partway | **Seen once, cause not known** (experiment 28 step 2, 2026-12-21). The same step sent again ran clean | "Results, 2026-12-21" under Experiments |
 | Speed / power units away from the defaults | **Not tested** | Only `VS500;FS50` seen |
 | Speeds and sizes shown in LightBurn's units (`/api/units`, fallback `units.speed` / `units.distance`) | **Not tried on a real LightBurn** | Fake API only. Check each of the four speed units, inches and mm, an old pairing (401 on `/api/units`) and a new one (decisions D49) |
 | LightBurn mm/s to the laser's percent (1067 mm/s = 100%) | **Not measured, and not cut.** Brought in on 2026-12-08 after that day's cuts, which were all in percent | Top speed is from the driver's INI and the Mercury manual (decisions D48). Nobody has timed the head |
 | DPI other than 500 | **Not tested.** LightBurn files now choose it (D50); a file left on LightBurn's default interval runs at 250 | |
 | LightBurn interval, PPI and frequency elements | **Not seen in a file from Chris's LightBurn** | Names and defaults from public samples; save a file with them set and check |
-| LPR send | Works against the real TRENDnet box: two jobs of about 78,700 bytes sent from a Mac with `mercury send`, 2026-12-08. The box's status page counted both and showed protocol LPR | Queue name `PS-7270EE-P1`. Not yet sent from the window or from Windows |
+| LPR send | Works against the real TRENDnet box: two jobs of about 78,700 bytes sent from a Mac with `mercury send`, 2026-12-08. The box's status page counted both and showed protocol LPR | Queue name `PS-7270EE-P1`. Since then dad's Windows PC has sent dozens of jobs from the window, up to 1.5 MB. Eight sends of 0.8 to 1.6 MB broke partway on 2026-12-19: see "The 20 second send limit" |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
 | Trying again when the print server does not answer (D57) | Checked against a stand-in that hangs up at each step, and with the waits replaced in tests. **Not seen against the real box**, whose dropout on 2026-12-08 is what it was built for | Tests in `JobSenderTests` and `LprClientTests` |
 | The window on Windows, built on a Mac | It started on Chris's Windows PC on 2026-12-08 and showed a timeout for the default address 192.168.1.43. Nothing else about it is confirmed | Chris. The message then was the system's own text; since reworded |
 | LightBurn reader: geometry | Checked on Chris's 2.2.02 file and 8 older sample files | Pictures look right; see lightburn-file-format.md |
 | LightBurn reader: position and orientation on the table | **Assumed** | The corner comes from the file (D55); the table is taken as 597 x 410 mm. The width is from a ruler held by eye (D54). The depth is from two test-pattern cuts (D56). One LightBurn-format job has been cut: `TextTest`, 2026-12-08, the word TEST from Chris's sample drawing once filled (power 40, speed 50) and once outlined (power 25, speed 10), read as front left and aimed 30 mm from the left and 20 mm up from the front. It ran on wood and "worked" (Chris). The file was made by a script from those letters, not saved by LightBurn, and where it landed was not measured |
 | A full-size LightBurn-format job under real speeds (D48) | Cut twice on 2026-12-08: a 238 x 238 mm plaque on 1/8 inch plywood, 168 KB, engraved lettering plus 5.7 m of scored lines with long curves. At power 40 / 533 mm/s (50%) engraved and power 25 / 107 mm/s (10%) scored it was "much too light". Run again at power 60 and 45, same speeds, it was "perfect" (Chris) | Chris, on site. The same percentages had marked a different piece of wood well earlier that day, so the plywood needs more. Whether the second run went over the first on the same board was not written down. The file was made by a script, not saved by LightBurn |
-| LightBurn pictures engraved as dots (D65) | **Not engraved yet.** DEgg.lbrn2 in all six dot modes and two LightBurn 0.9.24 sample files (see-through icons, one mirrored) convert, decode with `bad 0`, and look right at full size, the right way up against LightBurn's thumbnail, 2026-12-17 | Tests in `LightBurnImageTests`, `ImageRasterizerTests`, `PngDecoderTests`. Open: where a picture sits on its transform (centre inferred), pictures in files saved for a corner other than front left, the Image Mode names other than `stucki` and `dithered`, and LightBurn's adjustment formulas |
-| Grayscale pictures as depth (3D mode, D65) | **Works.** Dad engraved several Grayscale pictures (Chris, 2026-12-20). Photos of two, a sun stone and a dragon and phoenix, show soft shading and clean light areas. Files, wood and settings were not written down. The "not tried" note is gone from the app. Our writer makes the old driver's own 3D jobs from the same picture, byte for byte from the header to the end of the engraving, at power 50 and 100 | `CapturedDepthJobTests`, from three jobs dad printed to a file on 2026-12-18. Open: whether the laser reads the bytes as absolute power, how deep a level burns, and the stored name `grayscale` |
+| LightBurn pictures engraved as dots (D65) | **The built-in test picture of experiment 28 has run as Stucki dots** (2026-12-21), through the same code. No picture from a LightBurn file is on record as dots. DEgg.lbrn2 in all six dot modes and two LightBurn 0.9.24 sample files (see-through icons, one mirrored) convert, decode with `bad 0`, and look right at full size, the right way up against LightBurn's thumbnail, 2026-12-17 | Tests in `LightBurnImageTests`, `ImageRasterizerTests`, `PngDecoderTests`. Open: where a picture sits on its transform (centre inferred), pictures in files saved for a corner other than front left, the Image Mode names other than `stucki` and `dithered`, and LightBurn's adjustment formulas |
+| Grayscale pictures as depth (3D mode, D65) | **Works.** Dad engraved several Grayscale pictures (Chris, 2026-12-20). Photos of two, a sun stone and a dragon and phoenix, show soft shading and clean light areas. Files, wood and settings were not written down. The "not tried" note is gone from the app. Our writer makes the old driver's own 3D jobs from the same picture, byte for byte from the header to the end of the engraving, at power 50 and 100 | `CapturedDepthJobTests`, from three jobs dad printed to a file on 2026-12-18. In experiment 28 the lightest quarter or so of the strip left no mark (power 40, speed 50). Open: how deep a level burns, and the stored name `grayscale` |
 | Runs of at most 128 in engraved rows | What the old driver does. Jobs that ran on 2026-12-08 were made with a limit of 255 | Same captures |
 | Choosing a page of a multi-page file (D59) | Each page of Chris's three-page fixture converted alone with `convert --page N`, `bad 0`, 2026-12-16. Page 2 of the two-page file drawn by `render_job.py` matches the picture LightBurn saved in that file | Unit tests and a look. Not sent to the laser; the window's Page list compiled, **not seen running** |
 | LightBurn 2.2 text objects | **Not tested** | No sample contains one. The lettering cut on 2026-12-08 was stored as outlines, not as a text object |
@@ -353,13 +355,13 @@ jobs are well formed by our own readers, nothing more.
 ### What each experiment answers
 
 When an experiment has been run, update the status row named here and add the
-date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22, 24 and 26 to 28) say so in the window.
+date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 28) say so in the window.
 
 | # | Dad's title | What it answers | Status row it updates |
 |---|---|---|---|
 | 1 | Find settings for a new material | Fill and outline settings for one material, from a grid of 15 | "Laser applies different power per pen" (both rows) |
 | 2 | The faintest mark | The lowest power that marks cardboard and wood | "Speed / power units away from the defaults" |
-| 3 | Show me where it will go (version 2) | Steps 1 and 2: whether power 0 is really off, straight after a dark line in the same setting. Step 3: the everyday use, on the material | "Power 0 may not mean off" under Results |
+| 3 | Retired 2026-12-21 | Power 0 does not turn the laser off, so it cannot show where work will land | |
 | 4 | Does each outline get its own power? | Step 1: whether a job with only line work starts at all. Step 2: per-pen power on lines | "Cuts-only job", "Laser applies different power per pen, on cuts" |
 | 5 | Measuring sheet: edges, distance, round and square | Where the table's corners really are, scale over 500 mm, round and square | "LightBurn reader: position and orientation on the table" (and D54, D56) |
 | 6 | Does going over it again burn deeper? | Whether passes add up on fills | Open question 12 |
@@ -375,15 +377,15 @@ date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22, 24 and 26 to 28
 | 16 | Rows spaced apart | Row step 2 and 4 at full detail along rows | "Row forms", "DPI other than 500" |
 | 17 | Filling the other way | Bottom-up rows. Step 2's rows are the form `engraveOrder: frontToBack` (D60) sends inside a fill, so it also answers what D60 leaves open: whether the laser takes a backward row step, whether rows line up, and whether running with the airflow leaves less stain. D60's order of fills across layers is not tested here | "Row forms", "Engraving front to back" |
 | 18 | Can a job start where the head is? | Relative start, or whether the laser homes first | "Probe forms" |
-| 19 | Can a setting change partway through a job? (version 2) | All 16 settings sent again partway, for the same pen and for the next one. Faint then dark on both means it works | "Settings sent again partway" |
+| 19 | Can a setting change partway through a job? (version 2) | All 16 settings sent again partway. Answered: yes after one square, but not safe in a bigger job (27 version 1) | "Settings sent again partway" |
 | 20 | Retired 2026-12-20 | There is no usable 17th setting | |
 | 21 | Does the laser keep jobs in its memory? | Jobs held without Start, how much of a long name the panel shows | "Our writer's output arrives at the laser" |
 | 22 | Does the laser know shapes? | Each HP-GL shape command, one step each | "Probe forms" |
 | 23 | Retired 2026-12-20 | 3D mode works: its own run and dad's Grayscale pictures. 26 asks the rest | |
-| 24 | Does a very large job run to the end? | A job over the laser's 16 MB memory (about 20 MB) | "LPR send" |
+| 24 | Retired 2026-12-21, never run | It swept a large area at power 0, which would have burned. A large job could be tried again with blank rows | "LPR send" |
 | 25 | Stamp test | Step 1: the stamp as plain fill. Step 2: the sloped shoulder | "Stamp shoulder", "Gray rows, 3D mode" |
 | 26 | Matching shades to ordinary squares | What power a 3D mode level gives, against ordinary fills on the same wood | "Gray rows, 3D mode" |
-| 27 | Material test: every speed and power | Step 1: 81 filled squares in 3D mode. Step 2: 81 outlines, sending all 16 settings five more times; only after 19 version 2 works | "Gray rows, 3D mode", "Settings sent again partway" |
+| 27 | Material test: every speed and power (version 2) | Step 1: 81 filled squares in 3D mode, the same job as version 1. Steps 2 to 7: 81 outlines on one piece, in six jobs of up to 16 settings | "Gray rows, 3D mode", "Laser applies different power per pen, on cuts" |
 | 28 | The same picture as shades and as dots | One built-in picture as Grayscale and as Stucki dots, on the same wood | "LightBurn pictures engraved as dots", "Grayscale pictures as depth" |
 
 ### Results, 2026-12-19
@@ -409,26 +411,50 @@ The dragon and phoenix photo was taken mid-run. The wood is clearly darker on on
 row being engraved, which looks like a second pass going over the first. **Likely:** a second
 pass burns darker in 3D mode. Ask dad whether it was set to two passes (experiment 6).
 
-**Power 0 may not mean off.** This is our reading, not something seen directly. If pairs
-only wrapped round 16 places, pen 1 in both shifted jobs would have had the filler pair
-`VS500;FS0;` and burned nothing. It burned dark both times, and in the first more lightly than
-power 90 at speed 10, with heavy corners. That fits a place that took the new speed (50) but
-kept its old power (90). So until it is known:
-
-- Run experiment 3 version 2, steps 1 and 2 on cardboard, before step 3 on real material.
-- Run 3 before 24, which sweeps a large area at power 0. If 3 marks in step 2, do not run 24.
-- A LightBurn layer that sends work at power 0 gets a warning that it may still burn.
+**Power 0.** The dark line in both shifted jobs hinted that the laser ignores a power of 0 and
+keeps the power that place had. Experiment 3 version 2 has since shown that power 0 burns (below).
 
 If settings come out wrong: laser off for 30 seconds, on again, then 4 step 1 as a check.
 Laser Send copies older than this change can still send 20 and 19 version 1. Do not run them.
 
-**Next, in order:**
+### Results, 2026-12-21
 
-1. Restart, then 19 version 2, both steps.
-2. 3 version 2, steps 1 and 2 on cardboard.
-3. 26, front row then back row.
-4. 27 step 1 on each material. If 19 version 2 came out faint then dark twice, 27 step 2.
-5. 28, shades against dots. No hurry.
+At dad's, Laser Send 0.4.0 (his send log). Chris had told him to switch the laser off and on before every test, and
+he says he did. From phone photos, so darkness is compared within one photo only.
+
+| Run | What happened | Verdict |
+|---|---|---|
+| 19 version 2, both steps, cardboard | Faint then dark, both times | **Confirmed** for one square before the change. It could not show the trouble 27 did |
+| 27 version 1 step 1, light plywood (probably 3 mm Baltic birch, his usual) | All 81 squares in order, labels readable. Power 10 barely marks at speed 60 and up. Speed 10 is very dark with heavy soot from about power 40 | **Works.** A fair engraving chart for that wood |
+| 27 version 1 step 2, the same board | Power 10 and 20 dark in several rows, 30 faint, the whole speed 30 row too light | **Failed**, see below |
+| 26, once | The board was turned between the steps, so the grain runs differently. Darkness at powers 10 to 50 was 17, 24, 27, 26, 33% for levels and 15, 31, 34, 40, 50% for ordinary fills. 27 was burned on the same board afterwards, so the later photo shows both | **Open:** whether an ordinary fill burns more than the same level, or it was the grain |
+| 26 step 1 against 27 step 1, same board, grain and speed 20 | Levels for powers 10 to 50 gave 20, 27, 34, 33, 43% at pen power 50 and 17, 22, 32, 34, 37% at pen power 100 | **Likely:** a level is a power of its own |
+| 28 step 1, shades, a knotty softwood | Good. The light end of the strip and the light side of the ball are bare. Lines 0.3 mm wide stay apart, 0.2 mm fill in | **Works** |
+| 28 step 2, dots, same wood | 10.6 mm in from the back it jumped about 72 mm to the right and carried on. Dad did not touch it. Sent again it ran fine (no photo yet) | **Open**, see below |
+| 3 version 2, steps 1 and 2, cardboard | The power 0 rectangle is about as dark as the power 40 square | **Confirmed:** power 0 does not turn the laser off. **Likely:** it keeps the power from before. The two sends were 81 seconds apart, so a restart in between is unlikely but not ruled out |
+
+**27's outlines: new settings reach squares not drawn yet.** The settings went out 16 at a time.
+In each set the first 6 squares fit their own settings, and from the 7th on they fit the next
+set's. Line darkness measured in the photo fits a change after square 6 best, of all 17 places
+it could be. **Likely:** the laser reads ahead and the new set overwrites the places waiting squares
+will use. The slowest row burned dark where the next set had power 0, which fits experiment 3.
+So settings are sent once per job (D67). A LightBurn job always did that.
+
+**28's jump: a lost move back.** Each engraved row starts where the last one ended. The jump
+measures 71.7 mm and the rows there are 71.5 mm wide (1408 px), so one missed `PR-1408,0;` would do
+exactly this. Dad's Sent jobs folder has the copy that jumped and the one that did not: the same
+bytes, right at that spot, both sent on the first try. **Confirmed:** it is not the job.
+**Open:** whether it was lost between the PC and the laser or in the laser. Any engraving could do
+it. Note the time, file and place if it happens again. Until then, stay near long jobs.
+
+**Also in the send log:** experiments 1, 4 step 2, 14 (twice) and 25 step 1 were sent on 2026-12-19. What
+came out was not written down: ask dad. "Sent" means the print server took it, not that it was run.
+
+**Next:**
+
+1. 27 version 2, steps 2 to 7, on 3 mm Baltic birch.
+2. 26 on a clean piece, not turned between the steps.
+3. 9, cutting through, with Chris there.
 
 ### Before the experiments are used (Chris)
 
@@ -513,17 +539,12 @@ Experiment 25, the stamp fields:
   SimpleShale. Adding the experiments needs a change to `.github`, which is
   Chris's.
 
-- **The 20 second send limit covers the whole job.** The sender writes a job in
-  one blocking write under a 20 second `SendTimeout`. Seen with a loopback test
-  on a Mac; not measured on Windows. Any job the print server has not taken
-  within about 20 seconds (below about 1 MB/s for 20 MB) ends "Not sent", even
-  if the box is only slow. Writing in chunks, with the limit per chunk, would
-  fix it. Not changed, because this send path is the one proven on the laser;
-  Chris's call. Experiment 24 tells dad that "Not sent" is an answer too, and
-  not to send again.
-- **Experiment 24 is big.** It is built when its step is shown (about 20 MB,
-  a fraction of a second on a Mac), and each send keeps a 20 MB `.prn` copy in
-  the send log's `jobs` folder, which holds the last 20 jobs.
+- **The 20 second send limit.** Until 2026-12-22 it covered the whole job, and it
+  broke eight of dad's sends on 2026-12-19 (D57). Now it covers each 16 KB piece.
+  Tested on Windows against the stand-in server: the old code fails a slow server,
+  the new code delivers every byte, and a server that stops is still given up on.
+  **Not yet run against the real print server.** First check: a dad job over 1 MB
+  sends and runs. If it still breaks, the detail in `activity.log` says how far it got.
 
 ## On-site test, in order
 

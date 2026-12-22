@@ -26,7 +26,7 @@ public static class PenChangeExperiment
         "through the line work (JobWriter.RedefinePens: PU; then the pairs), and both start from a restart. " +
         "Step 1: square A on pen 1 at lowPower, a block with pen 1 at highPower, then square B on pen 1. " +
         "Step 2: square A on pen 1, a block with pen 2 at highPower, then square C on pen 2, whose header setting is lowPower. " +
-        "Every other pen is as in the header. Faint then dark on both means blocks of 16 work, and a job could have more than 16 line settings. " +
+        "Every other pen is as in the header. Ran 2026-12-21: faint then dark on both. That does not make it safe: in 27, with 16 outlines before each block, most of them seem to have taken the next block's settings. So no job but this one changes settings partway. " +
         "Dark then faint means the places are off again: restart, then run experiment 4 step 1 as a check.",
         true,
         [

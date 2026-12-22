@@ -13,9 +13,17 @@ internal sealed class FakePrintServer : IDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly Task _session;
+    private readonly ManualResetEventSlim _disposed = new();
+    private readonly TimeSpan _pausePerPiece;
+    private readonly int _stallAfter;
 
-    private FakePrintServer(bool lpd, int refuseAtStep, int hangUpAtStep = 0)
+    private FakePrintServer(bool lpd, int refuseAtStep, int hangUpAtStep = 0, TimeSpan pausePerPiece = default,
+                            int stallAfter = int.MaxValue)
     {
+        _pausePerPiece = pausePerPiece;
+        _stallAfter = stallAfter;
+        // Small, so that a slow or stalled server holds the sender up instead of the system taking it all in.
+        if (pausePerPiece > TimeSpan.Zero || stallAfter < int.MaxValue) _listener.Server.ReceiveBufferSize = PieceSize;
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
         // Its own thread: on a busy machine a pool thread can come seconds late, and the client gives up.
@@ -56,19 +64,44 @@ internal sealed class FakePrintServer : IDisposable
     /// </summary>
     public static FakePrintServer LpdThatHangsUpAt(int step) => new(lpd: true, refuseAtStep: 0, hangUpAtStep: step);
 
+    /// <summary>An LPD server that takes the job slowly: a pause before every <see cref="PieceSize"/> bytes of it.</summary>
+    public static FakePrintServer SlowLpd(TimeSpan pausePerPiece) =>
+        new(lpd: true, refuseAtStep: 0, pausePerPiece: pausePerPiece);
+
+    /// <summary>The same, for a server like port 9100.</summary>
+    public static FakePrintServer SlowRaw(TimeSpan pausePerPiece) =>
+        new(lpd: false, refuseAtStep: 0, pausePerPiece: pausePerPiece);
+
+    /// <summary>An LPD server that takes this much of the job and then no more, without hanging up.</summary>
+    public static FakePrintServer LpdThatStallsAfter(int bytes) =>
+        new(lpd: true, refuseAtStep: 0, stallAfter: bytes);
+
+    /// <summary>How much a slow server takes at a time.</summary>
+    public const int PieceSize = 32 * 1024;
+
     /// <summary>Waits until the connection has been dealt with.</summary>
     public void WaitUntilDone()
     {
         if (!_session.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The fake print server never finished.");
     }
 
-    public void Dispose() => _listener.Stop();
+    public void Dispose()
+    {
+        _disposed.Set();
+        _listener.Stop();
+    }
 
     private void ServeRaw()
     {
         using TcpClient client = _listener.AcceptTcpClient();
         MemoryStream received = new();
-        client.GetStream().CopyTo(received);
+        NetworkStream stream = client.GetStream();
+        byte[] piece = new byte[PieceSize];
+        for (int got = stream.Read(piece); got > 0; got = stream.Read(piece))
+        {
+            received.Write(piece, 0, got);
+            Thread.Sleep(_pausePerPiece);
+        }
         Data = received.ToArray();
     }
 
@@ -111,7 +144,18 @@ internal sealed class FakePrintServer : IDisposable
         string[] data = ReadLine(stream)[1..].Split(' ');
         DataFileName = data[1];
         if (!Reply()) return;
-        Data = ReadExactly(stream, int.Parse(data[0]));
+        byte[] job = new byte[int.Parse(data[0])];
+        for (int at = 0; at < job.Length; at += PieceSize)
+        {
+            if (at >= _stallAfter)
+            {
+                _disposed.Wait();       // still connected, taking nothing
+                return;
+            }
+            Thread.Sleep(_pausePerPiece);
+            stream.ReadExactly(job, at, Math.Min(PieceSize, job.Length - at));
+        }
+        Data = job;
         stream.ReadByte();
         Reply();
     }

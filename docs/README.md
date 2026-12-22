@@ -28,7 +28,7 @@ Written 2026-12-03, covering the work from late November 2026 to that date.
   drive everything.
 - Status: jobs sent from the command line on a Mac have run on the laser
   (2026-12-08); the window sent its first jobs on 2026-12-19, from the Experiments
-  window (D62): four of its 26 guided experiments have run. 1143 unit tests pass (Mac, 2026-12-17).
+  window (D62): eight of its guided experiments had run by 2026-12-21. 1328 unit tests pass (Windows, 2026-12-21).
   testing.md has the details.
 
 ## Terms

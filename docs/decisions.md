@@ -389,10 +389,12 @@ Asked what else would make this safer for dad, Chris took all six suggested:
    last saved version.
 3. **A send log.** Every attempt is a line in
    `%LocalAppData%\LaserSend\sent\sends.jsonl` (time, file, a fingerprint of
-   the job, size, where it went, whether it went). The last 20 jobs are kept
+   the job, size, where it went, whether it went). The last 100 jobs are kept
    beside it as `.prn` with the report shown for each. The Settings page has a
    "Sent jobs..." button that opens the folder. Nothing in the log can stop a
-   send: if it cannot be written it is skipped.
+   send: if it cannot be written it is skipped. (20 until 2026-12-22: a day of
+   experiments had pushed out the jobs dad asked about. 100 of his largest are
+   about 150 MB.)
 4. **Double-send question.** If the very same job (same bytes) was the last
    thing sent, within 10 minutes, Send asks before sending it again. Ten
    minutes is a guess at "by mistake" versus "making another one"; it is
@@ -430,7 +432,7 @@ past the right edge of the work, at the top, so the piece is clear.
 
 ## Code
 
-### D27. C# / .NET 10, no NuGet packages in the shipped code (Chris chose the language) [exceptions: D63, D67]
+### D27. C# / .NET 10, no NuGet packages in the shipped code (Chris chose the language) [exceptions: D63, D69]
 Framework only: `System.Text.Json`, `System.Xml.Linq`, `System.IO.Compression`,
 sockets. The library and both apps build anywhere the SDK is installed. The test
 project is the one exception: it needs xUnit from NuGet.
@@ -479,6 +481,11 @@ suggestions.
 - What to do if the laser turns out not to honor pen changes inside engraving:
   one engrave layer per job, or one job per engrave layer sent back to back.
 
+Added 2026-12-22: **one window at a time** (`OneWindow`). Dad's diary shows Laser
+Send starting two or three times in the same second, five times on 2026-12-19,
+probably because it was slow to appear. A second one now brings the first
+forward and ends. If the first is just closing, the second waits and then opens.
+
 ### D47. The page block, rebuilt on real files (Chris)
 The page block of D40 never fired. Chris added a second page to his test
 drawing, and Laser Send loaded it and stacked both pages into one job. He saw
@@ -518,7 +525,9 @@ percent: `percent = mm/s / 1067 x 100`.
   we sent 0.8% without a word. Now the display unit does not matter.
 - **Limits:** a speed above 1067 mm/s is sent as 100% with a note. A speed
   below half the smallest step (0.1% = 1.07 mm/s) is sent as 0.1% with a
-  note. Steps are 0.1%, about 1.07 mm/s or 64 mm/min.
+  note. Steps are 0.1%, about 1.07 mm/s or 64 mm/min. Since 2026-12-22 a layer
+  that ends up more than 10% off gets a warning: dad's Test_3mm asked for
+  1.7 mm/s and went out as 0.2%, about 2.1 mm/s.
 - **Shown:** the pen list has both numbers, mm/s as in LightBurn and the
   percent the laser's own panel shows.
 - **Not changed:** `pattern.json` pens and the test pattern still take
@@ -782,10 +791,25 @@ logging.
 - **Logging.** `activity.log`, beside `sends.jsonl`, has a line for every
   send, try and connection check, with that detail. `sends.jsonl` gained the
   number of tries, the seconds taken and the detail.
+- **The 20 second limit is per piece, not per job** (added 2026-12-22, Chris).
+  On 2026-12-19 eight of dad's sends, 0.8 to 1.6 MB, broke partway, nearly all
+  about 20 seconds in. The print server was taking about 27 KB/s (508 KB in
+  18.6 s) and the limit covered the whole job. Now the job goes out in 16 KB
+  pieces (`JobBytes`), and only 20 seconds with nothing taken ends the send.
+  Windows' send buffer is held at 64 KB, because by default it takes in a whole
+  large job at once and the wait lands on the next write. A failure's detail in
+  the logs says how many bytes had been handed over, up to about 64 KB of which
+  may not have left the PC. Cost: a slow job takes longer to give an answer, 48
+  seconds for 1.3 MB at that speed. Tested only against the stand-in server.
+- **The window shows how far a send has got** (added 2026-12-22, Chris), as a bar
+  and a percentage under and beside "Sending...". It counts bytes the print server
+  has room for, so it can run up to 64 KB ahead, and it stops at 99% until the
+  print server confirms. It is about sending only, not about the laser's work.
 Cost: a wrong address now takes most of a minute to fail instead of 8 seconds.
 The status line says what is happening meanwhile, and Check connection still
 answers in one try.
-Not verified: none of this has met the real print server. The stand-in in the
+Seen on the real print server: on 2026-12-16 a job went out on the third try.
+Not seen there: every kind of failure. The stand-in in the
 tests hangs up at each step of the conversation; a real wireless dropout may
 look different (a stall instead of a hang-up), which the 20 second read
 limit turns into the same failure.
@@ -1127,7 +1151,23 @@ From the experiments run on 2026-12-19 (testing.md, "Results").
   version they are line strokes, since a job cannot engrave after line work. They use a small font of our own, so a job is the same on
   every PC. The speed cap of 90 stays; 100 is a change to `experiments.json`.
 
-### D67. LightBurn's Kerf Offset moves the cut (Chris)
+### D67. Power 0 is refused, and settings are sent once per job (Chris)
+From the experiments run on 2026-12-21 (testing.md, "Results, 2026-12-21"). Replaces D66 where they differ.
+- **A LightBurn layer at power 0 stops the job**, with a message that says to switch off Output or
+  give the layer a power. It was a warning. Skipping the layer was the other choice, but then the
+  drawing on screen and the job would differ, and dad may have meant to give it a power.
+- **`JobSender` refuses any job that works at power 0** (`ZeroPowerCheck`), so an old `.prn` is caught
+  too. Unused settings in the header stay at 0: nothing selects them.
+- **3 and 24 are retired.** Both needed power 0 to be off. Showing where work will land could be
+  tried again by moving the head with the beam off, the way it already travels between cuts.
+- **27 is version 2.** Its outlines are six jobs of up to 16 settings on one piece, not one job
+  with new settings partway. The price is pressing Start six times. The filled job is the same bytes
+  as before but for its name. Six jobs hold 95 squares, so a 10 x 10 grid is for the fills only.
+- **No job changes settings partway**, except experiment 19, which is kept as the test of it.
+- **Work is moved in LightBurn, not in Laser Send** (Chris). Dad asked to drag the job picture. The
+  saved file would then no longer match what was burned.
+
+### D69. LightBurn's Kerf Offset moves the cut (Chris)
 The `kerf` on a Line layer was ignored without a word. Now each closed outline is
 moved by it before the drawing becomes pixels, so the job picture and the
 table-edge check show the moved line.

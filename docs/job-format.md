@@ -67,7 +67,9 @@ ESC%NUntitled-1 ESC IN; VS500;FS50; (x16) RS65535;PIAuto;IP0,0,2032,2032;SC0,500
   it stopped, even in the next job, until it is switched off. [inferred from burns] That a pair
   sent partway applies from the next cut is [seen on the laser]. `SettingsBlockCheck` refuses
   any other job at Send.
-- `FS0` may leave a place's old power as it was. [inferred, not tested; testing.md, "Results"]
+- `FS0` does not turn the laser off: an outline sent at power 0 burned about as dark as the line
+  before it. [seen on the laser, 2026-12-21] It looks as if the laser ignores the 0 and keeps that
+  place's old power. [inferred] `ZeroPowerCheck` refuses a job that selects such a pen.
 - `RS65535` with default settings. It is the sum of `2^(pen-1)` over the pens with
   "air while engraving" on [code, from the driver's header writer at 0x410c5f].
   Ours writes it from `PenWork.AirWhileEngraving` (default all on). Whether the
@@ -286,7 +288,7 @@ drawing:
 
 | What | Old driver | Ours |
 |---|---|---|
-| Unused pens in the header | defaults, `VS500;FS50;` | `VS500;FS0;` (zero power) |
+| Unused pens in the header | defaults, `VS500;FS50;` | `VS500;FS0;` (zero power, never selected) |
 | End-of-job park | to the page's right edge, top (`PR4001,-248;` in the capture) | 10 mm right of the work, top, if `parkTopRight` is on |
 | PPI | Auto or a number | always `PIAuto;` |
 | `RS` | from checkboxes | from `PenWork.AirWhileEngraving`, default all on (`RS65535;`) |
@@ -359,7 +361,7 @@ in pixels at the job DPI, machine X as usual unless the job starts relative.
 |---|---|---|---|
 | Relative start | `JobOptions.RelativeStart` | Line work only. The cut-only start of section 7 with `PU;PR<x>,<y>;` in place of `PU;PA<X>,<Y>;`, so `PU;PR<x>,<y>;SP<pen>;ESC %E;SP<pen>;PR;` after the usual `ESC *t...` setup. x, y are the page position measured from wherever the head is, with no machine X offset. No end-of-job park (`PU;PG;`), since where the top of the table is, relative to the head, is not known. Fill work, a park, and shape probes are refused. Whether the laser homes before the job, wiping out the start, is the main unknown. Only `PU;PR%d,%d;` itself is in the driver for this start, and "no machine X offset" is attested only for the raster form (`PR<x-1>,<y>`); the device setup and `SP;ESC %E;SP;PR;` around it, and its arguments carrying no offset, are inferred from the absolute cut-only form. | [code: the driver's start switch at `0x41109f` and the cut-only pair `PU;PA%d,%d;` / `PU;PR%d,%d;` at `0x4114bd` / `0x411473`; the surrounding bytes inferred] [not run] |
 | ~~A 17th pen~~ | removed | Tried on 2026-12-19: a 17th pair in the header gives no 17th pen. It seems to overwrite pen 1 and move the next job's settings (section 3). | [run on the laser] |
-| Settings sent again partway | `JobWriter.RedefinePens` | In the line part only: `PU;` then all 16 `VS;FS;` pairs, never fewer. The next cut or probe sends `SP<pen>;` again, even for the pen already selected. The driver only writes pairs in the header. Not `ESC IN;`, which starts a job. | [run on the laser with one pair: it applied from the next cut] [a full 16: open, experiment 19 version 2] |
+| Settings sent again partway | `JobWriter.RedefinePens` | In the line part only: `PU;` then all 16 `VS;FS;` pairs, never fewer. The next cut or probe sends `SP<pen>;` again, even for the pen already selected. The driver only writes pairs in the header. Not `ESC IN;`, which starts a job. | [run on the laser: right with one square before the new set] [not safe: with 16 squares before it, squares 7 to 16 seem to take the new set's settings, as if the laser reads ahead; testing.md, 2026-12-21] |
 | Shape probes | `JobWriter.Probe` | Travel there with the laser off (`PR;PU<dx>,<dy>;`), `SP<pen>;` if the pen changes, then one shape, size r: `PD;CI<r>;` (circle round the head), `PD;AA<X+r>,<Y>,90;` (quarter arc, absolute centre), `PD;AR<r>,0,90;` (the same arc, centre measured from the head), `EA<X+r>,<Y+r>;` and `ER<r>,<r>;` (square outlines, no `PD` first), `PD;EW<r>,0,90;` (quarter wedge), `PD;BZ<X>,<Y-k>,<X+r-k>,<Y-r>,<X+r>,<Y-r>;` and `PD;BR0,-k,r-k,-r,r,-r;` (a quarter circle as one cubic curve, k = round(0.5523 r)). Then `PU;PA<X>,<Y>;PR;`: where the laser leaves the head after a shape is not known (HP-GL's `CI` returns to the centre, the arcs do not), so the head goes back to the start with an absolute move and relative moves resume. That return is itself unseen: in the capture and in the driver's cut-only start, `PA` only comes before `ESC %E`. If the laser ignores it, everything after the probe, the park included, is offset by wherever the shape left the head. Each shape stays within r of the start on each axis if drawn as HP-GL defines (the square corners and arc ends are r x 1.41 away); an arc drawn wrong can reach 2r to the right. The Mercury's command table in the driver has none of these. | [guess] [not run] |
 
 After a probe, both decoders need a `PA` before the next relative move or row

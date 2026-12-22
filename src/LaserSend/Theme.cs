@@ -42,6 +42,10 @@ internal static class Theme
     public static Color SendDisabledBack => Dark ? Color.FromArgb(51, 65, 85) : Color.FromArgb(100, 116, 139);
     public static Color SendDisabledText => Dark ? Color.FromArgb(148, 163, 184) : Color.FromArgb(203, 213, 225);
 
+    // How far a send has got: the green of the Send button on a quiet track.
+    public static Color ProgressBar => SendBack;
+    public static Color ProgressTrack => Dark ? Color.FromArgb(51, 65, 85) : Color.FromArgb(203, 213, 225);
+
     // The picture from LightBurn is drawn for a white page, so it stays on white in dark mode too.
     public static Color PaperBack => Color.White;
     public static Color PaperCaption => Color.FromArgb(71, 85, 105);

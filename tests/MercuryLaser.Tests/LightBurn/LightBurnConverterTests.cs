@@ -306,25 +306,40 @@ public class LightBurnConverterTests
     }
 
     [Theory]
-    [InlineData(0, true)]
-    [InlineData(0.4, true)]                                             // sent as whole percent, so this is 0 too
-    [InlineData(1, false)]
-    public void A_layer_at_power_0_warns_that_the_laser_may_still_burn(double power, bool warns)
+    [InlineData(0)]
+    [InlineData(0.4)]                                                   // sent as whole percent, so this is 0 too
+    public void A_layer_at_power_0_is_refused_and_says_what_to_do(double power)
     {
-        LaserJob job = Convert(LbrnXml.Layer(0, power: power), LbrnXml.Square(0, 100, 100, 10));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Convert(
+            LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10),
+            LbrnXml.Layer(1, power: power, priority: 1), LbrnXml.Square(1, 200, 100, 10)));
 
-        Assert.Equal(warns ? 0 : 1, JobDecoder.Decode(job.Bytes).Pens[0].PowerPercent);
-        Assert.Equal(warns, job.Warnings.Any(w => w.StartsWith("Layer C00 has its power at 0, but the laser may still burn there.")));
+        Assert.StartsWith("Layer C01 has its power at 0. The laser does not turn off at 0", error.Message);
+        Assert.Contains("switch off Output", error.Message);
     }
 
     [Fact]
-    public void A_power_0_layer_that_sends_nothing_does_not_warn()
+    public void Every_layer_at_power_0_is_named()
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Convert(
+            LbrnXml.Layer(0, power: 0), LbrnXml.Square(0, 100, 100, 10),
+            LbrnXml.Layer(1, power: 0, priority: 1), LbrnXml.Square(1, 200, 100, 10)));
+
+        Assert.StartsWith("Layers C00, C01 have their power at 0.", error.Message);
+    }
+
+    [Fact]
+    public void A_layer_at_power_1_is_sent() =>
+        Assert.Equal(1, JobDecoder.Decode(Convert(LbrnXml.Layer(0, power: 1), LbrnXml.Square(0, 100, 100, 10)).Bytes).Pens[0].PowerPercent);
+
+    [Fact]
+    public void A_power_0_layer_that_sends_nothing_does_not_stop_the_job()
     {
         LaserJob job = Convert(
             LbrnXml.Layer(0), LbrnXml.Square(0, 100, 100, 10),
             LbrnXml.Layer(1, power: 0, output: false, priority: 1), LbrnXml.Square(1, 200, 100, 10));
 
-        Assert.DoesNotContain(job.Warnings, w => w.Contains("power at 0"));
+        Assert.NotEmpty(JobDecoder.Decode(job.Bytes).Cuts);
     }
 
     [Fact]
@@ -336,10 +351,32 @@ public class LightBurnConverterTests
         Assert.Contains("Note: Layer C00 speed 0.2 mm/s is slower than the laser can go. Used its slowest, 1.1 mm/s.", job.Report);
     }
 
+    [Theory]
+    [InlineData(1.7, 2, "Layer C00 speed 1.7 mm/s is not one the laser has. The nearest is about 2.1 mm/s, 26% faster.")]
+    [InlineData(1.5, 1, "Layer C00 speed 1.5 mm/s is not one the laser has. The nearest is about 1.1 mm/s, 29% slower.")]
+    [InlineData(0.6, 1, "Layer C00 speed 0.6 mm/s is not one the laser has. The nearest is about 1.1 mm/s, 78% faster.")]
+    public void A_slow_speed_the_laser_has_to_round_a_long_way_is_a_warning(double speed, int speedTenths, string warning)
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: speed), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Equal(speedTenths, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
+        Assert.Contains(warning, job.Warnings);
+    }
+
+    [Theory]
+    [InlineData(5.5)]
+    [InlineData(10)]
+    [InlineData(100)]
+    [InlineData(200)]
+    public void A_speed_the_laser_can_nearly_match_is_not_mentioned(double speed)
+    {
+        Assert.Empty(Convert(LbrnXml.Layer(0, speed: speed), LbrnXml.Square(0, 100, 100, 10)).Warnings);
+    }
+
     [Fact]
     public void A_speed_that_rounds_to_the_slowest_step_is_not_reported()
     {
-        LaserJob job = Convert(LbrnXml.Layer(0, speed: 0.9), LbrnXml.Square(0, 100, 100, 10));
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: 1.0), LbrnXml.Square(0, 100, 100, 10));
 
         Assert.Equal(1, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
         Assert.Empty(job.Warnings);

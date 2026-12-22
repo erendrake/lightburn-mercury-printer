@@ -4,7 +4,7 @@ namespace MercuryLaser.Geometry;
 
 /// <summary>
 /// Moves cut lines sideways to make up for the width the laser burns away, so the
-/// piece that is left has the drawn size. The polygon math is Clipper2's (decisions D67).
+/// piece that is left has the drawn size. The polygon math is Clipper2's (decisions D69).
 /// </summary>
 public static class KerfOffset
 {

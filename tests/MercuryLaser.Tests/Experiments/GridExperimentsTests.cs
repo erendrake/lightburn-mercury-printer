@@ -56,77 +56,96 @@ public class GridExperimentsTests
         }
     }
 
-    [Fact]
-    public void Experiment_27_outlines_every_pair_of_speed_and_power_once_in_order()
-    {
-        DecodedJob job = Decode(MaterialGridExperiment.Create(), 1);
-        Assert.Equal(5, job.Redefinitions.Count);
-        Assert.All(job.Redefinitions, sent => Assert.Equal(16, sent.Count));
-        Assert.Empty(job.Rows);
-        Assert.True(job.Cuts.Count > 81 * 4, "The labels come after the squares.");
+    private static readonly int[] OutlineSteps = [.. Enumerable.Range(1, MaterialGridExperiment.OutlineParts)];
 
-        // Follow the commands as the laser would: which setting is in force for each outline.
-        List<PenSetting> table = [.. job.Pens], used = [];
-        int next = 0;
-        for (int i = 0; i < 81 * 4; i += 4)
+    [Fact]
+    public void Experiment_27_outlines_every_pair_of_speed_and_power_once_in_order_over_six_jobs()
+    {
+        Experiment experiment = MaterialGridExperiment.Create();
+        Assert.Equal(1 + MaterialGridExperiment.OutlineParts, experiment.Steps.Count);
+
+        List<PenSetting> used = [];
+        List<CutSegment> squares = [];
+        foreach (int step in OutlineSteps)
         {
-            int square = i / 4;
-            if (square > 0 && square % 16 == 0) table = job.Redefinitions[next++];
-            used.Add(table[job.Cuts[i].Pen - 1]);
+            DecodedJob job = Decode(experiment, step);
+            Assert.Empty(job.Redefinitions);                            // settings sent partway went wrong on the laser
+            Assert.Empty(job.Rows);
+            int count = Math.Min(16, 81 - squares.Count / 4);
+            List<CutSegment> outlines = job.Cuts.Take(count * 4).ToList();
+            Assert.Equal(Enumerable.Range(1, count).SelectMany(pen => Enumerable.Repeat(pen, 4)), outlines.Select(c => c.Pen));
+            used.AddRange(Enumerable.Range(0, count).Select(i => job.Pens[i]));
+            squares.AddRange(outlines);
+
+            // Only the last job has more: the label strokes, in the label's own setting.
+            List<CutSegment> rest = job.Cuts.Skip(count * 4).ToList();
+            Assert.Equal(step == OutlineSteps[^1], rest.Count > 0);
+            Assert.All(rest, cut => Assert.Equal(new PenSetting(150, 40), job.Pens[cut.Pen - 1]));
         }
 
         Assert.Equal(Tens.Reverse().SelectMany(speed => Tens.Select(power => new PenSetting(speed * 10, power))), used);
-        Assert.Equal(job.Redefinitions.Count, next);
 
-        // Everything after the squares is label strokes, in the label's own setting.
-        Assert.All(job.Cuts.Skip(81 * 4), cut => Assert.Equal(new PenSetting(150, 40), table[cut.Pen - 1]));
-
-        // Each set goes out between the outlines it belongs to, 16 at a time.
-        List<int> outlinesBefore = [];
-        int lines = 0;
-        for (int i = 0; i < job.Commands.Count; i++)
-        {
-            if (job.Commands[i].StartsWith("PD")) lines++;
-            if (job.Commands[i].StartsWith("VS") && !job.Commands[i - 1].StartsWith("FS") && lines > 0) outlinesBefore.Add(lines / 4);
-        }
-
-        Assert.Equal([16, 32, 48, 64, 80], outlinesBefore);
+        // All six jobs share one grid: nine rows of nine places, left to right, front to back.
+        List<(int X, int Y)> places = squares.Chunk(4).Select(s => (s.Min(c => c.From.X), s.Min(c => c.From.Y))).ToList();
+        Assert.Equal(9, places.Select(p => p.X).Distinct().Count());
+        Assert.Equal(9, places.Select(p => p.Y).Distinct().Count());
+        Assert.Equal(places.OrderByDescending(p => p.Y).ThenBy(p => p.X), places);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public void Experiment_27_burns_front_to_back_with_nothing_behind_the_slowest_row(int step)
+    [Fact]
+    public void Experiment_27_asks_for_a_piece_that_holds_the_whole_grid_in_every_part()
+    {
+        Experiment experiment = MaterialGridExperiment.Create();
+        string? whole = MaterialSize.For(experiment.Steps[0], Build(experiment, 0));
+        Assert.NotNull(whole);
+        Assert.All(OutlineSteps, step => Assert.Equal(whole, MaterialSize.For(experiment.Steps[step], Build(experiment, step))));
+    }
+
+    [Fact]
+    public void Experiment_27_fills_burn_front_to_back_with_nothing_behind_the_slowest_row()
     {
         // The air runs from front to back (smaller Y), so soot must have no clean square or label in its way.
-        LaserJob job = Build(MaterialGridExperiment.Create(), step);
+        LaserJob job = Build(MaterialGridExperiment.Create(), 0);
         List<double> backEdges = job.Picture!.Shapes.SkipLast(1).Select(s => s.Outlines.SelectMany(o => o).Min(p => p.Y)).ToList();
         Assert.Equal(backEdges.OrderDescending(), backEdges);
         Assert.All(job.Picture.Shapes[^1].Outlines.SelectMany(o => o), p => Assert.True(p.Y >= backEdges[^1]));
 
         DecodedJob decoded = JobDecoder.Decode(job.Bytes);
-        List<int> sent = step == 0
-            ? decoded.Rows.Where(r => r.Pen < 10).GroupBy(r => r.Pen).Select(g => g.Min(r => r.Y)).ToList()
-            : decoded.Cuts.Take(81 * 4).Chunk(9 * 4).Select(row => row.Min(c => c.From.Y)).ToList();
+        List<int> sent = decoded.Rows.Where(r => r.Pen < 10).GroupBy(r => r.Pen).Select(g => g.Min(r => r.Y)).ToList();
         Assert.Equal(9, sent.Count);
         Assert.Equal(sent.OrderDescending(), sent);
-
-        // The labels are written last.
-        if (step == 0) Assert.Equal(Enumerable.Range(1, 10), decoded.Rows.Select(r => r.Pen).Distinct());
+        Assert.Equal(Enumerable.Range(1, 10), decoded.Rows.Select(r => r.Pen).Distinct());      // the labels last
     }
 
     [Fact]
-    public void Experiment_27_goes_up_to_100_when_the_lists_do()
+    public void Experiment_27_fills_go_up_to_100_when_the_lists_do_and_the_outlines_say_they_cannot()
     {
         double[] powers = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
         Dictionary<string, IReadOnlyList<double>> overrides = new() { ["powers"] = powers, ["speeds"] = powers.Reverse().ToArray() };
-        for (int step = 0; step < 2; step++)
+        Experiment experiment = MaterialGridExperiment.Create();
+        LaserJob fills = Build(experiment, 0, overrides);
+        Assert.Empty(JobLimitCheck.Warnings(fills, new ExperimentLimits(MaxSpeed: 100)));
+        Assert.NotEmpty(JobLimitCheck.Warnings(fills, new ExperimentLimits()));
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Build(experiment, 1, overrides));
+        Assert.Equal("The outlines hold at most 95 squares, and these numbers ask for 100. Tell Chris.", error.Message);
+    }
+
+    [Theory]
+    [InlineData(4, 4, 2)]                                               // 16 squares fill part 1, so the labels are alone in part 2
+    [InlineData(3, 5, 1)]
+    public void Experiment_27_with_a_small_grid_ends_early_and_says_so(int powers, int speeds, int parts)
+    {
+        Dictionary<string, IReadOnlyList<double>> overrides = new()
         {
-            LaserJob job = Build(MaterialGridExperiment.Create(), step, overrides);
-            Assert.Null(SettingsBlockCheck.Problem(job.Bytes));
-            Assert.Empty(JobLimitCheck.Warnings(job, new ExperimentLimits(MaxSpeed: 100)));
-            Assert.NotEmpty(JobLimitCheck.Warnings(job, new ExperimentLimits()));
-        }
+            ["powers"] = Enumerable.Range(1, powers).Select(i => i * 10.0).ToArray(),
+            ["speeds"] = Enumerable.Range(1, speeds).Select(i => i * 10.0).ToArray(),
+        };
+        Experiment experiment = MaterialGridExperiment.Create();
+        int outlines = Enumerable.Range(1, parts).Sum(step => JobDecoder.Decode(Build(experiment, step, overrides).Bytes).Pens.Count(p => p.PowerPercent > 0));
+        Assert.Equal(powers * speeds + 1, outlines);
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Build(experiment, parts + 1, overrides));
+        Assert.StartsWith("There is nothing left to draw", error.Message);
     }
 
     [Fact]

@@ -106,17 +106,22 @@ public static class LightBurnConverter
         LaserSettings atDpi = settings.WithDpi(resolution.Dpi);
 
         List<PenWork> pens = [];
+        List<string> atZero = [];
         foreach (LbrnLayer layer in sent)
         {
             PenWork pen = PenFor(layer, atDpi, origin, shown, notes, dithers.GetValueOrDefault(layer));
             if (!pen.HasWork) continue;
             pens.Add(pen);
-            if (PenSetting.FromPercent(pen.Speed, pen.Power).PowerPercent == 0)
-            {
-                // Two runs on 2026-12-19 fit the laser keeping its last power when it is sent 0 (docs/testing.md).
-                notes.Add($"Layer {layer.Name} has its power at 0, but the laser may still burn there. " +
-                          "If it should not be burned, switch off Output for that layer in LightBurn and save.");
-            }
+            if (PenSetting.FromPercent(pen.Speed, pen.Power).PowerPercent == 0) atZero.Add(layer.Name);
+        }
+        if (atZero.Count > 0)
+        {
+            // Seen on 2026-12-21: an outline at power 0 burned (docs/testing.md, experiment 3).
+            string which = atZero.Count == 1 ? $"Layer {atZero[0]} has its" : $"Layers {string.Join(", ", atZero)} have their";
+            throw new InvalidOperationException(
+                $"{which} power at 0. The laser does not turn off at 0 and would still burn there. " +
+                "If it should not be burned, switch off Output for that layer in LightBurn. " +
+                "If it should be, give it a power. Then save.");
         }
 
         if (pages is not null && pens.Count == 0)
@@ -234,6 +239,9 @@ public static class LightBurnConverter
         _ => "front left",
     };
 
+    /// <summary>How far off the speed asked for, as a share, a layer may run before the person is told.</summary>
+    private const double SpeedChangeWorthSaying = 0.10;
+
     /// <param name="dither">For an Image layer: how its pictures become dots. Null for depth (Grayscale).</param>
     private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, DisplayUnits shown,
                                   List<string> notes, DitherMethod? dither)
@@ -253,6 +261,15 @@ public static class LightBurnConverter
                       $"Used its slowest, {unit.Write(Slowest)}.");
         }
         double speed = Math.Clamp(layer.Speed, Slowest, Top);
+        // Slow speeds are few and far apart: 1.7 mm/s goes out as 2.1, and a cut may not go through.
+        double stepped = MercuryMachine.SteppedSpeed(speed);
+        double change = stepped / layer.Speed - 1;
+        // Past either end of the range has its own note, above.
+        if (layer.Speed is >= Slowest / 2 and <= Top && Math.Abs(change) > SpeedChangeWorthSaying)
+        {
+            notes.Add($"Layer {layer.Name} speed {unit.Write(layer.Speed)} is not one the laser has. The nearest is " +
+                      $"about {unit.Write(stepped)}, {Math.Abs(change) * 100:0}% {(change > 0 ? "faster" : "slower")}.");
+        }
 
         PenWork pen = new()
         {

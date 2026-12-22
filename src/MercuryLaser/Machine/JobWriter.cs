@@ -174,6 +174,8 @@ public sealed class JobWriter
     /// never fewer: a lone pair seems to leave every later job's settings one place off
     /// (<see cref="SettingsBlockCheck"/>). The next cut or probe selects its pen again, even
     /// the same one, so the new settings apply.
+    /// Not for everyday jobs: with 16 outlines before each new set, the outlines from the 7th
+    /// on seem to have burned with the new set's settings (2026-12-21, docs/testing.md).
     /// </summary>
     public void RedefinePens(IReadOnlyList<PenSetting> pairs)
     {

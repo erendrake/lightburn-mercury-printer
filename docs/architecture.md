@@ -64,6 +64,7 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `JobCommands` | Reads a finished job's plain commands, skipping names and row contents. For the checks below |
 | `SettingsBlockCheck` | Refuses a job whose settings are not in full sets of 16 (D66). `JobSender` runs it on every send |
+| `ZeroPowerCheck` | Refuses a job that works with a setting at power 0, because the laser burns there anyway (D67). `JobSender` runs it on every send |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
 | `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder`. `EngraveGray` sends 3D mode rows (Grayscale pictures and two experiments; never in one job with ordinary rows). Experiments only: `RedefinePens` (settings sent again partway), `Probe` (an HP-GL shape command) |
 | `JobOptions` | How a job is written apart from the drawing: the air mask (`RS`), rows in one direction, row step, bottom up, run-up scale, relative start, extra header pens. Every default is the old driver's form, so a default job is unchanged byte for byte. `For(EngraveOrder)` and `With(EngraveOrder)` turn front to back (D60) into `BottomUp`; ordinary jobs set nothing else, only experiments do (job-format.md section 12) |
@@ -85,7 +86,7 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 | `Hatch` | Parallel lines at an angle clipped to a convex outline, zigzagging; angled fill and cross-hatch as line work (experiment 14) |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
 | `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
-| `KerfOffset`, `KerfResult` | Moves closed outlines outward or inward by the kerf, holes the other way, and counts what it could not do (D67). The only user of Clipper2 |
+| `KerfOffset`, `KerfResult` | Moves closed outlines outward or inward by the kerf, holes the other way, and counts what it could not do (D69). The only user of Clipper2 |
 | `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
 | `BoundingBox` | The upright box around some points |
 | `Length` | Millimetres per inch, and millimetres to pixels and back |
@@ -182,7 +183,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `SendFailedException` | A send that failed: the message for the person, whether anything had gone out, whether waiting may help, and the system's own wording for the log |
 | `ActivityLog` | A plain text diary beside the send log: every send, every try, every connection check, with the technical cause of each failure |
 | `ConnectionCheck`, `QueueAnswer` | The outcome of that check, and what the print server said about the queue |
-| `SendLog`, `SendRecord` | The record of every send: one JSON line per attempt and the last 20 jobs kept as files. Also answers "was this same job just sent?" and, for experiments, "was this job ever sent?" (`LastSuccessful`) |
+| `SendLog`, `SendRecord` | The record of every send: one JSON line per attempt and the last 100 jobs kept as files. Also answers "was this same job just sent?" and, for experiments, "was this job ever sent?" (`LastSuccessful`) |
 | `SendConcerns` | Turns a machine mismatch, unsaved changes and a just-sent job into one question to ask before sending. `SentAgain` is the repeat-send sentence on its own, for the Experiments window |
 | `SendReadiness` | The "Not ready to send. ... Click Settings." status for settings that cannot send, shared by both windows |
 | `SentStatus` | The "Sent at ... Press Start on the laser." status, or "do not press Start" for a job that should wait in the laser (experiment 21) |
@@ -190,6 +191,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `QueueNameFinder` | Reads the print server's web pages (front page, then its links and frames) looking for a queue name by its shape |
 | `LprClient` | RFC 1179, job sent as a raw file. `AskAboutQueue` names the queue, reads the answer, and aborts |
 | `RawTcpClient` | Connect, write, close |
+| `JobBytes` | Writes the job in 16 KB pieces, 20 seconds allowed for each, reports the percentage as it goes, and says how far it got when it fails (D57) |
 | `TcpConnection` | Connects with an 8 second limit. A failure names the address and says what it means in plain words; the system's error text goes to the log |
 
 ### `Release`: what this build is called and where updates come from (D63)
@@ -215,7 +217,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `ExperimentOverrides`, `ExperimentLimits` | Reads `experiments.json` (current folder, then beside the program): limits (power 100, speed 90 by default) and per-experiment numbers. Bad content becomes plain `Problems`, never an exception |
 | `ExperimentContext` | What a step's build gets: the settings, the values, and the stamp picture for experiment 25 |
 | `ExperimentLayout` | Where experiment work goes: 30 mm from the left, 20 mm up from the front of the bed in use |
-| `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway. Fails closed. `SettingsBlockCheck` is the other gate, at Send |
+| `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway. Fails closed. `SettingsBlockCheck` and `ZeroPowerCheck` are the other gates, at Send |
 | `ExperimentSendCheck`, `SendDecision`, `SendDecisionKind` | Before sending: refuse over the limits, ask about a repeat, or send |
 | `MaterialSize` | How big a piece of material a step needs, worked out from the job's picture: whole inches, measured from the front left corner of the table, with 25 mm to spare. Experiments 5, 18, 21 (step 1) and 26 give the size in their own words instead (`MaterialGivesSize`) |
 | `DadText` | The banned words and the check that dad's text avoids them |
@@ -227,15 +229,15 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `StampShoulder` | Turns a standing picture into 3D mode levels with a sloped shoulder (our own slope, job-format.md section 12) |
 
 `Experiments/Catalog` holds one static class per experiment (`MaterialSettingsExperiment` 1,
-`FaintestMarkExperiment` 2, `ShowWhereExperiment` 3, `OutlinePowerExperiment` 4,
+`FaintestMarkExperiment` 2, `OutlinePowerExperiment` 4,
 `MeasuringSheetExperiment` 5, `PassesExperiment` 6, `AirExperiment` 7,
 `ResolutionExperiment` 8, `CuttingThroughExperiment` 9, `CutWidthExperiment` 10,
 `SameSpotTwiceExperiment` 11, `CornersExperiment` 12, `RowDirectionExperiment` 13,
 `AngledFillExperiment` 14, `RunUpExperiment` 15, `RowSpacingExperiment` 16,
 `BottomUpExperiment` 17, `RelativeStartExperiment` 18, `PenChangeExperiment` 19,
 `MemoryExperiment` 21, `ShapesExperiment` 22,
-`LargeJobExperiment` 24, `StampExperiment` 25,
-`GrayMatchExperiment` 26, `MaterialGridExperiment` 27, `DotsOrShadesExperiment` 28; 20 and 23 are retired), each with
+`StampExperiment` 25,
+`GrayMatchExperiment` 26, `MaterialGridExperiment` 27, `DotsOrShadesExperiment` 28; 3, 20, 23 and 24 are retired), each with
 an `Experiment` property, plus internal helpers: `ExperimentShapes` (fill squares and
 outlined boxes), `FillSettingsText` and `ChrisAsksText` (shared lines of dad's text),
 `WriterJob` (picture, report, bed check and park for jobs written with `JobWriter`
@@ -299,7 +301,7 @@ when `--config` names a file.
   warning. Settings are the main window's (`pattern.json` plus `LocalState`).
   Never seen running.
 - `LaserSend/JobSendRunner`: runs `SendRunner` without holding up the window and shows
-  how it goes in the status line. Shared by both windows.
+  how it goes in the status line, with a bar and a percentage. Shared by both windows.
 - `LaserSend/SendQuestion`: the Yes / No question box, No the default, shared
   by both windows.
 - `LaserSend/StampFields`, `LaserSend/StampDrawing`: experiment 25's boxes
@@ -328,6 +330,8 @@ when `--config` names a file.
   exe's icon (`ApplicationIcon`) and is also embedded so the window can show it
   in its title bar. Drawn by `tools/make_icon.py`; sizes of 32 pixels and under
   use a simpler version of the picture.
+- `LaserSend/OneWindow`: lets one window be open at a time. A second Laser Send brings
+  the first forward and ends (D46).
 - `LaserSend/Program` turns on "follow Windows' light or dark setting", starts
   the window, and opens a file named on the command line.
 

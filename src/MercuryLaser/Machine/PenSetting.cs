@@ -5,7 +5,7 @@ namespace MercuryLaser.Machine;
 /// <param name="PowerPercent">Power in whole percent: 0 to 100. Sent as FS.</param>
 public readonly record struct PenSetting(int SpeedTenths, int PowerPercent)
 {
-    /// <summary>What we send for pens a job does not use: zero power, so a stray pen select cannot burn.</summary>
+    /// <summary>What we send for pens a job does not use. Zero power does not turn the laser off, so nothing may select one (<see cref="ZeroPowerCheck"/>).</summary>
     public static readonly PenSetting Unused = new(500, 0);
 
     /// <summary>From the 0.1 to 100 speed and 0 to 100 power that people type.</summary>
