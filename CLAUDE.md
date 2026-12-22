@@ -227,5 +227,5 @@ changed partway (D67); one engraving jumped 72 mm sideways once, cause unknown; 
 builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
 choice and everything after it. Not done yet: the window has not been seen with
-the origin mark, the bed size or the Page list, no file saved by dad's LightBurn has been cut,
+the origin mark, the bed size or the Page list, no cut from a file dad's LightBurn saved is on record (several were sent, docs/testing.md),
 a LightBurn text object has not been tried, and 27 version 2's outlines have not run. See `docs/testing.md`.

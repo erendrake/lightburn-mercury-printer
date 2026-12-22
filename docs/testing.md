@@ -43,7 +43,7 @@ row and add the date.
 | LightBurn mm/s to the laser's percent (1067 mm/s = 100%) | **Not measured, and not cut.** Brought in on 2026-12-08 after that day's cuts, which were all in percent | Top speed is from the driver's INI and the Mercury manual (decisions D48). Nobody has timed the head |
 | DPI other than 500 | **Not tested.** LightBurn files now choose it (D50); a file left on LightBurn's default interval runs at 250 | |
 | LightBurn interval, PPI and frequency elements | **Not seen in a file from Chris's LightBurn** | Names and defaults from public samples; save a file with them set and check |
-| LPR send | Works against the real TRENDnet box: two jobs of about 78,700 bytes sent from a Mac with `mercury send`, 2026-12-08. The box's status page counted both and showed protocol LPR | Queue name `PS-7270EE-P1`. Not yet sent from the window or from Windows |
+| LPR send | Works against the real TRENDnet box: two jobs of about 78,700 bytes sent from a Mac with `mercury send`, 2026-12-08. The box's status page counted both and showed protocol LPR | Queue name `PS-7270EE-P1`. Since then dad's Windows PC has sent dozens of jobs from the window, up to 1.5 MB. Eight sends of 0.8 to 1.6 MB broke partway on 2026-12-19: see "The 20 second send limit" |
 | Raw TCP send | Checked against a stand-in server | Unknown whether the TRENDnet box listens on 9100 |
 | Trying again when the print server does not answer (D57) | Checked against a stand-in that hangs up at each step, and with the waits replaced in tests. **Not seen against the real box**, whose dropout on 2026-12-08 is what it was built for | Tests in `JobSenderTests` and `LprClientTests` |
 | The window on Windows, built on a Mac | It started on Chris's Windows PC on 2026-12-08 and showed a timeout for the default address 192.168.1.43. Nothing else about it is confirmed | Chris. The message then was the system's own text; since reworded |
@@ -418,7 +418,7 @@ Laser Send copies older than this change can still send 20 and 19 version 1. Do 
 
 ### Results, 2026-12-21
 
-At dad's, Laser Send 0.4.0 as far as is known. Chris had told him to switch the laser off and on before every test, and
+At dad's, Laser Send 0.4.0 (his send log). Chris had told him to switch the laser off and on before every test, and
 he says he did. From phone photos, so darkness is compared within one photo only.
 
 | Run | What happened | Verdict |
@@ -426,11 +426,11 @@ he says he did. From phone photos, so darkness is compared within one photo only
 | 19 version 2, both steps, cardboard | Faint then dark, both times | **Confirmed** for one square before the change. It could not show the trouble 27 did |
 | 27 version 1 step 1, light plywood (probably 3 mm Baltic birch, his usual) | All 81 squares in order, labels readable. Power 10 barely marks at speed 60 and up. Speed 10 is very dark with heavy soot from about power 40 | **Works.** A fair engraving chart for that wood |
 | 27 version 1 step 2, the same board | Power 10 and 20 dark in several rows, 30 faint, the whole speed 30 row too light | **Failed**, see below |
-| 26, twice | The board was turned between the steps both times, so the grain runs differently. On the clean board, darkness at powers 10 to 50 was 17, 24, 27, 26, 33% for levels and 15, 31, 34, 40, 50% for ordinary fills | **Open:** whether an ordinary fill burns more than the same level, or it was the grain |
+| 26, once | The board was turned between the steps, so the grain runs differently. Darkness at powers 10 to 50 was 17, 24, 27, 26, 33% for levels and 15, 31, 34, 40, 50% for ordinary fills. 27 was burned on the same board afterwards, so the later photo shows both | **Open:** whether an ordinary fill burns more than the same level, or it was the grain |
 | 26 step 1 against 27 step 1, same board, grain and speed 20 | Levels for powers 10 to 50 gave 20, 27, 34, 33, 43% at pen power 50 and 17, 22, 32, 34, 37% at pen power 100 | **Likely:** a level is a power of its own |
 | 28 step 1, shades, a knotty softwood | Good. The light end of the strip and the light side of the ball are bare. Lines 0.3 mm wide stay apart, 0.2 mm fill in | **Works** |
 | 28 step 2, dots, same wood | 10.6 mm in from the back it jumped about 72 mm to the right and carried on. Dad did not touch it. Sent again it ran fine (no photo yet) | **Open**, see below |
-| 3 version 2, steps 1 and 2, cardboard | The power 0 rectangle is about as dark as the power 40 square | **Confirmed:** power 0 does not turn the laser off. **Likely:** it keeps the power from before. Not known whether he restarted between the steps |
+| 3 version 2, steps 1 and 2, cardboard | The power 0 rectangle is about as dark as the power 40 square | **Confirmed:** power 0 does not turn the laser off. **Likely:** it keeps the power from before. The two sends were 81 seconds apart, so a restart in between is unlikely but not ruled out |
 
 **27's outlines: new settings reach squares not drawn yet.** The settings went out 16 at a time.
 In each set the first 6 squares fit their own settings, and from the 7th on they fit the next
@@ -441,9 +441,13 @@ So settings are sent once per job (D67). A LightBurn job always did that.
 
 **28's jump: a lost move back.** Each engraved row starts where the last one ended. The jump
 measures 71.7 mm and the rows there are 71.5 mm wide (1408 px), so one missed `PR-1408,0;` would do
-exactly this. Built again, the job is right at that spot. **Open:** whether it was lost on the
-way or in the laser. Any engraving could do it. To do: compare the two sent copies in dad's
-Sent jobs folder, and note the time, file and place if it happens again. Until then, stay near long jobs.
+exactly this. Dad's Sent jobs folder has the copy that jumped and the one that did not: the same
+bytes, right at that spot, both sent on the first try. **Confirmed:** it is not the job.
+**Open:** whether it was lost between the PC and the laser or in the laser. Any engraving could do
+it. Note the time, file and place if it happens again. Until then, stay near long jobs.
+
+**Also in the send log:** experiments 1, 4 step 2, 14 (twice) and 25 step 1 were sent on 2026-12-19. What
+came out was not written down: ask dad. "Sent" means the print server took it, not that it was run.
 
 **Next:**
 
@@ -540,7 +544,10 @@ Experiment 25, the stamp fields:
   within about 20 seconds (below about 1 MB/s for 20 MB) ends "Not sent", even
   if the box is only slow. Writing in chunks, with the limit per chunk, would
   fix it. Not changed, because this send path is the one proven on the laser;
-  Chris's call.
+  Chris's call. **It has now happened to dad:** on 2026-12-19 eight sends of Dog, Thors Hammer
+  and dragon (0.8 to 1.6 MB) broke, nearly all about 20 seconds in, when the box was taking about
+  27 KB/s (508 KB in 18.6 s). That evening it took 100 KB/s or more and they went through. A 1.5 MB
+  job on 2026-12-20 took 18.0 seconds, so the limit is still close. Why the speed changed is not known.
 
 ## On-site test, in order
 
