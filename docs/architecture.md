@@ -182,7 +182,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `SendFailedException` | A send that failed: the message for the person, whether anything had gone out, whether waiting may help, and the system's own wording for the log |
 | `ActivityLog` | A plain text diary beside the send log: every send, every try, every connection check, with the technical cause of each failure |
 | `ConnectionCheck`, `QueueAnswer` | The outcome of that check, and what the print server said about the queue |
-| `SendLog`, `SendRecord` | The record of every send: one JSON line per attempt and the last 20 jobs kept as files. Also answers "was this same job just sent?" and, for experiments, "was this job ever sent?" (`LastSuccessful`) |
+| `SendLog`, `SendRecord` | The record of every send: one JSON line per attempt and the last 100 jobs kept as files. Also answers "was this same job just sent?" and, for experiments, "was this job ever sent?" (`LastSuccessful`) |
 | `SendConcerns` | Turns a machine mismatch, unsaved changes and a just-sent job into one question to ask before sending. `SentAgain` is the repeat-send sentence on its own, for the Experiments window |
 | `SendReadiness` | The "Not ready to send. ... Click Settings." status for settings that cannot send, shared by both windows |
 | `SentStatus` | The "Sent at ... Press Start on the laser." status, or "do not press Start" for a job that should wait in the laser (experiment 21) |
@@ -190,6 +190,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `QueueNameFinder` | Reads the print server's web pages (front page, then its links and frames) looking for a queue name by its shape |
 | `LprClient` | RFC 1179, job sent as a raw file. `AskAboutQueue` names the queue, reads the answer, and aborts |
 | `RawTcpClient` | Connect, write, close |
+| `JobBytes` | Writes the job in 16 KB pieces, 20 seconds allowed for each, reports the percentage as it goes, and says how far it got when it fails (D57) |
 | `TcpConnection` | Connects with an 8 second limit. A failure names the address and says what it means in plain words; the system's error text goes to the log |
 
 ### `Release`: what this build is called and where updates come from (D63)
@@ -299,7 +300,7 @@ when `--config` names a file.
   warning. Settings are the main window's (`pattern.json` plus `LocalState`).
   Never seen running.
 - `LaserSend/JobSendRunner`: runs `SendRunner` without holding up the window and shows
-  how it goes in the status line. Shared by both windows.
+  how it goes in the status line, with a bar and a percentage. Shared by both windows.
 - `LaserSend/SendQuestion`: the Yes / No question box, No the default, shared
   by both windows.
 - `LaserSend/StampFields`, `LaserSend/StampDrawing`: experiment 25's boxes
@@ -328,6 +329,8 @@ when `--config` names a file.
   exe's icon (`ApplicationIcon`) and is also embedded so the window can show it
   in its title bar. Drawn by `tools/make_icon.py`; sizes of 32 pixels and under
   use a simpler version of the picture.
+- `LaserSend/OneWindow`: lets one window be open at a time. A second Laser Send brings
+  the first forward and ends (D46).
 - `LaserSend/Program` turns on "follow Windows' light or dark setting", starts
   the window, and opens a file named on the command line.
 

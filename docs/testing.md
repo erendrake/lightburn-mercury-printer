@@ -538,16 +538,12 @@ Experiment 25, the stamp fields:
   SimpleShale. Adding the experiments needs a change to `.github`, which is
   Chris's.
 
-- **The 20 second send limit covers the whole job.** The sender writes a job in
-  one blocking write under a 20 second `SendTimeout`. Seen with a loopback test
-  on a Mac; not measured on Windows. Any job the print server has not taken
-  within about 20 seconds (below about 1 MB/s for 20 MB) ends "Not sent", even
-  if the box is only slow. Writing in chunks, with the limit per chunk, would
-  fix it. Not changed, because this send path is the one proven on the laser;
-  Chris's call. **It has now happened to dad:** on 2026-12-19 eight sends of Dog, Thors Hammer
-  and dragon (0.8 to 1.6 MB) broke, nearly all about 20 seconds in, when the box was taking about
-  27 KB/s (508 KB in 18.6 s). That evening it took 100 KB/s or more and they went through. A 1.5 MB
-  job on 2026-12-20 took 18.0 seconds, so the limit is still close. Why the speed changed is not known.
+- **The 20 second send limit.** Until 2026-12-22 it covered the whole job, and it
+  broke eight of dad's sends on 2026-12-19 (D57). Now it covers each 16 KB piece.
+  Tested on Windows against the stand-in server: the old code fails a slow server,
+  the new code delivers every byte, and a server that stops is still given up on.
+  **Not yet run against the real print server.** First check: a dad job over 1 MB
+  sends and runs. If it still breaks, the detail in `activity.log` says how far it got.
 
 ## On-site test, in order
 

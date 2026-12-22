@@ -21,8 +21,9 @@ public sealed class SendRunner(SendLog sendLog, ActivityLog activity, string dia
     /// <param name="name">What to call the job in the diary (a file name, or "Experiment 7, step 2").</param>
     /// <param name="file">What the send log records as the file: the full path, when there is one.</param>
     /// <param name="progress">Told about each try that failed and will be repeated.</param>
+    /// <param name="percentSent">Told how much of the job has gone out, as <see cref="JobBytes.Write"/> describes.</param>
     public SendResult Send(LaserSettings settings, byte[] job, string report, string name, string file,
-                           Action<SendProgress>? progress = null)
+                           Action<SendProgress>? progress = null, Action<int>? percentSent = null)
     {
         string target = JobSender.Target(settings);
         Write($"Sending {name}, {job.Length:N0} bytes, to {target}.");
@@ -37,7 +38,7 @@ public sealed class SendRunner(SendLog sendLog, ActivityLog activity, string dia
 
         try
         {
-            SendOutcome outcome = JobSender.Send(settings, job, Report);
+            SendOutcome outcome = JobSender.Send(settings, job, Report, percentSent: percentSent);
             string onTry = outcome.Tries > 1 ? $" on try {outcome.Tries}" : "";
             sendLog.Record(file, job, report, target, sent: true, "Sent", outcome.Tries, outcome.Took.TotalSeconds);
             Write($"Sent{onTry}, in {outcome.Took.TotalSeconds:0.0} seconds.");

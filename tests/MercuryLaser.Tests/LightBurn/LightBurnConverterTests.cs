@@ -351,10 +351,32 @@ public class LightBurnConverterTests
         Assert.Contains("Note: Layer C00 speed 0.2 mm/s is slower than the laser can go. Used its slowest, 1.1 mm/s.", job.Report);
     }
 
+    [Theory]
+    [InlineData(1.7, 2, "Layer C00 speed 1.7 mm/s is not one the laser has. The nearest is about 2.1 mm/s, 26% faster.")]
+    [InlineData(1.5, 1, "Layer C00 speed 1.5 mm/s is not one the laser has. The nearest is about 1.1 mm/s, 29% slower.")]
+    [InlineData(0.6, 1, "Layer C00 speed 0.6 mm/s is not one the laser has. The nearest is about 1.1 mm/s, 78% faster.")]
+    public void A_slow_speed_the_laser_has_to_round_a_long_way_is_a_warning(double speed, int speedTenths, string warning)
+    {
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: speed), LbrnXml.Square(0, 100, 100, 10));
+
+        Assert.Equal(speedTenths, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
+        Assert.Contains(warning, job.Warnings);
+    }
+
+    [Theory]
+    [InlineData(5.5)]
+    [InlineData(10)]
+    [InlineData(100)]
+    [InlineData(200)]
+    public void A_speed_the_laser_can_nearly_match_is_not_mentioned(double speed)
+    {
+        Assert.Empty(Convert(LbrnXml.Layer(0, speed: speed), LbrnXml.Square(0, 100, 100, 10)).Warnings);
+    }
+
     [Fact]
     public void A_speed_that_rounds_to_the_slowest_step_is_not_reported()
     {
-        LaserJob job = Convert(LbrnXml.Layer(0, speed: 0.9), LbrnXml.Square(0, 100, 100, 10));
+        LaserJob job = Convert(LbrnXml.Layer(0, speed: 1.0), LbrnXml.Square(0, 100, 100, 10));
 
         Assert.Equal(1, JobDecoder.Decode(job.Bytes).Pens[0].SpeedTenths);
         Assert.Empty(job.Warnings);
