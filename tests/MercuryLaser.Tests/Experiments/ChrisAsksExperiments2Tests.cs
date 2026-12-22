@@ -9,7 +9,7 @@ using MercuryLaser.Tests.Support;
 
 namespace MercuryLaser.Tests.Experiments;
 
-/// <summary>Experiments 18, 19, 21, 22 and 24: the only-when-Chris-asks forms, read back with JobDecoder.</summary>
+/// <summary>Experiments 18, 19, 21 and 22: the only-when-Chris-asks forms, read back with JobDecoder.</summary>
 public class ChrisAsksExperiments2Tests
 {
     private const string Untried = FillSettingsText.UntriedText;
@@ -19,14 +19,11 @@ public class ChrisAsksExperiments2Tests
     private static Experiment[] All() =>
     [
         RelativeStartExperiment.Create(), PenChangeExperiment.Create(),
-        MemoryExperiment.Create(), ShapesExperiment.Create(), LargeJobExperiment.Create(),
+        MemoryExperiment.Create(), ShapesExperiment.Create(),
     ];
-
-    private static Dictionary<string, IReadOnlyList<double>> Small24() => new() { ["heightMm"] = new double[] { 10 } };
 
     private static LaserJob BuildStep(Experiment experiment, int step, Dictionary<string, IReadOnlyList<double>>? overrides = null)
     {
-        if (experiment.Number == 24 && overrides is null) overrides = Small24();
         ExperimentValues values = new(experiment, overrides ?? new Dictionary<string, IReadOnlyList<double>>());
         return experiment.Steps[step].BuildJob(new ExperimentContext(new LaserSettings(), values));
     }
@@ -52,7 +49,6 @@ public class ChrisAsksExperiments2Tests
     [InlineData(19, 1)]
     [InlineData(21, 0)]
     [InlineData(22, 0)]
-    [InlineData(24, 0)]
     public void First_runs_of_untried_forms_say_so(int number, int step)
     {
         Experiment experiment = All().Single(e => e.Number == number);
@@ -337,80 +333,11 @@ public class ChrisAsksExperiments2Tests
         }
     }
 
-    // ---- 24 ----
-
-    [Fact]
-    public void Experiment_24_burns_nothing_with_rows_that_do_not_compress()
-    {
-        DecodedJob job = Decode(LargeJobExperiment.Create(), 0);
-        Assert.Equal(new PenSetting(900, 0), job.Pens[0]);
-        Assert.Contains("ESC*t1000R", job.Commands);
-        Assert.Equal((int)Math.Round(10 * 1000 / 25.4), job.Rows.Count);   // 10 mm at 1000 DPI
-        foreach (DecodedRow row in job.Rows)
-        {
-            byte[] content = row.Pixels.Where(b => b != 0).ToArray();
-            Assert.True(content.Length > 100);
-            for (int i = 0; i < content.Length; i++) Assert.Equal(i % 2 == 0 ? 0xAA : 0x55, content[i]);
-        }
-    }
-
-    [Fact]
-    public void Experiment_24_estimate_matches_a_small_build()
-    {
-        Experiment experiment = LargeJobExperiment.Create();
-        ExperimentValues values = new(experiment, Small24());
-        LaserJob job = experiment.Steps[0].BuildJob(new ExperimentContext(new LaserSettings(), values));
-        long estimate = LargeJobExperiment.EstimatedBytes(values);
-        Assert.InRange(job.Bytes.Length - estimate, 0, 1000);
-    }
-
-    [Fact]
-    public void Experiment_24_default_is_bigger_than_the_laser_memory_without_building_it()
-    {
-        Experiment experiment = LargeJobExperiment.Create();
-        long estimate = LargeJobExperiment.EstimatedBytes(ExperimentValues.Defaults(experiment));
-        Assert.True(estimate > 16L * 1024 * 1024, $"{estimate:N0} bytes is not over 16 MB.");
-    }
-
-    [Fact]
-    public void Experiment_24_says_what_to_do_when_the_send_fails_and_nothing_untrue_about_waiting()
-    {
-        Experiment experiment = LargeJobExperiment.Create();
-        ExperimentStep step = experiment.Steps[0];
-        Assert.Contains("If the window says Not sent, do not send it again, even if the window says to, and do not delete anything on the laser's panel. " +
-                        "Write down what the panel shows, and tell Chris. That is a useful answer too.", step.WatchFor);
-        Assert.Contains("This job is very large, so sending it takes longer than usual: up to about 40 seconds.", step.SetUp);
-        Assert.DoesNotContain(step.SetUp.Concat(step.WatchFor), line => line.Contains("minutes"));
-        Assert.Contains("covers the whole write", experiment.ForChris);
-        Assert.Contains("send log", experiment.ForChris);
-        Assert.DoesNotContain("trickles", experiment.ForChris);
-    }
-
-    [Fact]
-    public void Experiment_24_fits_the_table_at_its_largest_height()
-    {
-        Experiment experiment = LargeJobExperiment.Create();
-        ExperimentParameter height = experiment.Parameters.Single(p => p.Name == "heightMm");
-        Assert.Equal(new double[] { 400 }, height.Default);
-
-        // A narrow job at the tallest allowed height and a low resolution, so it builds quickly.
-        Dictionary<string, IReadOnlyList<double>> tall = new()
-        {
-            ["widthMm"] = new double[] { 10 }, ["heightMm"] = new double[] { height.Max }, ["dpi"] = new double[] { 200 },
-        };
-        DecodedJob job = JobDecoder.Decode(BuildStep(experiment, 0, tall).Bytes);
-        Assert.Contains("ESC*t200R", job.Commands);
-        double topMm = job.Rows.Min(r => r.Y) * 25.4 / 200, bottomMm = (job.Rows.Max(r => r.Y) + 1) * 25.4 / 200;
-        Assert.InRange(bottomMm - topMm, height.Max - 0.2, height.Max + 0.2);
-        Assert.InRange(topMm, 0, MercuryMachine.TableYmm);
-        Assert.InRange(bottomMm, 0, MercuryMachine.TableYmm);
-    }
-
     // ---- across them ----
 
     public static TheoryData<int, int> TableSteps() => new()
     {
-        { 19, 0 }, { 19, 1 }, { 21, 0 }, { 21, 1 }, { 22, 0 }, { 22, 7 }, { 24, 0 },
+        { 19, 0 }, { 19, 1 }, { 21, 0 }, { 21, 1 }, { 22, 0 }, { 22, 7 },
     };
 
     [Theory]

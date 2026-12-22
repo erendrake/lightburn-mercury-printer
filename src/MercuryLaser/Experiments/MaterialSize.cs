@@ -22,6 +22,8 @@ public static class MaterialSize
     public static string? For(ExperimentStep step, LaserJob job)
     {
         if (step.MaterialGivesSize || job.Picture is not JobPicture picture) return null;
+        if (job.TestBackRightMm is Point2 corner)
+            return Sentence(corner.X, picture.TableHeightMm - corner.Y, picture.TableWidthMm, picture.TableHeightMm);
         List<Point2> points = picture.Shapes.SelectMany(shape => shape.Outlines).SelectMany(outline => outline).ToList();
         if (points.Count == 0) return null;
         return Sentence(points.Max(p => p.X), picture.TableHeightMm - points.Min(p => p.Y), picture.TableWidthMm, picture.TableHeightMm);

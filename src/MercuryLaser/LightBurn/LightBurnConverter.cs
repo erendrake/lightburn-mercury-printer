@@ -106,17 +106,22 @@ public static class LightBurnConverter
         LaserSettings atDpi = settings.WithDpi(resolution.Dpi);
 
         List<PenWork> pens = [];
+        List<string> atZero = [];
         foreach (LbrnLayer layer in sent)
         {
             PenWork pen = PenFor(layer, atDpi, origin, unit, notes, dithers.GetValueOrDefault(layer));
             if (!pen.HasWork) continue;
             pens.Add(pen);
-            if (PenSetting.FromPercent(pen.Speed, pen.Power).PowerPercent == 0)
-            {
-                // Two runs on 2026-12-19 fit the laser keeping its last power when it is sent 0 (docs/testing.md).
-                notes.Add($"Layer {layer.Name} has its power at 0, but the laser may still burn there. " +
-                          "If it should not be burned, switch off Output for that layer in LightBurn and save.");
-            }
+            if (PenSetting.FromPercent(pen.Speed, pen.Power).PowerPercent == 0) atZero.Add(layer.Name);
+        }
+        if (atZero.Count > 0)
+        {
+            // Seen on 2026-12-21: an outline at power 0 burned (docs/testing.md, experiment 3).
+            string which = atZero.Count == 1 ? $"Layer {atZero[0]} has its" : $"Layers {string.Join(", ", atZero)} have their";
+            throw new InvalidOperationException(
+                $"{which} power at 0. The laser does not turn off at 0 and would still burn there. " +
+                "If it should not be burned, switch off Output for that layer in LightBurn. " +
+                "If it should be, give it a power. Then save.");
         }
 
         if (pages is not null && pens.Count == 0)

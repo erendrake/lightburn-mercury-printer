@@ -64,6 +64,7 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 | `PenSetting` | One pen's speed and power in job units (`VS`, `FS`). `FromPercent` converts from what people type. `Unused` is zero power. |
 | `JobCommands` | Reads a finished job's plain commands, skipping names and row contents. For the checks below |
 | `SettingsBlockCheck` | Refuses a job whose settings are not in full sets of 16 (D66). `JobSender` runs it on every send |
+| `ZeroPowerCheck` | Refuses a job that works with a setting at power 0, because the laser burns there anyway (D67). `JobSender` runs it on every send |
 | `RasterRowEncoder` | Packs one engraved row (length, run-length pairs, terminator) and mirrors a row for right-to-left travel |
 | `JobWriter` | Writes one job: header, `EngraveBitmap` / `FillRect`, `CutPath`, `Finish`. Tracks the head and the current pen so every move is relative. Engraving must come before cuts. Sends each picture's rows in the job's `EngraveOrder`. `EngraveGray` sends 3D mode rows (Grayscale pictures and two experiments; never in one job with ordinary rows). Experiments only: `RedefinePens` (settings sent again partway), `Probe` (an HP-GL shape command) |
 | `JobOptions` | How a job is written apart from the drawing: the air mask (`RS`), rows in one direction, row step, bottom up, run-up scale, relative start, extra header pens. Every default is the old driver's form, so a default job is unchanged byte for byte. `For(EngraveOrder)` and `With(EngraveOrder)` turn front to back (D60) into `BottomUp`; ordinary jobs set nothing else, only experiments do (job-format.md section 12) |
@@ -215,7 +216,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `ExperimentOverrides`, `ExperimentLimits` | Reads `experiments.json` (current folder, then beside the program): limits (power 100, speed 90 by default) and per-experiment numbers. Bad content becomes plain `Problems`, never an exception |
 | `ExperimentContext` | What a step's build gets: the settings, the values, and the stamp picture for experiment 25 |
 | `ExperimentLayout` | Where experiment work goes: 30 mm from the left, 20 mm up from the front of the bed in use |
-| `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway. Fails closed. `SettingsBlockCheck` is the other gate, at Send |
+| `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway. Fails closed. `SettingsBlockCheck` and `ZeroPowerCheck` are the other gates, at Send |
 | `ExperimentSendCheck`, `SendDecision`, `SendDecisionKind` | Before sending: refuse over the limits, ask about a repeat, or send |
 | `MaterialSize` | How big a piece of material a step needs, worked out from the job's picture: whole inches, measured from the front left corner of the table, with 25 mm to spare. Experiments 5, 18, 21 (step 1) and 26 give the size in their own words instead (`MaterialGivesSize`) |
 | `DadText` | The banned words and the check that dad's text avoids them |
@@ -227,15 +228,15 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `StampShoulder` | Turns a standing picture into 3D mode levels with a sloped shoulder (our own slope, job-format.md section 12) |
 
 `Experiments/Catalog` holds one static class per experiment (`MaterialSettingsExperiment` 1,
-`FaintestMarkExperiment` 2, `ShowWhereExperiment` 3, `OutlinePowerExperiment` 4,
+`FaintestMarkExperiment` 2, `OutlinePowerExperiment` 4,
 `MeasuringSheetExperiment` 5, `PassesExperiment` 6, `AirExperiment` 7,
 `ResolutionExperiment` 8, `CuttingThroughExperiment` 9, `CutWidthExperiment` 10,
 `SameSpotTwiceExperiment` 11, `CornersExperiment` 12, `RowDirectionExperiment` 13,
 `AngledFillExperiment` 14, `RunUpExperiment` 15, `RowSpacingExperiment` 16,
 `BottomUpExperiment` 17, `RelativeStartExperiment` 18, `PenChangeExperiment` 19,
 `MemoryExperiment` 21, `ShapesExperiment` 22,
-`LargeJobExperiment` 24, `StampExperiment` 25,
-`GrayMatchExperiment` 26, `MaterialGridExperiment` 27, `DotsOrShadesExperiment` 28; 20 and 23 are retired), each with
+`StampExperiment` 25,
+`GrayMatchExperiment` 26, `MaterialGridExperiment` 27, `DotsOrShadesExperiment` 28; 3, 20, 23 and 24 are retired), each with
 an `Experiment` property, plus internal helpers: `ExperimentShapes` (fill squares and
 outlined boxes), `FillSettingsText` and `ChrisAsksText` (shared lines of dad's text),
 `WriterJob` (picture, report, bed check and park for jobs written with `JobWriter`

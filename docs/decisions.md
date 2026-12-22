@@ -1150,3 +1150,19 @@ From the experiments run on 2026-12-19 (testing.md, "Results").
   would spoil the clean ones (Chris). 26 burns its second row behind the first for the same reason. The labels are written last (Chris). In the outline
   version they are line strokes, since a job cannot engrave after line work. They use a small font of our own, so a job is the same on
   every PC. The speed cap of 90 stays; 100 is a change to `experiments.json`.
+
+### D67. Power 0 is refused, and settings are sent once per job (Chris)
+From the experiments run on 2026-12-21 (testing.md, "Results, 2026-12-21"). Replaces D66 where they differ.
+- **A LightBurn layer at power 0 stops the job**, with a message that says to switch off Output or
+  give the layer a power. It was a warning. Skipping the layer was the other choice, but then the
+  drawing on screen and the job would differ, and dad may have meant to give it a power.
+- **`JobSender` refuses any job that works at power 0** (`ZeroPowerCheck`), so an old `.prn` is caught
+  too. Unused settings in the header stay at 0: nothing selects them.
+- **3 and 24 are retired.** Both needed power 0 to be off. Showing where work will land could be
+  tried again by moving the head with the beam off, the way it already travels between cuts.
+- **27 is version 2.** Its outlines are six jobs of up to 16 settings on one piece, not one job
+  with new settings partway. The price is pressing Start six times. The filled job is the same bytes
+  as before but for its name. Six jobs hold 95 squares, so a 10 x 10 grid is for the fills only.
+- **No job changes settings partway**, except experiment 19, which is kept as the test of it.
+- **Work is moved in LightBurn, not in Laser Send** (Chris). Dad asked to drag the job picture. The
+  saved file would then no longer match what was burned.
