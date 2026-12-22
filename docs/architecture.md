@@ -189,6 +189,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `QueueNameFinder` | Reads the print server's web pages (front page, then its links and frames) looking for a queue name by its shape |
 | `LprClient` | RFC 1179, job sent as a raw file. `AskAboutQueue` names the queue, reads the answer, and aborts |
 | `RawTcpClient` | Connect, write, close |
+| `JobBytes` | Writes the job in 16 KB pieces, 20 seconds allowed for each, reports the percentage as it goes, and says how far it got when it fails (D57) |
 | `TcpConnection` | Connects with an 8 second limit. A failure names the address and says what it means in plain words; the system's error text goes to the log |
 
 ### `Release`: what this build is called and where updates come from (D63)
@@ -298,7 +299,7 @@ when `--config` names a file.
   warning. Settings are the main window's (`pattern.json` plus `LocalState`).
   Never seen running.
 - `LaserSend/JobSendRunner`: runs `SendRunner` without holding up the window and shows
-  how it goes in the status line. Shared by both windows.
+  how it goes in the status line, with a bar and a percentage. Shared by both windows.
 - `LaserSend/SendQuestion`: the Yes / No question box, No the default, shared
   by both windows.
 - `LaserSend/StampFields`, `LaserSend/StampDrawing`: experiment 25's boxes

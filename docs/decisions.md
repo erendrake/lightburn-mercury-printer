@@ -791,10 +791,25 @@ logging.
 - **Logging.** `activity.log`, beside `sends.jsonl`, has a line for every
   send, try and connection check, with that detail. `sends.jsonl` gained the
   number of tries, the seconds taken and the detail.
+- **The 20 second limit is per piece, not per job** (added 2026-12-22, Chris).
+  On 2026-12-19 eight of dad's sends, 0.8 to 1.6 MB, broke partway, nearly all
+  about 20 seconds in. The print server was taking about 27 KB/s (508 KB in
+  18.6 s) and the limit covered the whole job. Now the job goes out in 16 KB
+  pieces (`JobBytes`), and only 20 seconds with nothing taken ends the send.
+  Windows' send buffer is held at 64 KB, because by default it takes in a whole
+  large job at once and the wait lands on the next write. A failure's detail in
+  the logs says how many bytes had been handed over, up to about 64 KB of which
+  may not have left the PC. Cost: a slow job takes longer to give an answer, 48
+  seconds for 1.3 MB at that speed. Tested only against the stand-in server.
+- **The window shows how far a send has got** (added 2026-12-22, Chris), as a bar
+  and a percentage under and beside "Sending...". It counts bytes the print server
+  has room for, so it can run up to 64 KB ahead, and it stops at 99% until the
+  print server confirms. It is about sending only, not about the laser's work.
 Cost: a wrong address now takes most of a minute to fail instead of 8 seconds.
 The status line says what is happening meanwhile, and Check connection still
 answers in one try.
-Not verified: none of this has met the real print server. The stand-in in the
+Seen on the real print server: on 2026-12-16 a job went out on the third try.
+Not seen there: every kind of failure. The stand-in in the
 tests hangs up at each step of the conversation; a real wireless dropout may
 look different (a stall instead of a hang-up), which the 20 second read
 limit turns into the same failure.
