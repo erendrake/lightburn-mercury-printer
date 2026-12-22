@@ -28,7 +28,7 @@ public static class JobSender
     /// <param name="progress">Told about each try that failed and will be repeated.</param>
     /// <param name="plan">How patient to be. <see cref="RetryPlan.Default"/> when left out.</param>
     /// <exception cref="SendFailedException">The job was not delivered. The message says what to do.</exception>
-    /// <exception cref="InvalidOperationException">The settings are not ready, or the job would upset later ones (<see cref="SettingsBlockCheck"/>).</exception>
+    /// <exception cref="InvalidOperationException">The settings are not ready, the job would upset later ones (<see cref="SettingsBlockCheck"/>), or it works at power 0 (<see cref="ZeroPowerCheck"/>).</exception>
     public static SendOutcome Send(LaserSettings settings, byte[] job, Action<SendProgress>? progress = null,
                                    RetryPlan? plan = null) =>
         Send(settings, job, progress, plan ?? RetryPlan.Default, SendOnce);
@@ -39,7 +39,7 @@ public static class JobSender
     {
         if (Problem(settings) is (string cause, string fix))
             throw new InvalidOperationException(fix.Length > 0 ? $"{cause} {fix}" : cause);
-        if (SettingsBlockCheck.Problem(job) is string refusal) throw new InvalidOperationException(refusal);
+        if ((SettingsBlockCheck.Problem(job) ?? ZeroPowerCheck.Problem(job)) is string refusal) throw new InvalidOperationException(refusal);
 
         Stopwatch clock = Stopwatch.StartNew();
         int tries = plan.Waits.Count + 1;

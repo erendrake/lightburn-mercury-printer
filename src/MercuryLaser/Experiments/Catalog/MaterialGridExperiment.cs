@@ -9,7 +9,7 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>
 /// Experiment 27: a labeled grid of every speed against every power, 81 squares at the
 /// defaults. The laser holds 16 settings, so the filled grid gets its powers from 3D mode
-/// levels (one pen per speed) and the outline grid sends all 16 settings again as it goes.
+/// levels (one pen per speed) and the outline grid is split into jobs of at most 16 settings.
 /// </summary>
 public static class MaterialGridExperiment
 {
@@ -18,6 +18,9 @@ public static class MaterialGridExperiment
     /// takes it as a power of its own or as a share of the pen's, which experiment 26 asks.
     /// </summary>
     private const int FullPower = 100;
+
+    /// <summary>How many jobs the outlines are split into: enough for 81 squares and the labels.</summary>
+    public const int OutlineParts = 6;
 
     private const double DotMm = 0.5;
     private const double LabelGapMm = 2;
@@ -40,7 +43,10 @@ public static class MaterialGridExperiment
         "Experiments are capped at speed 90; for a 10 x 10 grid up to 100, set limits.maxSpeed to 100 and give both lists ten values. " +
         "Step 1, filled squares: one 3D mode job, one pen per speed at power 100, the power of each square from its gray level (power x 199 + 50) / 100. " +
         "At pen power 100 that reads the same whether levels are absolute or a share. It assumes the scale is even and that a level burns like the same power in an ordinary fill: experiment 26 checks both. " +
-        "Step 2, outlines: ordinary line work, a new set of 16 settings each time the last is used up. Its labels are line strokes, because a job cannot engrave after line work. Run it only after experiment 19 version 2 came out faint then dark on both steps.",
+        "Steps 2 to 7, outlines: ordinary line work, six jobs of up to 16 squares on one piece, each with its settings sent once at the start. " +
+        "Version 1 drew them in one job that sent 16 new settings five times; on 2026-12-21 the squares from the 7th of each set on seem to have burned with the next set's settings, so its outline grid is not to be trusted. " +
+        "The labels are line strokes, because a job cannot engrave after line work, and come at the end of the last job. " +
+        "Six jobs hold 95 squares and the labels: a 10 x 10 grid works for the fills only.",
         true,
         [
             new ExperimentParameter("powers", "Powers, left to right", ParameterUnit.Power, [10, 20, 30, 40, 50, 60, 70, 80, 90], 1, 100, 2, 10),
@@ -61,22 +67,34 @@ public static class MaterialGridExperiment
                     "The numbers along the front are power. The numbers on the left are speed. Squares get stronger to the right and toward the back.",
                     "Write the name of the material on it, and send Chris a photo with the labels showing.",
                 ],
-                context => Build(context, 1),
+                BuildFills,
                 IfWrong,
                 "3D mode. Does not need experiment 19."),
-            new ExperimentStep(
-                "Outlined squares",
-                "A new flat piece of the same material, held down",
-                SetUp(2),
+            .. Enumerable.Range(1, OutlineParts).Select(OutlineStep),
+        ])
+    {
+        Version = 2,
+    };
+
+    private static ExperimentStep OutlineStep(int part)
+    {
+        bool first = part == 1, last = part == OutlineParts;
+        return new ExperimentStep(
+            $"Outlined squares, part {part} of {OutlineParts}",
+            first ? "A new flat piece of the same material, held down" : "The same piece of material, not moved",
+            first ? SetUp(2) : ["Leave the material exactly where it is. Each part carries on where the last one stopped."],
+            last
+                ?
                 [
-                    "The outlines are drawn first, one row at a time from the front to the back. The dirtiest row is at the back, so its soot blows away from the others. The labels come last.",
+                    "The last outlines are drawn, then the labels.",
                     "Lines should get stronger evenly to the right and toward the back. If any square looks out of place, tell Chris which one.",
                     "Some squares may be burned right through. Write the name of the material on it, and send Chris a photo with the labels showing.",
-                ],
-                context => Build(context, 2),
-                IfWrong,
-                "Only after experiment 19 version 2 works."),
-        ]);
+                ]
+                : ["Some outlines are drawn, from the front toward the back. A row may stop partway: the next part finishes it.", "Leave the material where it is and go to the next step."],
+            context => BuildOutlines(context, part),
+            [.. IfWrong, "If the material moves before the last part is done, stop and tell Chris. The rest would land in the wrong place."],
+            "Up to 16 settings, sent once.");
+    }
 
     private static IReadOnlyList<string> SetUp(int step) =>
     [
@@ -87,91 +105,140 @@ public static class MaterialGridExperiment
         ChrisAsksText.Number(step, "material"),
     ];
 
-    private static LaserJob Build(ExperimentContext context, int step)
+    private static LaserJob BuildFills(ExperimentContext context)
     {
         LaserSettings settings = context.Settings;
-        int dpi = settings.Dpi;
-        IReadOnlyList<double> powers = context.Values.List("powers"), speeds = context.Values.List("speeds");
-        double square = context.Values.One("squareMm"), pitch = square + context.Values.One("gapMm");
-        PenSetting label = PenSetting.FromPercent(context.Values.One(step == 1 ? "labelSpeed" : "lineLabelSpeed"), context.Values.One("labelPower"));
-
-        // Left to right: speed labels, squares. Back to front: squares, power labels, the two words.
-        // Nothing is behind the slowest row, because that is where the air takes its soot.
-        double gridWidth = powers.Count * pitch - context.Values.One("gapMm"), gridDepth = speeds.Count * pitch - context.Values.One("gapMm");
-        double labelColumn = speeds.Max(s => TextWidthMm(Show(s))) + LabelGapMm;
-        double line = LabelHeightMm + LabelGapMm;
-        double width = Math.Max(labelColumn + gridWidth, TextWidthMm(SpeedWord + " " + PowerWord)), depth = gridDepth + 2 * line;
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, width, depth);
-        WriterJob.CheckOnBed(settings, corner.X, corner.Y, corner.X + width, corner.Y + depth);
-        double gridLeft = corner.X + labelColumn, gridTop = corner.Y;
-        double RowTop(int row) => gridTop + (speeds.Count - 1 - row) * pitch;      // the first speed is the front row
-
-        List<GridLabel> labels =
-        [
-            new(SpeedWord, corner.X, gridTop + gridDepth + LabelGapMm + line),
-            new(PowerWord, corner.X + width - TextWidthMm(PowerWord), gridTop + gridDepth + LabelGapMm + line),
-        ];
-        for (int row = 0; row < speeds.Count; row++)
-        {
-            string text = Show(speeds[row]);
-            labels.Add(new GridLabel(text, gridLeft - LabelGapMm - TextWidthMm(text), RowTop(row) + (square - LabelHeightMm) / 2));
-        }
-
-        for (int column = 0; column < powers.Count; column++)
-        {
-            string text = Show(powers[column]);
-            labels.Add(new GridLabel(text, gridLeft + column * pitch + (square - TextWidthMm(text)) / 2, gridTop + gridDepth + LabelGapMm));
-        }
-
-        List<Point2> dots = labels.SelectMany(l => BlockFont.Dots(l.Text).Select(d => l.At(d, 0))).ToList();
-        List<IReadOnlyList<Point2>> strokes = labels
-            .SelectMany(l => BlockFont.Strokes(l.Text).Select(s => (IReadOnlyList<Point2>)[l.At(s.From, 0.5), l.At(s.To, 0.5)])).ToList();
-
-        byte[] bytes = step == 1
-            ? FilledJob(settings, label, dots, powers, speeds, gridLeft, RowTop, square, pitch, corner.X + width)
-            : OutlineJob(settings, label, strokes, powers, speeds, gridLeft, RowTop, square, pitch, corner.X + width);
+        GridLayout grid = Layout(context);
+        IReadOnlyList<double> powers = grid.Powers, speeds = grid.Speeds;
+        PenSetting label = PenSetting.FromPercent(context.Values.One("labelSpeed"), context.Values.One("labelPower"));
+        List<Point2> dots = grid.Labels.SelectMany(l => BlockFont.Dots(l.Text).Select(d => l.At(d, 0))).ToList();
+        byte[] bytes = FilledJob(settings, label, dots, grid);
 
         List<PenSummary> summaries = [];
         List<PictureShape> shapes = [];
         for (int row = 0; row < speeds.Count; row++)
         {
-            int number = row + 1;
-            summaries.Add(new PenSummary(number, $"Row {row + 1}", step == 1 ? "Fill" : "Line", powers.Max(), speeds[row], 1,
+            int pen = row + 1;
+            summaries.Add(new PenSummary(pen, $"Row {pen}", "Fill", powers.Max(), speeds[row], 1,
                 $"{powers.Count} squares, power {string.Join(" ", powers.Select(Show))}", null));
-            List<IReadOnlyList<Point2>> boxes = [];
-            for (int column = 0; column < powers.Count; column++) boxes.Add(WriterJob.Square(gridLeft + column * pitch, RowTop(row), square));
-            shapes.Add(new PictureShape(number, null, Filled: step == 1, EvenOdd: false, boxes));
+            shapes.Add(new PictureShape(pen, null, Filled: true, EvenOdd: false,
+                Enumerable.Range(0, powers.Count).Select(column => (IReadOnlyList<Point2>)grid.Square(row, column)).ToList()));
         }
 
         int last = speeds.Count + 1;
-        summaries.Add(new PenSummary(last, "Labels", step == 1 ? "Fill" : "Line", label.PowerPercent, label.SpeedTenths / 10.0, 1, "the labels, last", null));
-        shapes.Add(step == 1
-            ? new PictureShape(last, null, Filled: true, EvenOdd: false, dots.Select(d => (IReadOnlyList<Point2>)WriterJob.Square(d.X, d.Y, DotMm)).ToList())
-            : new PictureShape(last, null, Filled: false, EvenOdd: false, strokes));
-        return WriterJob.Make(settings, bytes, summaries, shapes,
-            $"Grid of {powers.Count} x {speeds.Count} squares with labels, {width:0.#} x {depth:0.#} mm, top-left corner at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner. {dpi} DPI.",
-            [step == 1
-                ? "This job is in 3D mode: the power of each square is a gray level, not a setting."
-                : "The numbers in the first column are rows, not the laser's settings: all 16 settings are sent again partway through."]);
+        summaries.Add(new PenSummary(last, "Labels", "Fill", label.PowerPercent, label.SpeedTenths / 10.0, 1, "the labels, last", null));
+        shapes.Add(new PictureShape(last, null, Filled: true, EvenOdd: false,
+            dots.Select(d => (IReadOnlyList<Point2>)WriterJob.Square(d.X, d.Y, DotMm)).ToList()));
+        return WriterJob.Make(settings, bytes, summaries, shapes, grid.Placement(settings.Dpi),
+            ["This job is in 3D mode: the power of each square is a gray level, not a setting."]);
+    }
+
+    /// <summary>
+    /// One part of the outline grid: the next 16 squares, front row first, each with a setting of
+    /// its own. The labels are the last piece of work of all, so they end the last part.
+    /// </summary>
+    private static LaserJob BuildOutlines(ExperimentContext context, int part)
+    {
+        LaserSettings settings = context.Settings;
+        int dpi = settings.Dpi;
+        GridLayout grid = Layout(context);
+        int columns = grid.Powers.Count, squares = columns * grid.Speeds.Count;
+        if (squares + 1 > OutlineParts * MercuryMachine.Pens)
+            throw new InvalidOperationException($"The outlines hold at most {OutlineParts * MercuryMachine.Pens - 1} squares, and these numbers ask for {squares}. Tell Chris.");
+
+        int start = (part - 1) * MercuryMachine.Pens;
+        if (start > squares)
+            throw new InvalidOperationException("There is nothing left to draw in this part with these numbers. The outlines are finished.");
+
+        List<PenSetting> pens = [];
+        List<IReadOnlyList<IReadOnlyList<Point2>>> work = [];
+        List<PenSummary> summaries = [];
+        for (int i = start; i < Math.Min(start + MercuryMachine.Pens, squares); i++)
+        {
+            double speed = grid.Speeds[i / columns], power = grid.Powers[i % columns];
+            pens.Add(PenSetting.FromPercent(speed, power));
+            work.Add([grid.Square(i / columns, i % columns)]);
+            summaries.Add(new PenSummary(pens.Count, $"Square {i + 1}", "Line", power, speed, 1, "one outline", null));
+        }
+
+        if (start + MercuryMachine.Pens > squares)
+        {
+            PenSetting label = PenSetting.FromPercent(context.Values.One("lineLabelSpeed"), context.Values.One("labelPower"));
+            pens.Add(label);
+            work.Add(grid.Labels.SelectMany(l => BlockFont.Strokes(l.Text)
+                .Select(s => (IReadOnlyList<Point2>)[l.At(s.From, 0.5), l.At(s.To, 0.5)])).ToList());
+            summaries.Add(new PenSummary(pens.Count, "Labels", "Line", label.PowerPercent, label.SpeedTenths / 10.0, 1, "the labels, last", null));
+        }
+
+        JobWriter writer = new(dpi, Self.Value.JobName(part + 1, "Outlines"), pens);
+        for (int i = 0; i < work.Count; i++)
+        {
+            foreach (IReadOnlyList<Point2> path in work[i]) writer.CutPath(i + 1, WriterJob.Pixels(path, dpi));
+        }
+
+        byte[] bytes = writer.Finish(WriterJob.ParkX(settings, grid.RightMm, dpi));
+        LaserJob job = WriterJob.Make(settings, bytes, summaries,
+            work.Select((paths, i) => new PictureShape(i + 1, null, Filled: false, EvenOdd: false, paths)).ToList(),
+            $"Part {part} of {OutlineParts}. {grid.Placement(dpi)}", []);
+        return job with { TestBackRightMm = new Point2(grid.RightMm, grid.TopMm) };
+    }
+
+    /// <summary>
+    /// Where everything goes, the same for every job. Left to right: speed labels, squares. Back
+    /// to front: squares, power labels, the two words. Nothing is behind the slowest row, because
+    /// that is where the air takes its soot.
+    /// </summary>
+    private static GridLayout Layout(ExperimentContext context)
+    {
+        LaserSettings settings = context.Settings;
+        IReadOnlyList<double> powers = context.Values.List("powers"), speeds = context.Values.List("speeds");
+        double square = context.Values.One("squareMm"), gap = context.Values.One("gapMm"), pitch = square + gap;
+        double gridWidth = powers.Count * pitch - gap, gridDepth = speeds.Count * pitch - gap;
+        double labelColumn = speeds.Max(s => TextWidthMm(Show(s))) + LabelGapMm;
+        double line = LabelHeightMm + LabelGapMm;
+        double width = Math.Max(labelColumn + gridWidth, TextWidthMm(SpeedWord + " " + PowerWord)), depth = gridDepth + 2 * line;
+        Point2 corner = ExperimentLayout.FrontLeftMm(settings, width, depth);
+        WriterJob.CheckOnBed(settings, corner.X, corner.Y, corner.X + width, corner.Y + depth);
+        double gridLeft = corner.X + labelColumn, top = corner.Y;
+
+        List<GridLabel> labels =
+        [
+            new(SpeedWord, corner.X, top + gridDepth + LabelGapMm + line),
+            new(PowerWord, corner.X + width - TextWidthMm(PowerWord), top + gridDepth + LabelGapMm + line),
+        ];
+        GridLayout grid = new(powers, speeds, square, pitch, corner.X, gridLeft, top, width, depth, labels);
+        for (int row = 0; row < speeds.Count; row++)
+        {
+            string text = Show(speeds[row]);
+            labels.Add(new GridLabel(text, gridLeft - LabelGapMm - TextWidthMm(text), grid.RowTop(row) + (square - LabelHeightMm) / 2));
+        }
+
+        for (int column = 0; column < powers.Count; column++)
+        {
+            string text = Show(powers[column]);
+            labels.Add(new GridLabel(text, grid.ColumnLeft(column) + (square - TextWidthMm(text)) / 2, top + gridDepth + LabelGapMm));
+        }
+
+        return grid;
     }
 
     /// <summary>One pen per speed, all at full power; the power of a square is its gray level. Then the labels.</summary>
-    private static byte[] FilledJob(LaserSettings settings, PenSetting label, List<Point2> dots, IReadOnlyList<double> powers, IReadOnlyList<double> speeds,
-                                    double gridLeft, Func<int, double> rowTopMm, double square, double pitch, double rightMm)
+    private static byte[] FilledJob(LaserSettings settings, PenSetting label, List<Point2> dots, GridLayout grid)
     {
         int dpi = settings.Dpi;
-        List<PenSetting> pens = [.. speeds.Select(s => PenSetting.FromPercent(s, FullPower)), label with { PowerPercent = FullPower }];
+        int lastColumn = grid.Powers.Count - 1;
+        List<PenSetting> pens = [.. grid.Speeds.Select(s => PenSetting.FromPercent(s, FullPower)), label with { PowerPercent = FullPower }];
         JobWriter writer = new(dpi, Self.Value.JobName(1, "Fills"), pens);
-        for (int row = 0; row < speeds.Count; row++)
+        for (int row = 0; row < grid.Speeds.Count; row++)
         {
-            int rowLeft = WriterJob.Px(gridLeft, dpi), rowTop = WriterJob.Px(rowTopMm(row), dpi);
-            int rowRight = WriterJob.Px(gridLeft + (powers.Count - 1) * pitch + square, dpi);
-            GrayBitmap squares = new(rowRight - rowLeft, WriterJob.Px(rowTopMm(row) + square, dpi) - rowTop);
-            for (int column = 0; column < powers.Count; column++)
+            int rowLeft = WriterJob.Px(grid.ColumnLeft(0), dpi), rowTop = WriterJob.Px(grid.RowTop(row), dpi);
+            int rowRight = WriterJob.Px(grid.ColumnLeft(lastColumn) + grid.SquareMm, dpi);
+            GrayBitmap squares = new(rowRight - rowLeft, WriterJob.Px(grid.RowTop(row) + grid.SquareMm, dpi) - rowTop);
+            for (int column = 0; column <= lastColumn; column++)
             {
-                double x = gridLeft + column * pitch;
-                squares.Fill(WriterJob.Px(x, dpi) - rowLeft, 0, WriterJob.Px(x + square, dpi) - rowLeft, squares.Height,
-                    (byte)MercuryMachine.GrayTop((int)Math.Round(powers[column])));
+                double x = grid.ColumnLeft(column);
+                squares.Fill(WriterJob.Px(x, dpi) - rowLeft, 0, WriterJob.Px(x + grid.SquareMm, dpi) - rowLeft, squares.Height,
+                    (byte)MercuryMachine.GrayTop((int)Math.Round(grid.Powers[column])));
             }
 
             writer.EngraveGray(row + 1, rowLeft, rowTop, squares);
@@ -181,42 +248,7 @@ public static class MaterialGridExperiment
         GrayBitmap shaded = new(text.Width, text.Height);
         shaded.DeepenWhereSet(text, (byte)MercuryMachine.GrayTop(label.PowerPercent));
         writer.EngraveGray(pens.Count, left, top, shaded);
-        return writer.Finish(WriterJob.ParkX(settings, rightMm, dpi));
-    }
-
-    /// <summary>
-    /// An outline per square, then the labels, all line work: the job format has no engraving
-    /// after lines. The header holds the first 16 squares' settings; after that all 16 are sent
-    /// again for the next 16. The last set also holds the labels' setting and is filled up with
-    /// <see cref="PenSetting.Unused"/>.
-    /// </summary>
-    private static byte[] OutlineJob(LaserSettings settings, PenSetting label, List<IReadOnlyList<Point2>> strokes, IReadOnlyList<double> powers, IReadOnlyList<double> speeds,
-                                     double gridLeft, Func<int, double> rowTopMm, double square, double pitch, double rightMm)
-    {
-        int dpi = settings.Dpi;
-        List<PenSetting> all = [.. speeds.SelectMany(s => powers.Select(p => PenSetting.FromPercent(s, p))), label];
-        JobWriter writer = new(dpi, Self.Value.JobName(2, "Outlines"), all.Take(MercuryMachine.Pens).ToList());
-        for (int i = 0; i < all.Count; i++)
-        {
-            if (i > 0 && i % MercuryMachine.Pens == 0)
-            {
-                List<PenSetting> next = all.Skip(i).Take(MercuryMachine.Pens).ToList();
-                next.AddRange(Enumerable.Repeat(PenSetting.Unused, MercuryMachine.Pens - next.Count));
-                writer.RedefinePens(next);
-            }
-
-            int pen = i % MercuryMachine.Pens + 1;
-            if (i == all.Count - 1)
-            {
-                foreach (IReadOnlyList<Point2> stroke in strokes) writer.CutPath(pen, WriterJob.Pixels(stroke, dpi));
-                break;
-            }
-
-            int row = i / powers.Count, column = i % powers.Count;
-            writer.CutPath(pen, WriterJob.Pixels(WriterJob.Square(gridLeft + column * pitch, rowTopMm(row), square), dpi));
-        }
-
-        return writer.Finish(WriterJob.ParkX(settings, rightMm, dpi));
+        return writer.Finish(WriterJob.ParkX(settings, grid.RightMm, dpi));
     }
 
     /// <summary>The label dots as one picture, and where its top-left corner goes.</summary>
@@ -238,6 +270,24 @@ public static class MaterialGridExperiment
     private static double TextWidthMm(string text) => BlockFont.TextWidthDots(text) * DotMm;
 
     private static string Show(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    /// <summary>The whole grid on the table, in millimetres. The first speed is the front row.</summary>
+    private sealed record GridLayout(
+        IReadOnlyList<double> Powers, IReadOnlyList<double> Speeds, double SquareMm, double PitchMm,
+        double LeftMm, double GridLeftMm, double TopMm, double WidthMm, double DepthMm, IReadOnlyList<GridLabel> Labels)
+    {
+        public double RightMm => LeftMm + WidthMm;
+
+        public double ColumnLeft(int column) => GridLeftMm + column * PitchMm;
+
+        public double RowTop(int row) => TopMm + (Speeds.Count - 1 - row) * PitchMm;
+
+        public List<Point2> Square(int row, int column) => WriterJob.Square(ColumnLeft(column), RowTop(row), SquareMm);
+
+        public string Placement(int dpi) =>
+            $"Grid of {Powers.Count} x {Speeds.Count} squares with labels, {WidthMm:0.#} x {DepthMm:0.#} mm, " +
+            $"top-left corner at {LeftMm:0.#}, {TopMm:0.#} mm from the laser's home corner. {dpi} DPI.";
+    }
 
     /// <summary>One label and where its top-left corner goes, in millimetres.</summary>
     private sealed record GridLabel(string Text, double LeftMm, double TopMm)

@@ -32,7 +32,7 @@ public class MaterialSizeTests
             {
                 ExperimentStep step = experiment.Steps[s - 1];
                 if (step.Build is null) continue;
-                string? size = experiment.Number == 24 ? SizeOf(24, s, ("heightMm", 10)) : SizeOf(experiment.Number, s);
+                string? size = SizeOf(experiment.Number, s);
                 string shown = string.Join(" ", StepSheet.Sections(step, size)[0].Lines);
                 Assert.True(Regex.IsMatch(shown, @"\d+ inches") && Regex.IsMatch(shown, @"\d+ mm"), $"Experiment {experiment.Number} step {s} gives no size: \"{shown}\"");
                 Assert.True(step.MaterialGivesSize == (size is null), $"Experiment {experiment.Number} step {s} gives its size twice or not at all.");
@@ -93,16 +93,16 @@ public class MaterialSizeTests
     [Fact]
     public void The_size_is_measured_from_the_table_corner_and_rounded_up_to_whole_inches()
     {
-        // 100 x 60 mm of work, 30 mm in and 20 mm up, 25 mm spare: 155 x 105 mm.
+        // Experiment 9: 145 x 25 mm of work, 30 mm in and 20 mm up, 25 mm spare: 200 x 70 mm.
         Assert.Equal(
-            "It must be at least 7 inches (178 mm) wide and 5 inches (127 mm) deep, measured from the front left corner of the table.",
-            SizeOf(3, 3));
+            "It must be at least 8 inches (203 mm) wide and 3 inches (76 mm) deep, measured from the front left corner of the table.",
+            SizeOf(9, 1));
     }
 
     [Fact]
     public void The_size_follows_a_number_Chris_changes()
     {
-        Assert.Contains("11 inches (279 mm) wide", SizeOf(3, 3, ("widthMm", 210)));
+        Assert.Contains("11 inches (279 mm) wide", SizeOf(9, 1, ("squareMm", 40)));
     }
 
     [Fact]
