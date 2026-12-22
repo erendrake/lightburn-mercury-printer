@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MercuryLaser.Sending;
 using MercuryLaser.Tests.Support;
 
@@ -57,6 +58,40 @@ public class LprClientTests
         server.WaitUntilDone();
 
         Assert.Equal(large, server.Data);
+    }
+
+    // ---- a slow print server is fine, a stopped one is not ----
+
+    [Fact]
+    public void A_slow_print_server_may_take_longer_than_the_limit_over_the_whole_job()
+    {
+        byte[] large = new byte[1_000_000];
+        new Random(3).NextBytes(large);
+        TimeSpan limit = TimeSpan.FromSeconds(1);
+        using FakePrintServer server = FakePrintServer.SlowLpd(pausePerPiece: TimeSpan.FromMilliseconds(100));
+
+        Stopwatch clock = Stopwatch.StartNew();
+        LprClient.Send("127.0.0.1", server.Port, "q", large, stallLimit: limit);
+        TimeSpan took = clock.Elapsed;
+        server.WaitUntilDone();
+
+        Assert.True(took > 2 * limit, $"The send took only {took.TotalSeconds:0.0} s, so this proves nothing.");
+        Assert.Equal(large, server.Data);
+    }
+
+    [Fact]
+    public void A_print_server_that_stops_taking_the_job_ends_the_send_and_the_log_says_how_far_it_got()
+    {
+        byte[] large = new byte[4_000_000];
+        using FakePrintServer server = FakePrintServer.LpdThatStallsAfter(FakePrintServer.PieceSize);
+
+        SendFailedException error = Assert.Throws<SendFailedException>(() =>
+            LprClient.Send("127.0.0.1", server.Port, "q", large, stallLimit: TimeSpan.FromSeconds(1)));
+
+        Assert.False(error.NothingWasSent);
+        Assert.False(error.WorthRetrying);
+        Assert.Contains("Look at the laser's panel", error.Message);
+        Assert.Matches(@"after [\d,.\s]+ of [\d,.\s]+ bytes", error.Detail);
     }
 
     [Theory]

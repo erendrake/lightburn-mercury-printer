@@ -39,11 +39,12 @@ public static class LprClient
         }
     }
 
+    /// <param name="stallLimit">How long the print server may take nothing at all. <see cref="JobBytes.StallLimit"/> when left out.</param>
     /// <exception cref="SendFailedException">
     /// The job was not delivered. The exception says whether any of it had gone out, which
     /// decides whether sending again is safe.
     /// </exception>
-    public static void Send(string host, int port, string queue, byte[] job)
+    public static void Send(string host, int port, string queue, byte[] job, TimeSpan? stallLimit = null)
     {
         string me = new(Environment.MachineName.Where(char.IsLetterOrDigit).Take(31).ToArray());
         if (me.Length == 0) me = "pc";
@@ -95,7 +96,8 @@ public static class LprClient
             Command($"\x03{job.Length} {dataName}\n", "announce job");
             step = "job data";
             jobStarted = true;
-            stream.Write(job);
+            JobBytes.Write(client, job, stallLimit ?? JobBytes.StallLimit);
+            step = "after the job";
             stream.WriteByte(0);
             ExpectAck();
         }

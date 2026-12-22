@@ -189,6 +189,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `QueueNameFinder` | Reads the print server's web pages (front page, then its links and frames) looking for a queue name by its shape |
 | `LprClient` | RFC 1179, job sent as a raw file. `AskAboutQueue` names the queue, reads the answer, and aborts |
 | `RawTcpClient` | Connect, write, close |
+| `JobBytes` | Writes the job in 16 KB pieces, 20 seconds allowed for each, and says how far it got when it fails (D57) |
 | `TcpConnection` | Connects with an 8 second limit. A failure names the address and says what it means in plain words; the system's error text goes to the log |
 
 ### `Release`: what this build is called and where updates come from (D63)

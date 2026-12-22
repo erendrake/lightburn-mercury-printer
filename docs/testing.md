@@ -512,14 +512,12 @@ Experiment 25, the stamp fields:
   SimpleShale. Adding the experiments needs a change to `.github`, which is
   Chris's.
 
-- **The 20 second send limit covers the whole job.** The sender writes a job in
-  one blocking write under a 20 second `SendTimeout`. Seen with a loopback test
-  on a Mac; not measured on Windows. Any job the print server has not taken
-  within about 20 seconds (below about 1 MB/s for 20 MB) ends "Not sent", even
-  if the box is only slow. Writing in chunks, with the limit per chunk, would
-  fix it. Not changed, because this send path is the one proven on the laser;
-  Chris's call. Experiment 24 tells dad that "Not sent" is an answer too, and
-  not to send again.
+- **The 20 second send limit.** Until 2026-12-22 it covered the whole job, and it
+  broke eight of dad's sends on 2026-12-19 (D57). Now it covers each 16 KB piece.
+  Tested on Windows against the stand-in server: the old code fails a slow server,
+  the new code delivers every byte, and a server that stops is still given up on.
+  **Not yet run against the real print server.** First check: a dad job over 1 MB
+  sends and runs. If it still breaks, the detail in `activity.log` says how far it got.
 - **Experiment 24 is big.** It is built when its step is shown (about 20 MB,
   a fraction of a second on a Mac), and each send keeps a 20 MB `.prn` copy in
   the send log's `jobs` folder, which holds the last 20 jobs.
