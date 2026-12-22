@@ -234,6 +234,9 @@ public static class LightBurnConverter
         _ => "front left",
     };
 
+    /// <summary>How far off the speed asked for, as a share, a layer may run before the person is told.</summary>
+    private const double SpeedChangeWorthSaying = 0.10;
+
     /// <param name="dither">For an Image layer: how its pictures become dots. Null for depth (Grayscale).</param>
     private static PenWork PenFor(LbrnLayer layer, LaserSettings settings, LightBurnOrigin origin, SpeedUnit unit,
                                   List<string> notes, DitherMethod? dither)
@@ -252,6 +255,15 @@ public static class LightBurnConverter
                       $"Used its slowest, {unit.Write(Slowest)}.");
         }
         double speed = Math.Clamp(layer.Speed, Slowest, Top);
+        // Slow speeds are few and far apart: 1.7 mm/s goes out as 2.1, and a cut may not go through.
+        double stepped = MercuryMachine.SteppedSpeed(speed);
+        double change = stepped / layer.Speed - 1;
+        // Past either end of the range has its own note, above.
+        if (layer.Speed is >= Slowest / 2 and <= Top && Math.Abs(change) > SpeedChangeWorthSaying)
+        {
+            notes.Add($"Layer {layer.Name} speed {unit.Write(layer.Speed)} is not one the laser has. The nearest is " +
+                      $"about {unit.Write(stepped)}, {Math.Abs(change) * 100:0}% {(change > 0 ? "faster" : "slower")}.");
+        }
 
         PenWork pen = new()
         {
