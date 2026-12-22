@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The simulated laser, without a window: print server, job reader, motion, panel, burn marks.
+       Not part of what is installed on dad's PC (release.yml does not publish it). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MercuryLaser.Sim</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MercuryLaser\MercuryLaser.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1126,3 +1126,21 @@ From the experiments run on 2026-12-19 (testing.md, "Results").
   would spoil the clean ones (Chris). 26 burns its second row behind the first for the same reason. The labels are written last (Chris). In the outline
   version they are line strokes, since a job cannot engrave after line work. They use a small font of our own, so a job is the same on
   every PC. The speed cap of 90 stays; 100 is a change to `experiments.json`.
+
+### D68. A simulated laser, apart from what dad gets (Chris)
+A window with the laser's panel and table that takes jobs over LPR, so Laser Send can be
+used from end to end with no laser. docs/simulator.md has the details.
+- **Its own library and app** (`MercuryLaser.Sim`, `LaserSim`), not part of `MercuryLaser`. The
+  release does not publish them, so dad's program does not change. The cost is one exception
+  to "all the logic is in one library".
+- **It reads jobs with its own reader**, written from job-format.md and sharing nothing with
+  `JobWriter`, so a writer mistake shows as a wrong picture. Tests hold it against `JobDecoder`.
+- **It listens on 127.0.0.1 only** and never connects to anything.
+- **Its queue has the name of dad's** (`PS-7270EE-P1`), so only the address changes in Laser
+  Send. The cost: the address is all that tells the two apart, and Laser Send remembers it.
+- **What nobody is sure of is a switch** in the window with its evidence, on the side we
+  think likely. A run that depends on one says so in the log.
+- **It knows the results of 2026-12-21** (power 0 burns, new settings partway reach waiting work,
+  3D levels). Their write-up is on the branch of D67, pull request 18.
+- **Times and darkness are estimates.** Nobody has timed the head, and the darkness scale only
+  fits a few remarks about wood. It is not for choosing settings.

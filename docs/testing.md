@@ -61,6 +61,7 @@ row and add the date.
 | Release workflows (D63) | Ran on GitHub on 2026-12-18: the merge of #10 published 0.1.0 with its installer. Not yet seen: a second release, with the small update file | Releases page. A trial update on a Mac was 151 KB |
 | Installing from `Setup.exe` | Not tried | |
 | Updating itself (D63) | Compiled, never seen running | See "First look at installing and updating" |
+| The simulated laser (D68) | **Run on Chris's PC**, 2026-12-22, dark mode: took the test pattern and SimpleShaleTestFile over LPR from a script, ran both, and matched `render_job.py`. Not yet used from the Laser Send window. It is not evidence about the real laser | `tests/MercuryLaser.Tests/Sim`: the four captured jobs and the experiments (all but 18, 22 and 24) read the same as in `JobDecoder`; Laser Send's own sender delivers to it |
 | Version in the title, the log and `mercury --version` | The command has been run; the title and log line are compiled only | |
 
 ## How things were checked without the laser

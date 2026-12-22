@@ -59,6 +59,8 @@ format, the LightBurn file format, architecture, and testing.
       Release/                   AppVersion, ReleaseInfo (two values that must never change, D63)
     src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send, experiment
     src/LaserSend/               Windows Forms window for dad, and its Experiments window. UpdateCheck updates it (Velopack)
+    src/MercuryLaser.Sim/        the simulated laser, no window: print server, job reader, motion, panel, burn marks (D68)
+    src/LaserSim/                its window, for Chris. Not released to dad
     tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
@@ -85,6 +87,7 @@ format, the LightBurn file format, architecture, and testing.
     dotnet run --project src/MercuryLaser.Cli -- send file.prn        # SENDS TO THE LASER (rule 1)
     dotnet run --project src/MercuryLaser.Cli -- lightburn            # what LightBurn has open and whether its machine matches (asks LightBurn for permission once)
     dotnet run --project src/LaserSend                                # the window (Windows only)
+    dotnet run --project src/LaserSim                                 # the simulated laser: point Laser Send at 127.0.0.1 (docs/simulator.md)
     dotnet run --project src/MercuryLaser.Cli -- --version            # 0.0.0-dev on your own machine
 
 Releases (D63): each merge to `main` that touches more than docs goes out as the next
@@ -132,6 +135,8 @@ Other conventions:
    writer's internals.
 2. `CapturedJobTests` compares our writer with the one real job from the old
    driver, byte for byte. If it fails, the change is wrong, not the test.
+   When a test on the laser settles something, change the simulator with it
+   (docs/simulator.md, "When we learn something").
 3. For anything that changes what a drawing turns into, also look at it:
    `python tools/render_job.py file.prn file.png` (needs Pillow). The summary
    must say `bad 0`.
