@@ -522,7 +522,7 @@ Experiment 25, the stamp fields:
   not to send again.
 - **Experiment 24 is big.** It is built when its step is shown (about 20 MB,
   a fraction of a second on a Mac), and each send keeps a 20 MB `.prn` copy in
-  the send log's `jobs` folder, which holds the last 20 jobs.
+  the send log's `jobs` folder, which holds the last 100 jobs.
 
 ## On-site test, in order
 

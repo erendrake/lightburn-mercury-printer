@@ -230,7 +230,7 @@ do not use this route for LightBurn files.
 
 Settings > Sent jobs... opens `%LocalAppData%\LaserSend\sent`. `sends.jsonl` has a
 line for every send (time, file, where it went, whether it went). The `jobs`
-folder has the last 20 jobs exactly as sent (`.prn`) and what the window showed
+folder has the last 100 jobs exactly as sent (`.prn`) and what the window showed
 for each (`.txt`). `python tools/render_job.py <file>.prn out.png` draws one.
 
 `activity.log` in the same folder is the diary: a line with the time for every

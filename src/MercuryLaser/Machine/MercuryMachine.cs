@@ -37,6 +37,10 @@ public static class MercuryMachine
     /// <summary>The slowest the laser can be told to go: speed 0.1%.</summary>
     public const double SlowestSpeedMmPerSecond = TopSpeedMmPerSecond / 1000;
 
+    /// <summary>The speed a pen really gets, once rounded to the 0.1% steps the laser has.</summary>
+    public static double SteppedSpeed(double mmPerSecond) =>
+        PenSetting.FromPercent(SpeedPercent(mmPerSecond), 0).SpeedTenths * SlowestSpeedMmPerSecond;
+
     /// <summary>A real speed as the percent of top speed that a pen is set to. Not clamped.</summary>
     public static double SpeedPercent(double mmPerSecond) => mmPerSecond / TopSpeedMmPerSecond * 100;
 

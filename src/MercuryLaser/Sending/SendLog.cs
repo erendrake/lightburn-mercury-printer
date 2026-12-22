@@ -20,8 +20,8 @@ namespace MercuryLaser.Sending;
 /// <param name="clock">The time now. Tests pass a fixed one.</param>
 public sealed class SendLog(string folder, Func<DateTimeOffset>? clock = null)
 {
-    /// <summary>How many jobs are kept as files. Older ones are removed.</summary>
-    public const int JobsKept = 20;
+    /// <summary>How many jobs are kept as files. Older ones are removed. Dad's largest are about 1.5 MB.</summary>
+    public const int JobsKept = 100;
 
     /// <summary>The log is cut back to this many lines when it grows to twice that.</summary>
     public const int LinesKept = 1000;

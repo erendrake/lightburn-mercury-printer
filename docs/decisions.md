@@ -389,10 +389,12 @@ Asked what else would make this safer for dad, Chris took all six suggested:
    last saved version.
 3. **A send log.** Every attempt is a line in
    `%LocalAppData%\LaserSend\sent\sends.jsonl` (time, file, a fingerprint of
-   the job, size, where it went, whether it went). The last 20 jobs are kept
+   the job, size, where it went, whether it went). The last 100 jobs are kept
    beside it as `.prn` with the report shown for each. The Settings page has a
    "Sent jobs..." button that opens the folder. Nothing in the log can stop a
-   send: if it cannot be written it is skipped.
+   send: if it cannot be written it is skipped. (20 until 2026-12-22: a day of
+   experiments had pushed out the jobs dad asked about. 100 of his largest are
+   about 150 MB.)
 4. **Double-send question.** If the very same job (same bytes) was the last
    thing sent, within 10 minutes, Send asks before sending it again. Ten
    minutes is a guess at "by mistake" versus "making another one"; it is
@@ -479,6 +481,11 @@ suggestions.
 - What to do if the laser turns out not to honor pen changes inside engraving:
   one engrave layer per job, or one job per engrave layer sent back to back.
 
+Added 2026-12-22: **one window at a time** (`OneWindow`). Dad's diary shows Laser
+Send starting two or three times in the same second, five times on 2026-12-19,
+probably because it was slow to appear. A second one now brings the first
+forward and ends. If the first is just closing, the second waits and then opens.
+
 ### D47. The page block, rebuilt on real files (Chris)
 The page block of D40 never fired. Chris added a second page to his test
 drawing, and Laser Send loaded it and stacked both pages into one job. He saw
@@ -518,7 +525,9 @@ percent: `percent = mm/s / 1067 x 100`.
   we sent 0.8% without a word. Now the display unit does not matter.
 - **Limits:** a speed above 1067 mm/s is sent as 100% with a note. A speed
   below half the smallest step (0.1% = 1.07 mm/s) is sent as 0.1% with a
-  note. Steps are 0.1%, about 1.07 mm/s or 64 mm/min.
+  note. Steps are 0.1%, about 1.07 mm/s or 64 mm/min. Since 2026-12-22 a layer
+  that ends up more than 10% off gets a warning: dad's Test_3mm asked for
+  1.7 mm/s and went out as 0.2%, about 2.1 mm/s.
 - **Shown:** the pen list has both numbers, mm/s as in LightBurn and the
   percent the laser's own panel shows.
 - **Not changed:** `pattern.json` pens and the test pattern still take
