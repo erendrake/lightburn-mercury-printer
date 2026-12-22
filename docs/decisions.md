@@ -432,7 +432,7 @@ past the right edge of the work, at the top, so the piece is clear.
 
 ## Code
 
-### D27. C# / .NET 10, no NuGet packages in the shipped code (Chris chose the language)
+### D27. C# / .NET 10, no NuGet packages in the shipped code (Chris chose the language) [exceptions: D63, D69]
 Framework only: `System.Text.Json`, `System.Xml.Linq`, `System.IO.Compression`,
 sockets. The library and both apps build anywhere the SDK is installed. The test
 project is the one exception: it needs xUnit from NuGet.
@@ -1166,3 +1166,24 @@ From the experiments run on 2026-12-21 (testing.md, "Results, 2026-12-21"). Repl
 - **No job changes settings partway**, except experiment 19, which is kept as the test of it.
 - **Work is moved in LightBurn, not in Laser Send** (Chris). Dad asked to drag the job picture. The
   saved file would then no longer match what was burned.
+
+### D69. LightBurn's Kerf Offset moves the cut (Chris)
+The `kerf` on a Line layer was ignored without a word. Now each closed outline is
+moved by it before the drawing becomes pixels, so the job picture and the
+table-edge check show the moved line.
+- **The line moves by the whole value.** LightBurn's documentation gives the direction
+  (positive is outward) but not whether the number is the full beam width or half.
+  Posts on its forum say the line moves by the number typed, so half the beam width
+  is what a person enters.
+- **Holes move the other way**, as LightBurn documents. How many outlines of the same
+  layer are around a shape decides (`CutNesting`): one is a hole, two is a part again.
+- **Each outline is moved by itself.** Parts that touch after the move stay separate cuts.
+- **Corners stay sharp**, up to four times the offset. LightBurn's own corner style is
+  not documented.
+- **Kerf is never dropped without a note.** Open shapes have no outside, and stay on the
+  drawn line. An outline that crosses itself is cut around its outside edge. A
+  shape smaller than the kerf is skipped. Fill and Image layers do not use it. A kerf
+  under one pixel (0.05 mm at 500 DPI, 0.1 mm at 250) is flagged, because cuts land on whole pixels.
+- **Clipper2 does the polygon math** (Chris said yes to the package). Thin necks and small
+  letters fold over themselves when moved, and our own code would be easy to get wrong.
+Not verified: no file with kerf from Chris's LightBurn has been read, and none has been cut.

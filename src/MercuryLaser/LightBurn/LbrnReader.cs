@@ -120,6 +120,7 @@ public static class LbrnReader
         Priority = (int)Number(cutSetting, "priority", 0),
         Output = Value(cutSetting, "doOutput") != "0",
         IntervalMm = IntervalOf(cutSetting),
+        KerfMm = Number(cutSetting, "kerf", 0),
         MinPower = Number(cutSetting, "minPower", 0),
         ImageMode = Value(cutSetting, "ditherMode"),
         PpiEnabled = Value(cutSetting, "enablePPI") == "1",
