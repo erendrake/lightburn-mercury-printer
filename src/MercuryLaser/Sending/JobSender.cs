@@ -27,11 +27,12 @@ public static class JobSender
     /// </summary>
     /// <param name="progress">Told about each try that failed and will be repeated.</param>
     /// <param name="plan">How patient to be. <see cref="RetryPlan.Default"/> when left out.</param>
+    /// <param name="percentSent">Told how much of the job has gone out, as <see cref="JobBytes.Write"/> describes.</param>
     /// <exception cref="SendFailedException">The job was not delivered. The message says what to do.</exception>
     /// <exception cref="InvalidOperationException">The settings are not ready, or the job would upset later ones (<see cref="SettingsBlockCheck"/>).</exception>
     public static SendOutcome Send(LaserSettings settings, byte[] job, Action<SendProgress>? progress = null,
-                                   RetryPlan? plan = null) =>
-        Send(settings, job, progress, plan ?? RetryPlan.Default, SendOnce);
+                                   RetryPlan? plan = null, Action<int>? percentSent = null) =>
+        Send(settings, job, progress, plan ?? RetryPlan.Default, (to, bytes) => SendOnce(to, bytes, percentSent));
 
     /// <summary>The same, with the one-try send passed in, so tests can make it fail on purpose.</summary>
     internal static SendOutcome Send(LaserSettings settings, byte[] job, Action<SendProgress>? progress,
@@ -66,12 +67,12 @@ public static class JobSender
         }
     }
 
-    private static void SendOnce(LaserSettings settings, byte[] job)
+    private static void SendOnce(LaserSettings settings, byte[] job, Action<int>? percentSent)
     {
         if (settings.SendMethod == SendMethod.Lpr)
-            LprClient.Send(settings.Host, settings.LprPort, settings.LprQueue, job);
+            LprClient.Send(settings.Host, settings.LprPort, settings.LprQueue, job, percentSent: percentSent);
         else
-            RawTcpClient.Send(settings.Host, settings.RawPort, job);
+            RawTcpClient.Send(settings.Host, settings.RawPort, job, percentSent: percentSent);
     }
 
     /// <summary>What stops a job being sent, and where to fix it. Null when nothing does.</summary>

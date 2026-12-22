@@ -442,7 +442,7 @@ internal sealed class ExperimentsForm : Form
         {
             string logName = $"{experiment.Name}, step {_stepIndex + 1}";
             bool startAfter = experiment.Steps[_stepIndex].StartAfterSending;
-            if (await _sender.SendAsync(settings, job, logName, ShowStatus, startAfterSending: startAfter)) _lastSent.Remember(job.Bytes, DateTimeOffset.Now);
+            if (await _sender.SendAsync(settings, job, logName, ShowStatus, _status.ShowPercent, startAfterSending: startAfter)) _lastSent.Remember(job.Bytes, DateTimeOffset.Now);
         }
         finally
         {

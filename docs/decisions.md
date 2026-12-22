@@ -790,8 +790,12 @@ logging.
   Windows' send buffer is held at 64 KB, because by default it takes in a whole
   large job at once and the wait lands on the next write. A failure's detail in
   the logs says how many bytes had been handed over, up to about 64 KB of which
-  may not have left the PC. Cost: a slow job shows "Sending..." for longer, 48
+  may not have left the PC. Cost: a slow job takes longer to give an answer, 48
   seconds for 1.3 MB at that speed. Tested only against the stand-in server.
+- **The window shows how far a send has got** (added 2026-12-22, Chris), as a bar
+  and a percentage under and beside "Sending...". It counts bytes the print server
+  has room for, so it can run up to 64 KB ahead, and it stops at 99% until the
+  print server confirms. It is about sending only, not about the laser's work.
 Cost: a wrong address now takes most of a minute to fail instead of 8 seconds.
 The status line says what is happening meanwhile, and Check connection still
 answers in one try.

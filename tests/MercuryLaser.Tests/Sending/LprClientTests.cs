@@ -83,14 +83,16 @@ public class LprClientTests
     public void A_print_server_that_stops_taking_the_job_ends_the_send_and_the_log_says_how_far_it_got()
     {
         byte[] large = new byte[4_000_000];
+        List<int> shown = [];
         using FakePrintServer server = FakePrintServer.LpdThatStallsAfter(FakePrintServer.PieceSize);
 
         SendFailedException error = Assert.Throws<SendFailedException>(() =>
-            LprClient.Send("127.0.0.1", server.Port, "q", large, stallLimit: TimeSpan.FromSeconds(1)));
+            LprClient.Send("127.0.0.1", server.Port, "q", large, stallLimit: TimeSpan.FromSeconds(1), percentSent: shown.Add));
 
         Assert.False(error.NothingWasSent);
         Assert.False(error.WorthRetrying);
         Assert.Contains("Look at the laser's panel", error.Message);
+        Assert.True(shown[^1] < 50, $"It said {shown[^1]}% of a job that had barely started.");
         Assert.Matches(@"after [\d,.\s]+ of [\d,.\s]+ bytes", error.Detail);
     }
 

@@ -23,13 +23,18 @@ internal static class JobBytes
     private const int SendBufferSize = 64 * 1024;
 
     /// <param name="stallLimit">How long each piece may take.</param>
+    /// <param name="percentSent">
+    /// Told each time the percentage gone out changes. It starts at 0 and stops at 99: the job
+    /// is not done until the print server has the end of it too, and only the caller knows that.
+    /// </param>
     /// <exception cref="IOException">The print server stopped taking the job, or the connection dropped. The message says how far it got.</exception>
-    public static void Write(TcpClient client, byte[] job, TimeSpan stallLimit)
+    public static void Write(TcpClient client, byte[] job, TimeSpan stallLimit, Action<int>? percentSent = null)
     {
         client.SendBufferSize = SendBufferSize;
         NetworkStream stream = client.GetStream();
         stream.WriteTimeout = (int)stallLimit.TotalMilliseconds;
-        int written = 0;
+        int written = 0, shown = 0;
+        percentSent?.Invoke(shown);
         try
         {
             while (written < job.Length)
@@ -37,6 +42,10 @@ internal static class JobBytes
                 int size = Math.Min(PieceSize, job.Length - written);
                 stream.Write(job, written, size);
                 written += size;
+                int percent = Math.Min(99, (int)(100L * written / job.Length));
+                if (percent == shown) continue;
+                shown = percent;
+                percentSent?.Invoke(percent);
             }
         }
         catch (IOException e)
