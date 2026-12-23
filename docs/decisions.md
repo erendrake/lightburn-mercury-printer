@@ -1167,6 +1167,28 @@ From the experiments run on 2026-12-21 (testing.md, "Results, 2026-12-21"). Repl
 - **Work is moved in LightBurn, not in Laser Send** (Chris). Dad asked to drag the job picture. The
   saved file would then no longer match what was burned.
 
+### D68. A simulated laser, apart from what dad gets (Chris)
+A window with the laser's panel and table that takes jobs over LPR, so Laser Send can be
+used from end to end with no laser. docs/simulator.md has the details.
+- **Its own library and app** (`MercuryLaser.Sim`, `LaserSim`), not part of `MercuryLaser`. The
+  release does not publish them, so dad's program does not change. The cost is one exception
+  to "all the logic is in one library".
+- **It reads jobs with its own reader**, written from job-format.md and sharing nothing with
+  `JobWriter`, so a writer mistake shows as a wrong picture. Tests hold it against `JobDecoder`.
+- **It listens on 127.0.0.1 only** and never connects to anything.
+- **Its queue has a made-up name** (`PS-12345-P1`), the one Chris tests with, not dad's. Laser
+  Send remembers the address and the queue, so both go back before a real send.
+- **What nobody is sure of is a switch** in the window with its evidence, on the side we
+  think likely. A run that depends on one says so in the log.
+- **It knows the results of 2026-12-21** (power 0 burns, new settings partway reach waiting work,
+  3D levels; testing.md, "Results, 2026-12-21").
+- **Its panel is the real one** (2026-12-23, from dad's photos). What only a simulator has sits
+  apart from it, so nobody takes it for a key on the laser.
+- **It says which lines cut through** a known material, 3 mm Baltic birch first. Only what was tested counts
+  as known; the rest is amber. More materials and passes come as they are tested (Chris).
+- **Times and darkness are estimates.** Nobody has timed the head, and the darkness scale only
+  fits a few remarks about wood. It is not for choosing settings.
+
 ### D69. LightBurn's Kerf Offset moves the cut (Chris)
 The `kerf` on a Line layer was ignored without a word. Now each closed outline is
 moved by it before the drawing becomes pixels, so the job picture and the

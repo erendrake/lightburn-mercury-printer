@@ -3,6 +3,8 @@
     <Project Path="src/MercuryLaser/MercuryLaser.csproj" />
     <Project Path="src/MercuryLaser.Cli/MercuryLaser.Cli.csproj" />
     <Project Path="src/LaserSend/LaserSend.csproj" />
+    <Project Path="src/MercuryLaser.Sim/MercuryLaser.Sim.csproj" />
+    <Project Path="src/LaserSim/LaserSim.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MercuryLaser.Tests/MercuryLaser.Tests.csproj" />
