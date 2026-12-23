@@ -69,6 +69,12 @@ public sealed class LbrnLayer
     /// <summary>Laser frequency in Hz, only meaningful when <see cref="FrequencyOverridden"/>. LightBurn's default is 20000.</summary>
     public double FrequencyHz { get; init; } = 20000;
 
+    /// <summary>
+    /// LightBurn's Kerf Offset in millimetres: how far a Line layer's cut moves off the drawn line,
+    /// outward when positive and inward when negative. Holes move the other way. 0 is off.
+    /// </summary>
+    public double KerfMm { get; init; }
+
     /// <summary>Min Power, percent. Image layers use it for white in Grayscale mode.</summary>
     public double MinPower { get; init; }
 

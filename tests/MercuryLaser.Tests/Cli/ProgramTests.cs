@@ -269,12 +269,12 @@ public sealed class ProgramTests : IDisposable
     [Fact]
     public void Experiment_writes_one_prn_per_sending_step()
     {
-        Experiment experiment = ExperimentCatalog.Get(3);
+        Experiment experiment = ExperimentCatalog.Get(19);
         int sending = experiment.Steps.Count(s => s.Build is not null);
 
-        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "3", null, null, _folder.Path));
+        Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "19", null, null, _folder.Path));
 
-        string[] files = Directory.GetFiles(_folder.Path, "E3V2S*.prn");
+        string[] files = Directory.GetFiles(_folder.Path, "E19V2S*.prn");
         Assert.Equal(sending, files.Length);
         foreach (string file in files) Assert.NotEmpty(JobDecoder.Decode(File.ReadAllBytes(file)).PenSelections);
         Assert.DoesNotContain("Sending", _out.ToString());
@@ -297,9 +297,9 @@ public sealed class ProgramTests : IDisposable
         File.WriteAllText(config, "{ }");
         string job = InFolder("two.prn");
 
-        Assert.Equal(0, Run(["experiment", "3", "--config", config, "2", "-o", job]));
+        Assert.Equal(0, Run(["experiment", "26", "--config", config, "2", "-o", job]));
 
-        Assert.Equal(ExperimentCatalog.Get(3).Steps[1].Title, ExperimentTitleOf(_out.ToString()));
+        Assert.Equal(ExperimentCatalog.Get(26).Steps[1].Title, ExperimentTitleOf(_out.ToString()));
         Assert.True(File.Exists(job));
     }
 

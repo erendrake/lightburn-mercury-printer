@@ -10,7 +10,6 @@ public static class ExperimentCatalog
     {
         MaterialSettingsExperiment.Create(),
         FaintestMarkExperiment.Create(),
-        ShowWhereExperiment.Create(),
         OutlinePowerExperiment.Create(),
         MeasuringSheetExperiment.Create(),
         PassesExperiment.Create(),
@@ -29,7 +28,6 @@ public static class ExperimentCatalog
         PenChangeExperiment.Create(),
         MemoryExperiment.Create(),
         ShapesExperiment.Create(),
-        LargeJobExperiment.Create(),
         StampExperiment.Create(),
         GrayMatchExperiment.Create(),
         MaterialGridExperiment.Create(),
@@ -40,7 +38,7 @@ public static class ExperimentCatalog
     /// Numbers of experiments that are finished and gone. A number is never used again, so an
     /// old log line or job name always means the same experiment. The answers are in docs/testing.md.
     /// </summary>
-    public static IReadOnlyList<int> Retired { get; } = [20, 23];
+    public static IReadOnlyList<int> Retired { get; } = [3, 20, 23, 24];
 
     /// <summary>The experiment with this number.</summary>
     public static Experiment Get(int number)

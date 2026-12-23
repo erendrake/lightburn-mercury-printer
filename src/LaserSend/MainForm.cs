@@ -489,7 +489,7 @@ internal sealed class MainForm : Form
 
         try
         {
-            await _sender.SendAsync(prepared.Settings, job, Path.GetFileName(path) + page, ShowStatus, logFile: path);
+            await _sender.SendAsync(prepared.Settings, job, Path.GetFileName(path) + page, ShowStatus, _status.ShowPercent, logFile: path);
         }
         finally
         {

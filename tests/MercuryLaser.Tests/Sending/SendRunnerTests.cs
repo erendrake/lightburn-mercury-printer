@@ -38,6 +38,30 @@ public sealed class SendRunnerTests : IDisposable
         Assert.Contains("mercury: Sent, in", diary[1]);
     }
 
+    [Theory]
+    [InlineData(SendMethod.Lpr)]
+    [InlineData(SendMethod.Raw)]
+    public void The_percentage_climbs_from_0_to_99_and_stays_out_of_the_diary(SendMethod method)
+    {
+        using FakePrintServer server = method == SendMethod.Lpr ? FakePrintServer.Lpd() : FakePrintServer.Raw();
+        LaserSettings settings = new()
+        {
+            Host = "127.0.0.1", SendMethod = method, RawPort = server.Port, LprPort = server.Port, LprQueue = "q",
+        };
+        List<int> shown = [];
+
+        SendResult result = new SendRunner(_log, _activity).Send(settings, new byte[500_000], "", "big.lbrn2", "big.lbrn2",
+                                                                 percentSent: shown.Add);
+        server.WaitUntilDone();
+
+        Assert.True(result.Sent);
+        Assert.Equal(0, shown[0]);
+        Assert.Equal(99, shown[^1]);
+        Assert.True(shown.Count > 20, $"Only {shown.Count} steps.");
+        Assert.Equal(shown.Distinct().Order(), shown);
+        Assert.Equal(2, File.ReadAllLines(_activity.Path).Length);
+    }
+
     [Fact]
     public void Settings_that_cannot_send_are_a_failure_on_record_not_an_exception()
     {

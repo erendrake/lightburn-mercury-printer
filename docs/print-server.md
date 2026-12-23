@@ -66,6 +66,11 @@ It can join an 802.11g network, and TRENDnet's instructions only mention WEP
 keys, which is security from 2006. Use the network cable. If it has to be
 wireless, that is a reason to replace it.
 
+Dad moved it from wireless to a cable around 2026-12-19. His send log shows it, though
+the exact time is a guess from the log: up to that afternoon jobs went out at 11 to
+27 KB/s, large ones broke, and the box stopped answering. Since 17:59 that day most go
+at 70 KB/s or more, up to 1.5 MB, and none has failed (checked to 2026-12-21).
+
 ## What we do not know about this box
 
 - Whether it listens on port 9100 (LaserSend's "Raw" method). The documents
@@ -119,7 +124,7 @@ from Chris's Mac on dad's network. Only that one page was read.
 | Firmware | 3.39 (2008-11-17) |
 | Address | 192.168.1.28, by DHCP |
 | Parallel speed | Low |
-| Connection | Wireless. The page showed the Ethernet link as down |
+| Connection | Wireless then, with the Ethernet link shown as down. **On a cable since about 2026-12-19** (dad) |
 | Printer status | On line, idle |
 
 What happened when a job was sent with LPR (`mercury send` from the Mac):

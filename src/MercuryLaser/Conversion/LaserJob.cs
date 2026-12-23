@@ -1,3 +1,5 @@
+using MercuryLaser.Geometry;
+
 namespace MercuryLaser.Conversion;
 
 /// <summary>A finished job, ready to send, and a description of it for a person to read.</summary>
@@ -33,6 +35,13 @@ public sealed record LaserJob(byte[] Bytes, string Report)
 
     /// <summary>What the job will do, laid out on the table. Null for jobs not made from a drawing.</summary>
     public JobPicture? Picture { get; init; }
+
+    /// <summary>
+    /// For one job of a test that several jobs draw on the same piece: the back right corner of
+    /// the whole test, in millimetres from the laser's home corner, so the piece asked for holds
+    /// all of it. Null when the job is the whole of its own work.
+    /// </summary>
+    public Point2? TestBackRightMm { get; init; }
 
     /// <summary>
     /// The small picture LightBurn saves inside its project files, as PNG bytes. It shows

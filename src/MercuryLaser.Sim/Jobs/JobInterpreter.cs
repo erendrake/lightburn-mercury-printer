@@ -32,7 +32,7 @@ public sealed class JobInterpreter
     /// </summary>
     private const double EdgeSlackMm = 0.5;
 
-    /// <summary>The laser's memory, from the manual. What it does with a larger job is what experiment 24 asks.</summary>
+    /// <summary>The laser's memory, from the manual. What it does with a larger job is not known.</summary>
     private const int MemoryBytes = 16 * 1024 * 1024;
 
     /// <summary>
@@ -103,7 +103,7 @@ public sealed class JobInterpreter
     private JobRun Run()
     {
         if (_job.Length > MemoryBytes)
-            Guess($"This job is {_job.Length / 1048576.0:0.0} MB and the laser's memory is 16 MB. Whether the real one runs it is not known (experiment 24).");
+            Guess($"This job is {_job.Length / 1048576.0:0.0} MB and the laser's memory is 16 MB. Whether the real one runs it is not known.");
         if (_places.NextPlace != 1)
         {
             Guess($"The settings of this job start at place {_places.NextPlace}, not 1, because an earlier job did not send a full set of 16. " +

@@ -65,7 +65,7 @@ public class JobInterpreterTests
     [Fact]
     public void Every_experiment_reads_without_a_problem()
     {
-        foreach (Experiment experiment in ExperimentCatalog.All.Where(e => e.Number is not (18 or 22 or 24)))    // 18 starts relative, 22 has shapes, 24 is 20 MB
+        foreach (Experiment experiment in ExperimentCatalog.All.Where(e => e.Number is not (18 or 22)))    // 18 starts relative, 22 has shapes
         {
             foreach (ExperimentStep step in experiment.Steps.Where(s => s.Build is not null))
             {

@@ -56,7 +56,7 @@ to guess.
 | How dark a burn is | Power over speed, adding up | A guess, for comparing marks in one job |
 | Air (`RS`) | Shows what the job asks for | Open. Experiment 7 |
 | Shape commands | Not drawn, noted | Open. Experiment 22 |
-| A job over 16 MB | Runs, noted | Open. Experiment 24 |
+| A job over 16 MB | Runs, noted | Open. Experiment 24 was to ask, but was retired without running |
 | Jobs kept after they run; the newest one selected | Yes | Open. Experiment 21 |
 | Stop ends the job; it cannot carry on | Yes | Open |
 | What the 16 places hold at power on | Power 0 | Open |
@@ -64,7 +64,7 @@ to guess.
 | Rows from front to back | Runs | Never run on the laser |
 | Engraving that jumps sideways partway (experiment 28, once) | Not simulated | Cause not known |
 
-The results of 2026-12-21 are written up in testing.md on pull request 18.
+The runs behind these are in testing.md, "Results".
 
 ## When we learn something
 

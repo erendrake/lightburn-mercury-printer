@@ -43,7 +43,7 @@ format, the LightBurn file format, architecture, and testing.
 
 ## Layout
 
-    src/MercuryLaser/            class library: ALL of the logic, no NuGet packages
+    src/MercuryLaser/            class library: ALL of the logic; one NuGet package, Clipper2 (kerf, D69)
       Machine/                   job format: JobWriter, RasterRowEncoder, PenSetting, MercuryMachine
       Geometry/                  Length, Point2, PixelPoint, Affine, Subpath, MonoBitmap, PolygonRasterizer, PathSimplifier
       Imaging/                   pictures: PngDecoder, GrayImage, ImageAdjustments, ImageRasterizer (resample + dither)
@@ -119,7 +119,8 @@ The ones that matter most:
 
 Other conventions:
 
-- No NuGet packages in `src/`, except Velopack in LaserSend (D63). Ask before adding one.
+- No NuGet packages in `src/`, except Velopack in LaserSend (D63) and
+  Clipper2 in the library (D69). Ask before adding one.
 - Coordinates: LightBurn side is millimetres. Job side is pixels at the job DPI,
   top-left origin, Y down ("page pixels"). `JobWriter` adds the machine X offset.
 - Errors the user can cause are `InvalidOperationException` (or
@@ -221,15 +222,17 @@ by Layer is on), and an outline cut before another layer's lines inside it is
 flagged; not run on the laser.
 The rules for sending and following live in the library (D64), not in the window; the
 window with them has been compiled, not run. An Experiments window (D62) opens from the
-main window: 26 guided experiments for dad (1 to 28; 20 and 23 are retired), numbers changeable from
+main window: 24 guided experiments for dad (1 to 28; 3, 20, 23 and 24 are retired), numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
-each job before it is sent. Experiments 4, 19, 20 and 23 ran on 2026-12-19
+each job before it is sent. Experiments ran on 2026-12-19 and 2026-12-21
 (testing.md, "Results"): settings must go out in full sets of 16 or later jobs are
 off by one until a restart, so `SettingsBlockCheck` refuses anything else (D66); power 0
-may not mean off (3 version 2 tests it, and a power 0 layer gets a warning); 3D mode works, and dad has engraved Grayscale pictures. About 1330 unit tests pass under
+does not turn the laser off, so a layer or job at power 0 is refused (`ZeroPowerCheck`, D67); settings are sent once per job, never
+changed partway (D67); one engraving jumped 72 mm sideways once, cause unknown; 3D mode works, and dad has engraved Grayscale pictures. A Line layer's Kerf Offset moves its cuts (D69): holes the other way,
+open shapes stay on the line with a note; not cut, and no file with it seen. About 1340 unit tests pass under
 `dotnet test` on a Mac (point it at the test project, since the window only
 builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
 choice and everything after it. Not done yet: the window has not been seen with
-the origin mark, the bed size or the Page list, no file saved by dad's LightBurn has been cut,
-a LightBurn text object has not been tried, and 3 version 2, 19 version 2, 26, 27 and 28 have not run. See `docs/testing.md`.
+the origin mark, the bed size or the Page list, no cut from a file dad's LightBurn saved is on record (several were sent, docs/testing.md),
+a LightBurn text object has not been tried, and 27 version 2's outlines have not run. See `docs/testing.md`.

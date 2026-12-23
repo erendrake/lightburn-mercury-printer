@@ -185,6 +185,12 @@ public static class JobBuilder
         {
             if (pen.Power is < 0 or > 100 || pen.Speed is < 0.1 or > 100)
                 throw new InvalidOperationException($"\"{pen.Name}\": power must be 0 to 100 and speed 0.1 to 100.");
+            if (pen.HasWork && PenSetting.FromPercent(pen.Speed, pen.Power).PowerPercent == 0)
+            {
+                throw new InvalidOperationException(
+                    $"\"{pen.Name}\" has its power at 0, but the laser does not turn off at 0 and would still burn. " +
+                    "Give it a power, or leave it out.");
+            }
         }
     }
 

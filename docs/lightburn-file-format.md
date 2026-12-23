@@ -97,6 +97,7 @@ One per layer in use. Child elements hold values in a `Value` attribute.
 | `doOutput` | the Output switch, `0` = off | layer skipped with a note |
 | `SubLayer` children | extra sub-layers | ignored with a note; only the main settings are used |
 | `interval` | Line Interval, mm. Left out when it is the default 0.1 mm (254 DPI) | Fill / Offset Fill layers: job DPI = 25.4 / interval, see D50 |
+| `kerf` | Kerf Offset, mm. How far the cut moves off the drawn line: outward when positive, inward when negative. Element name from Chris; not yet seen in a file | Line layers: closed outlines are moved, holes the other way (D69). Flagged on other layers |
 | `enablePPI`, `PPI` | PPI switch (`1` = on, default off) and pulses per inch (default 200) | flagged when on; the job always runs on PPI Auto |
 | `overrideFrequency`, `frequency` | frequency switch (default off) and Hz (default 20000) | flagged when on |
 
@@ -108,7 +109,7 @@ struct; none of Chris's files has them set yet. Image layers have their own
 `dpi` (below). LightBurn 0.9.24 writes `dpi` on every layer, so it is only
 read on Image layers.
 
-Not used: `minPower` (except on a Grayscale layer), scan angle, overscan, kerf, tabs, air assist, and
+Not used: `minPower` (except on a Grayscale layer), scan angle, overscan, tabs, air assist, and
 everything else. See [decisions.md](decisions.md) D6 to D12, D48 and D50 for why.
 
 **Layer colors.** A layer's color is not stored in the file. LightBurn's palette
