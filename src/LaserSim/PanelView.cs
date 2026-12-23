@@ -1,15 +1,13 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using MercuryLaser.Sim.Jobs;
 using MercuryLaser.Sim.Laser;
 
 namespace LaserSim;
 
 /// <summary>
 /// The laser's own panel, with every key and light where dad's photo of 2026-12-23 has them.
-/// Nothing that only a simulator has belongs on it. Keys whose use is not known are pale and
-/// say so in the log when pressed.
+/// Nothing that only a simulator has belongs on it. What each key does is in docs/firmware/panel.md.
 /// </summary>
 internal sealed class PanelView : Panel
 {
@@ -20,7 +18,6 @@ internal sealed class PanelView : Panel
     private static readonly Color Gray = Color.FromArgb(108, 108, 108);
     private static readonly Color Red = Color.FromArgb(170, 30, 45);
     private static readonly Color Pale = Color.FromArgb(226, 221, 206);
-    private static readonly Color PaleInk = Color.FromArgb(150, 145, 130);
     private static readonly Color Ink = Color.FromArgb(70, 68, 60);
     private static readonly Color LightOff = Color.FromArgb(45, 45, 45);
 
@@ -28,7 +25,6 @@ internal sealed class PanelView : Panel
     private static readonly Size ArrowSize = new(42, 40);
 
     private readonly VirtualLaser _laser;
-    private readonly Action<RunNote> _log;
     private readonly Action _pressed;
     private readonly Label _screen = new()
     {
@@ -38,12 +34,10 @@ internal sealed class PanelView : Panel
 
     private bool _powerLight, _laserLight;
 
-    /// <param name="log">Where a key without a known use says so.</param>
     /// <param name="pressed">Called after every key.</param>
-    public PanelView(VirtualLaser laser, Action<RunNote> log, Action pressed)
+    public PanelView(VirtualLaser laser, Action pressed)
     {
         _laser = laser;
-        _log = log;
         _pressed = pressed;
         Size = Natural;
         MinimumSize = Natural;
@@ -57,9 +51,9 @@ internal sealed class PanelView : Panel
 
         Key("SPEED", 49, 234, Gray, () => laser.PressChange(PanelField.Speed));
         Key("POWER", 123, 234, Gray, () => laser.PressChange(PanelField.Power));
-        Unknown("RED\nBEAM", 197, 234, KeySize);
+        Key("RED\nBEAM", 197, 234, Gray, laser.PressRedBeam);
         Key("NEXT\nFILE", 271, 234, Gray, laser.PressNextFile);
-        Unknown("FUNCTION", 86, 290, KeySize);
+        Key("FUNCTION", 86, 290, Gray, laser.PressFunction);
         Key("DEL\nFILE", 160, 290, Gray, laser.PressDelete);
         Key("RESUME", 234, 290, Gray, laser.PressResume);
         Key("PAUSE", 308, 290, Gray, laser.PressPause);
@@ -69,10 +63,10 @@ internal sealed class PanelView : Panel
         Arrow("ESC", 374, 118, laser.PressEscape);
         Arrow("\u25B2", 414, 78, () => laser.PressArrow(1));
         Arrow("\u25BC", 414, 158, () => laser.PressArrow(-1));
-        Unknown("\u25B6", 454, 118, ArrowSize);
-        Unknown("UP", 512, 176, KeySize);
-        Unknown("AUTO\nFOCUS", 512, 240, KeySize);
-        Unknown("DOWN", 512, 304, KeySize);
+        Arrow("\u25B6", 454, 118, laser.PressRight);
+        Key("UP", 512, 176, Gray, () => laser.PressTable(1));
+        Key("AUTO\nFOCUS", 512, 240, Gray, laser.PressAutoFocus);
+        Key("DOWN", 512, 304, Gray, () => laser.PressTable(-1));
     }
 
     /// <summary>Brings the screen and the lights up to date.</summary>
@@ -110,9 +104,6 @@ internal sealed class PanelView : Panel
     private void Key(string text, int x, int y, Color face, Action press) => Add(new PanelKey(text, KeySize, face, Color.White), x, y, press);
 
     private void Arrow(string text, int x, int y, Action press) => Add(new PanelKey(text, ArrowSize, Pale, Red), x, y, press);
-
-    private void Unknown(string text, int x, int y, Size size) => Add(new PanelKey(text, size, Pale, PaleInk), x, y,
-        () => _log(new RunNote(RunNoteKind.Guess, $"The key {(text == "\u25B6" ? "right arrow" : text.Replace('\n', ' '))} does nothing here: nobody has written down what the real one does.")));
 
     private void Add(PanelKey key, int x, int y, Action press)
     {

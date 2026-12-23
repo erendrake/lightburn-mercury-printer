@@ -13,7 +13,7 @@ public class MoveProfileTests
     [InlineData(0.05, 100)]
     public void Distance_and_time_are_each_others_reverse(double length, double speed)
     {
-        MoveProfile profile = new(length, speed, MotionPlanner.Acceleration);
+        MoveProfile profile = new(length, speed, MotionPlanner.EngravingAcceleration);
 
         for (int i = 0; i <= 10; i++) Assert.Equal(length * i / 10, profile.DistanceAt(profile.SecondsAt(length * i / 10)), 9);
         Assert.True(profile.Seconds >= length / speed);
