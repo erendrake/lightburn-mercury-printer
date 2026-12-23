@@ -41,6 +41,16 @@ format, the LightBurn file format, architecture, and testing.
 5. Do not commit or push unless asked. **Merging to `main` is releasing** (D63): dad's
    Laser Send installs it by itself. Never merge unless asked.
 
+## Backlog
+
+`docs/backlog.md` is the one list of open threads. Read it when asked what is next.
+Before you finish any piece of work, update it in the same change:
+- Add what you leave open: anything not checked, a question for Chris or dad, an idea
+  that was agreed but not built. A pull request's "Not checked" list goes here too.
+- Delete what got finished, and move what Chris turned down to "Decided no".
+
+Keep each item to a line or two and link to the details.
+
 ## Layout
 
     src/MercuryLaser/            class library: ALL of the logic; one NuGet package, Clipper2 (kerf, D69)

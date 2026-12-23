@@ -4,6 +4,7 @@ Written 2026-12-03, covering the work from late November 2026 to that date.
 
 | File | What it holds |
 |---|---|
+| [backlog.md](backlog.md) | Every open thread: what waits on whom, what to test, what to build |
 | [history.md](history.md) | What was done, in order, including the dead ends |
 | [decisions.md](decisions.md) | Each decision, why it was made, what it costs |
 | [old-driver.md](old-driver.md) | What the 32-bit GCC driver is, how it was decoded, and the "multiple power levels" bug |
