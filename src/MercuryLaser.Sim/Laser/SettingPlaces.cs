@@ -49,6 +49,21 @@ public sealed class SettingPlaces
         return new SettingPlaces(places, kept, (_next + 1) % MercuryMachine.Pens);
     }
 
+    /// <summary>These places with a panel change over them.</summary>
+    /// <param name="onlyPen">The one pen it counts for, or null for all of them.</param>
+    public SettingPlaces With(PanelChange change, int? onlyPen)
+    {
+        PenSetting[] places = [.. _places];
+        bool[] kept = [.. _keptPower];
+        for (int i = 0; i < places.Length; i++)
+        {
+            if (onlyPen is int pen && pen != i + 1) continue;
+            places[i] = new PenSetting(change.SpeedTenths ?? places[i].SpeedTenths, change.PowerPercent ?? places[i].PowerPercent);
+            if (change.PowerPercent is not null) kept[i] = false;
+        }
+        return new SettingPlaces(places, kept, _next);
+    }
+
     /// <summary>The same settings, filling from place 1 again.</summary>
     public SettingPlaces FromTheStart() => new(_places, _keptPower, 0);
 }

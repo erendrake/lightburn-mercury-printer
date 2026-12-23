@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
+using MercuryLaser.Sim.Burning;
 using MercuryLaser.Sim.Jobs;
 using MercuryLaser.Sim.Laser;
 using MercuryLaser.Sim.Printing;
@@ -8,8 +9,8 @@ using MercuryLaser.Sim.Printing;
 namespace LaserSim;
 
 /// <summary>
-/// The simulated laser. Left: the table and the log. Right: the laser's panel, the controls
-/// that only a simulator has, and what we believe about the laser where nobody is sure.
+/// The simulated laser. Left: the table, and under it the laser's own panel and the log. Right:
+/// the controls that only a simulator has, and what we believe about the laser where nobody is sure.
 /// Everything the laser does is in <see cref="VirtualLaser"/>; this shows it and passes time.
 /// </summary>
 internal sealed class SimForm : Form
@@ -22,10 +23,6 @@ internal sealed class SimForm : Form
     /// <summary>The most real time one tick may stand for, so a held-up window does not make the laser jump.</summary>
     private const double LongestTick = 0.25;
 
-    private static readonly Color StartColor = Color.FromArgb(22, 163, 74);
-    private static readonly Color StopColor = Color.FromArgb(185, 28, 28);
-    private static readonly Color IdleKey = Color.FromArgb(100, 116, 139);
-
     private static readonly int[] TimeRates = [1, 5, 20, 100, 500];
 
     /// <summary>How fast dad's print server took jobs, by his send log: on a cable, and on wireless before 2026-12-19.</summary>
@@ -36,18 +33,13 @@ internal sealed class SimForm : Form
     private readonly VirtualLaser _laser = new();
     private readonly BedView _bed;
     private readonly LogView _log = new() { Dock = DockStyle.Fill };
+    private readonly PanelView _panel;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = TickMs };
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly ToolTip _tips = new() { AutoPopDelay = 20000 };
 
     private readonly Label _connection = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 10) };
-    private readonly Label _screen = new() { Font = new Font("Consolas", 14f, FontStyle.Bold), BackColor = Color.FromArgb(20, 36, 28), ForeColor = Color.FromArgb(134, 239, 172), Padding = new Padding(10, 8, 10, 8), Margin = new Padding(0, 0, 0, 8), UseMnemonic = false };
     private readonly Label _air = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
-    private readonly Button _start = Key("Start");
-    private readonly Button _stop = Key("Stop");
-    private readonly Button _up = Key("Previous job");
-    private readonly Button _down = Key("Next job");
-    private readonly Button _delete = Key("Delete job");
     private readonly Button _power = Key("Laser off");
 
     private readonly ComboBox _rate = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(0, 4, 8, 4), AccessibleName = "Time" };
@@ -56,7 +48,10 @@ internal sealed class SimForm : Form
     private readonly Button _newMaterial = Key("New material");
     private readonly Button _open = Key("Open a job...");
     private readonly CheckBox _byPen = Tick("Color marks by pen");
+    private readonly CheckBox _cuts = Tick("Show what cuts through");
     private readonly CheckBox _serverOn = Tick("Print server on");
+    private readonly CheckBox _stuck = Tick("Stuck: hangs up on every job");
+    private readonly ComboBox _sheet = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330, Margin = new Padding(0, 4, 8, 4), AccessibleName = "Material" };
 
     private readonly ComboBox _network = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, Margin = new Padding(0, 4, 8, 4), AccessibleName = "Network speed" };
 
@@ -71,23 +66,27 @@ internal sealed class SimForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Text = $"{ApplicationName} - not a real laser";
         Font = new Font("Segoe UI", 10f);
-        ClientSize = new Size(1320, 920);
-        MinimumSize = new Size(900, 640);
+        ClientSize = new Size(1340, 960);
+        MinimumSize = new Size(1180, 720);
         StartPosition = FormStartPosition.CenterScreen;
 
         _bed = new BedView(_laser) { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        _panel = new PanelView(_laser, _log.Add, ShowLaser) { Margin = new Padding(0) };
         Panel logFrame = new() { Dock = DockStyle.Fill, Padding = new Padding(10, 8, 4, 4), Margin = new Padding(0), BackColor = SystemColors.Window };
         logFrame.Controls.Add(_log);
 
-        TableLayoutPanel page = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+        TableLayoutPanel page = new() { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2 };
+        page.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, PanelView.Natural.Width));
         page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         page.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, SideWidth));
         page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 170));
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, PanelView.Natural.Height));
         page.Controls.Add(_bed, 0, 0);
-        page.Controls.Add(logFrame, 0, 1);
+        page.SetColumnSpan(_bed, 2);
+        page.Controls.Add(_panel, 0, 1);
+        page.Controls.Add(logFrame, 1, 1);
         FlowLayoutPanel side = Side();
-        page.Controls.Add(side, 1, 0);
+        page.Controls.Add(side, 2, 0);
         page.SetRowSpan(side, 2);
         Controls.Add(page);
 
@@ -98,7 +97,6 @@ internal sealed class SimForm : Form
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        _screen.Size = new Size(_start.Parent!.Width, _screen.Font.Height * PanelDisplay.Lines + _screen.Padding.Vertical);
         _serverOn.Checked = true;                                       // starts the print server
         foreach (string file in _options.JobFiles) OpenJob(file);
         ShowLaser();
@@ -130,18 +128,17 @@ internal sealed class SimForm : Form
 
     private FlowLayoutPanel Side()
     {
-        foreach (Button key in new[] { _start, _stop })
-        {
-            key.FlatStyle = FlatStyle.Flat;
-            key.ForeColor = Color.White;
-            key.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
-            key.Height = 48;
-        }
         _connection.MaximumSize = new Size(SideWidth - 40, 0);
         foreach (int rate in TimeRates) _rate.Items.Add(rate == 1 ? "Real speed" : $"{rate} times faster");
         _rate.SelectedIndex = 0;
         foreach ((string name, int? _) in NetworkSpeeds) _network.Items.Add(name);
         _network.SelectedIndex = 0;
+        foreach (SheetMaterial sheet in SheetMaterial.All) _sheet.Items.Add(sheet.Name);
+        _sheet.SelectedIndex = 0;
+        _cuts.Checked = true;
+        _tips.SetToolTip(_sheet, _laser.Sheet.Evidence);
+        _tips.SetToolTip(_cuts, "Dark: cuts through. Amber: no test says. Brown: only marks the wood.");
+        _tips.SetToolTip(_stuck, "As dad's print server did for three hours on 2026-12-19.");
         _tips.SetToolTip(_network, "How fast the print server takes a job. The speeds are from dad's send log, December 2026.");
 
         FlowLayoutPanel side = new()
@@ -149,19 +146,19 @@ internal sealed class SimForm : Form
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true,
             Padding = new Padding(16, 10, 0, 10), Margin = new Padding(0),
         };
-        side.Controls.Add(Heading("Laser panel"));
-        side.Controls.Add(_screen);
-        side.Controls.Add(_air);
-        side.Controls.Add(Pair(_start, _stop));
-        side.Controls.Add(Pair(_up, _down));
-        side.Controls.Add(Pair(_delete, _power));
-        side.Controls.Add(Heading("Simulator"));
+        side.Controls.Add(Heading("Simulator, not on the real panel"));
         side.Controls.Add(Pair(_rate, _pause));
-        side.Controls.Add(Pair(_finish, _newMaterial));
+        side.Controls.Add(Pair(_finish, _power));
         side.Controls.Add(_open);
+        side.Controls.Add(_air);
+        side.Controls.Add(Heading("Material"));
+        side.Controls.Add(_sheet);
+        side.Controls.Add(_cuts);
         side.Controls.Add(_byPen);
+        side.Controls.Add(_newMaterial);
         side.Controls.Add(Heading("Virtual print server"));
         side.Controls.Add(Pair(_serverOn, _network));
+        side.Controls.Add(_stuck);
         side.Controls.Add(_connection);
         side.Controls.Add(Heading("What we are not sure of"));
         foreach (Belief belief in Belief.All) side.Controls.Add(Switch(belief));
@@ -185,16 +182,14 @@ internal sealed class SimForm : Form
     private void WireUp()
     {
         _laser.Noted += _log.Add;
-        Press(_start, _laser.PressStart);
-        Press(_stop, _laser.PressStop);
-        Press(_up, () => _laser.PressArrow(-1));
-        Press(_down, () => _laser.PressArrow(1));
-        Press(_delete, _laser.PressDelete);
         Press(_power, _laser.SwitchPower);
         Press(_finish, _laser.FinishNow);
         Press(_newMaterial, _laser.Material.Clear);
         _open.Click += (_, _) => ChooseJobs();
         _byPen.CheckedChanged += (_, _) => _bed.ShowPens(_byPen.Checked);
+        _cuts.CheckedChanged += (_, _) => _bed.ShowCuts(_cuts.Checked);
+        _sheet.SelectedIndexChanged += (_, _) => ChangeSheet();
+        _stuck.CheckedChanged += (_, _) => SetStuck();
         _serverOn.CheckedChanged += (_, _) => SwitchServer();
         _network.SelectedIndexChanged += (_, _) => SetNetworkSpeed();
         _timer.Tick += (_, _) => PassTime();
@@ -220,22 +215,13 @@ internal sealed class SimForm : Form
 
     private void ShowLaser()
     {
-        string screen = string.Join("\n", PanelDisplay.Read(_laser));
-        if (_screen.Text != screen) _screen.Text = screen;
+        _panel.ShowLaser();
         string air = _laser.Current is { Row: not null } step
             ? $"Air: the job asks for it {(step.AirAsked ? "on" : "off")}"
             : "Air: -";
         if (_air.Text != air) _air.Text = air;
 
-        bool ready = _laser.State == LaserState.Ready, running = _laser.State == LaserState.Running;
-        _start.Enabled = ready && _laser.Selected >= 0;
-        _stop.Enabled = running;
-        _start.BackColor = _start.Enabled ? StartColor : IdleKey;
-        _stop.BackColor = running ? StopColor : IdleKey;
-        _finish.Enabled = running;
-        _up.Enabled = ready && _laser.Selected > 0;
-        _down.Enabled = ready && _laser.Selected < _laser.Jobs.Count - 1;
-        _delete.Enabled = ready && _laser.Selected >= 0;
+        _finish.Enabled = _laser.State == LaserState.Running;
         string power = _laser.State == LaserState.Off ? "Laser on" : "Laser off";
         if (_power.Text != power) _power.Text = power;
         _bed.UpdatePicture();
@@ -253,6 +239,7 @@ internal sealed class SimForm : Form
             {
                 _server = new VirtualPrintServer(_options.Queue, _options.Port, JobArrived);
                 SetNetworkSpeed();
+                SetStuck();
             }
             catch (InvalidOperationException e)
             {
@@ -265,6 +252,18 @@ internal sealed class SimForm : Form
             ? "Off. Laser Send will not get an answer."
             : $"In Laser Send, under Settings:\nAddress: 127.0.0.1\nQueue name: {_server.Queue}\nSend using: LPR" +
               (_server.Port == VirtualPrintServer.DefaultPort ? "" : $"\nPort {_server.Port} (lprPort in pattern.json)");
+    }
+
+    private void ChangeSheet()
+    {
+        _laser.Sheet = SheetMaterial.All[_sheet.SelectedIndex];
+        _tips.SetToolTip(_sheet, _laser.Sheet.Evidence);
+        _bed.ShowCuts(_cuts.Checked);
+    }
+
+    private void SetStuck()
+    {
+        if (_server is not null) _server.Stuck = _stuck.Checked;
     }
 
     private void SetNetworkSpeed()

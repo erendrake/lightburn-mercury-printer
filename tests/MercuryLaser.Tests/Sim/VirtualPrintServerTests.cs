@@ -84,6 +84,23 @@ public sealed class VirtualPrintServerTests : IDisposable
         Assert.Equal(job, Assert.Single(_arrived));
     }
 
+    /// <summary>As dad's log has it for 2026-12-19: every try ends with the connection closed at "open queue".</summary>
+    [Fact]
+    public void A_stuck_print_server_hangs_up_before_it_answers()
+    {
+        _server.Stuck = true;
+        using (TcpClient client = new("127.0.0.1", _server.Port))
+        {
+            NetworkStream stream = client.GetStream();
+            stream.Write(Encoding.ASCII.GetBytes($"\x02{VirtualPrintServer.DefaultQueue}\n"));
+            Assert.Equal(-1, stream.ReadByte());
+        }
+
+        _server.Stuck = false;
+        JobSender.Send(Settings(), TestFiles.Read(TestFiles.CapturedJob));
+        Assert.Single(_arrived);
+    }
+
     [Fact]
     public void A_port_in_use_is_explained()
     {

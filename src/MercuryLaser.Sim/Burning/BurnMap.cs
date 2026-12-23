@@ -22,8 +22,17 @@ public sealed class BurnMap
     private const double FillStrength = 0.9;
     private const double LineStrength = 4.0;
 
+    /// <summary>Back at a cell after cutting further than this is another pass, not the same line carrying on.</summary>
+    private const double NewPassMm = 3;
+
     private readonly float[] _burn;
     private readonly byte[] _pens;
+
+    // Lines only, for judging cuts: power over speed of the strongest pass, and of all passes.
+    private readonly float[] _strongest;
+    private readonly float[] _total;
+    private readonly double[] _seenAt;  // how far the head had cut when it was last at a cell
+    private double _cut;                // how far the head has cut, in millimetres
 
     public BurnMap()
     {
@@ -31,6 +40,9 @@ public sealed class BurnMap
         Height = (int)Math.Ceiling(MercuryMachine.TableYmm / CellMm);
         _burn = new float[Width * Height];
         _pens = new byte[Width * Height];
+        _strongest = new float[Width * Height];
+        _total = new float[Width * Height];
+        _seenAt = new double[Width * Height];
     }
 
     public int Width { get; }
@@ -52,6 +64,13 @@ public sealed class BurnMap
         return column < 0 || row < 0 || column >= Width || row >= Height ? 0 : Darkness(column, row);
     }
 
+    /// <summary>What the lines through a cell did to a sheet, or null when there are none.</summary>
+    public CutVerdict? CutAt(int column, int row, SheetMaterial sheet)
+    {
+        int at = row * Width + column;
+        return _total[at] == 0 || !sheet.IsJudged ? null : sheet.Judge(_strongest[at], _total[at]);
+    }
+
     /// <summary>What has changed since the last call, so the window only draws that again.</summary>
     public CellArea? TakeChanges()
     {
@@ -65,6 +84,8 @@ public sealed class BurnMap
     {
         Array.Clear(_burn);
         Array.Clear(_pens);
+        Array.Clear(_strongest);
+        Array.Clear(_total);
         _changed = new CellArea(0, 0, Width, Height);
     }
 
@@ -112,11 +133,27 @@ public sealed class BurnMap
         {
             Geometry.Point2 at = step.PointAt(from + (i + 0.5) * part);
             int column = (int)Math.Floor(at.X / CellMm), row = (int)Math.Floor(at.Y / CellMm);
+            _cut += part;
             for (int dy = -1; dy <= 1; dy++)
             {
-                for (int dx = -1; dx <= 1; dx++) Add(column + dx, row + dy, share, step.Pen);
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    Add(column + dx, row + dy, share, step.Pen);
+                    AddPass(column + dx, row + dy, (float)(step.PowerPercent / step.SpeedPercent));
+                }
             }
         }
+    }
+
+    /// <summary>Counts a line through a cell once, however many small pieces it comes in.</summary>
+    private void AddPass(int column, int row, float strength)
+    {
+        if (column < 0 || row < 0 || column >= Width || row >= Height) return;
+        int at = row * Width + column;
+        if (_total[at] == 0 || _cut - _seenAt[at] > NewPassMm) _total[at] += strength;
+        _strongest[at] = Math.Max(_strongest[at], strength);
+        _total[at] = Math.Max(_total[at], _strongest[at]);
+        _seenAt[at] = _cut;
     }
 
     /// <summary>Spreads one job pixel over the cells it covers, by area. Positions are in cells.</summary>

@@ -25,5 +25,14 @@ public sealed record Belief(string Title, string Evidence, Func<LaserBeliefs, bo
         new("The head goes home before each job",
             "Open. Only matters for a job that starts where the head is. Experiment 18 settles it.",
             beliefs => beliefs.HomesFirst, (beliefs, on) => beliefs with { HomesFirst = on }),
+        new("A panel change replaces every pen's setting",
+            "Open. On 2026-12-23 the panel showed 65.0% and 40% for a job that was not sent with either, as far as we know.",
+            beliefs => beliefs.PanelChangesEveryPen, (beliefs, on) => beliefs with { PanelChangesEveryPen = on }),
+        new("A panel change stays for later jobs",
+            "Open. If it does, one press of SPEED can spoil the experiments after it.",
+            beliefs => beliefs.PanelChangeStays, (beliefs, on) => beliefs with { PanelChangeStays = on }),
+        new("The screen shows the first pen a job uses",
+            "Open. Every job seen on the real screen with its settings known had one speed for all pens. Off: it shows pen 1.",
+            beliefs => beliefs.ScreenShowsFirstPenUsed, (beliefs, on) => beliefs with { ScreenShowsFirstPenUsed = on }),
     ];
 }

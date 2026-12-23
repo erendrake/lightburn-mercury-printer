@@ -24,4 +24,13 @@ public sealed record LaserBeliefs
 
     /// <summary>The head goes home before a job, so a job that starts "where the head is" starts at home.</summary>
     public bool HomesFirst { get; init; } = true;
+
+    /// <summary>A speed or power set on the panel replaces every pen's. False: only the pen on the screen.</summary>
+    public bool PanelChangesEveryPen { get; init; } = true;
+
+    /// <summary>A speed or power set on the panel also counts for later jobs, until the laser is switched off.</summary>
+    public bool PanelChangeStays { get; init; }
+
+    /// <summary>The screen shows the first pen the job uses. False: pen 1.</summary>
+    public bool ScreenShowsFirstPenUsed { get; init; } = true;
 }

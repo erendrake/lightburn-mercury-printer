@@ -55,7 +55,7 @@ public class VirtualLaserTests
 
         Assert.Equal(LaserState.Ready, laser.State);
         Assert.Equal(0, laser.Material.DarknessAt(110, 110));
-        Assert.Contains("Waits", PanelDisplay.Read(laser));
+        Assert.Equal("File:#  1 Waits", PanelDisplay.Read(laser)[0]);
     }
 
     [Fact]
@@ -225,14 +225,18 @@ public class VirtualLaserTests
     }
 
     [Fact]
-    public void The_arrows_choose_a_job_and_delete_takes_it_out()
+    public void Next_file_goes_round_and_delete_takes_a_job_out()
     {
         VirtualLaser laser = new();
         laser.Receive(Square("One", new PenSetting(500, 50)));
         laser.Receive(Square("Two", new PenSetting(500, 50)));
         Assert.Equal(1, laser.Selected);
 
-        laser.PressArrow(-1);
+        laser.PressNextFile();
+        Assert.Equal(0, laser.Selected);
+        laser.PressNextFile();
+        Assert.Equal(1, laser.Selected);
+        laser.PressNextFile();
         laser.PressDelete();
         Assert.Equal("Two", Assert.Single(laser.Jobs).Name);
         laser.PressDelete();
@@ -265,6 +269,97 @@ public class VirtualLaserTests
         IReadOnlyList<string> lines = PanelDisplay.Read(laser);
         Assert.Equal(PanelDisplay.Lines, lines.Count);
         Assert.All(lines, line => Assert.True(line.Length <= PanelDisplay.Width));
-        Assert.Contains("SPEED 10.0%  POWER 30%", lines);
+        Assert.Contains("Speed: 10.0%", lines);
+        Assert.Contains("Power:  30%", lines);
+    }
+
+    /// <summary>Letter for letter from the photo of dad's panel, 2026-12-23.</summary>
+    [Fact]
+    public void A_waiting_job_looks_as_it_does_on_the_real_screen()
+    {
+        JobWriter writer = new(250, "Test_3mm-2", [new PenSetting(650, 40)]);
+        writer.FillRect(1, 1000, 1000, 100, 100);
+        VirtualLaser laser = new();
+        Assert.Equal("  Firmware V1.42", PanelDisplay.Read(laser)[1]);
+        laser.Receive(writer.Finish(null));
+
+        Assert.Equal(["File:#  1 Test_3mm-2", "Speed: 65.0%", "Power:  40% PPI:Auto", "DPI:  250 Copies   0"], PanelDisplay.Read(laser));
+    }
+
+    [Theory]
+    [InlineData(true, 200)]
+    [InlineData(false, 300)]
+    public void The_screen_shows_the_pen_it_is_believed_to_show(bool firstUsed, int speedTenths)
+    {
+        JobWriter writer = new(Dpi, "Pens", [new PenSetting(300, 10), new PenSetting(200, 20)]);
+        writer.CutPath(2, [new PixelPoint(1000, 1000), new PixelPoint(1200, 1000)]);
+        VirtualLaser laser = new() { Beliefs = new LaserBeliefs { ScreenShowsFirstPenUsed = firstUsed } };
+        laser.Receive(writer.Finish(null));
+
+        Assert.Equal(speedTenths, laser.OnScreen.SpeedTenths);
+    }
+
+    private static List<(double Speed, int Power)> Cuts(VirtualLaser laser)
+    {
+        laser.PressStartStop();
+        List<(double, int)> cuts = laser.Run!.Steps.Where(s => s.Kind == MotionKind.Cut).Select(s => (s.SpeedPercent, s.PowerPercent)).ToList();
+        laser.FinishNow();
+        return cuts;
+    }
+
+    [Fact]
+    public void A_panel_change_follows_what_is_believed_about_it()
+    {
+        byte[] job = Lines("Change", new PenSetting(100, 30), new PenSetting(200, 60));
+        VirtualLaser laser = new();
+        laser.Receive(job);
+        laser.PressChange(PanelField.Speed);
+        laser.PressArrow(1);
+        laser.PressEnter();
+        Assert.Equal([(11.0, 30), (11.0, 60)], Cuts(laser));
+        Assert.Equal([(11.0, 30), (11.0, 60)], Cuts(laser));            // the same job again keeps it
+        laser.Receive(job);
+        Assert.Equal([(10.0, 30), (20.0, 60)], Cuts(laser));
+
+        laser.Beliefs = new LaserBeliefs { PanelChangesEveryPen = false, PanelChangeStays = true };
+        laser.PressChange(PanelField.Power);
+        laser.PressArrow(-1);
+        laser.PressEnter();
+        Assert.Equal([(10.0, 29), (20.0, 60)], Cuts(laser));
+        laser.Receive(job);
+        Assert.Equal([(10.0, 29), (20.0, 60)], Cuts(laser));
+    }
+
+    [Fact]
+    public void Esc_and_start_drop_a_change_that_was_not_entered()
+    {
+        VirtualLaser laser = new();
+        laser.Receive(Lines("Drop", new PenSetting(100, 30)));
+        laser.PressChange(PanelField.Power);
+        laser.PressArrow(1);
+        Assert.Equal(31, laser.OnScreen.PowerPercent);
+        laser.PressEscape();
+        Assert.Equal(30, laser.OnScreen.PowerPercent);
+        laser.PressChange(PanelField.Power);
+        laser.PressArrow(1);
+        Assert.Equal([(10.0, 30)], Cuts(laser));
+    }
+
+    [Fact]
+    public void Pause_holds_the_job_and_start_stop_is_one_key()
+    {
+        VirtualLaser laser = new();
+        laser.Receive(Square("Held", new PenSetting(500, 50)));
+        laser.PressStartStop();
+        laser.Advance(1);
+        laser.PressPause();
+        laser.Advance(1000);
+        Assert.Equal(1, laser.Seconds);
+        Assert.False(laser.BeamOn);
+        laser.PressResume();
+        laser.Advance(1);
+        Assert.Equal(2, laser.Seconds);
+        laser.PressStartStop();
+        Assert.Equal(LaserState.Ready, laser.State);
     }
 }

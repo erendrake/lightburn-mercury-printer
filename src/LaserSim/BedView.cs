@@ -27,6 +27,8 @@ internal sealed class BedView : Panel
     private static readonly Color Frame = Color.FromArgb(51, 57, 66);
     private static readonly Color Material = Color.FromArgb(226, 201, 161);
     private static readonly Color Burned = Color.FromArgb(38, 22, 12);
+    private static readonly Color CutThrough = Color.FromArgb(24, 28, 36);
+    private static readonly Color CutNotSure = Color.FromArgb(245, 158, 11);
     private static readonly Color Rail = Color.FromArgb(150, 148, 163, 184);
     private static readonly Color HeadColor = Color.FromArgb(203, 213, 225);
     private static readonly Color BeamColor = Color.FromArgb(239, 68, 68);
@@ -35,6 +37,7 @@ internal sealed class BedView : Panel
     private readonly VirtualLaser _laser;
     private readonly Bitmap _picture;
     private bool _colorByPen;
+    private bool _showCuts = true;
     private Point2 _drawnHead;
     private bool _drawnBeam;
 
@@ -53,6 +56,13 @@ internal sealed class BedView : Panel
     public void ShowPens(bool byPen)
     {
         _colorByPen = byPen;
+        Redraw();
+    }
+
+    /// <summary>Show which lines go through the sheet: dark for yes, amber where no test says.</summary>
+    public void ShowCuts(bool show)
+    {
+        _showCuts = show;
         Redraw();
     }
 
@@ -102,7 +112,7 @@ internal sealed class BedView : Panel
         base.Dispose(disposing);
     }
 
-    private bool BeamOn => _laser.Current is { Kind: not MotionKind.Travel, PowerPercent: > 0 };
+    private bool BeamOn => _laser.BeamOn;
 
     private void DrawHead(Graphics graphics, TableFit fit)
     {
@@ -174,6 +184,12 @@ internal sealed class BedView : Panel
     {
         int pen = _laser.Material.PenAt(column, row);
         if (pen == 0) return Material.ToArgb();
+        if (_showCuts && !_colorByPen)
+        {
+            CutVerdict? cut = _laser.Material.CutAt(column, row, _laser.Sheet);
+            if (cut == CutVerdict.CutsThrough) return CutThrough.ToArgb();
+            if (cut == CutVerdict.NotSure) return CutNotSure.ToArgb();
+        }
         double dark = _laser.Material.Darkness(column, row);
         Rgb ink = PenPalette.For(pen);
         Color burned = _colorByPen ? Color.FromArgb(ink.R, ink.G, ink.B) : Burned;

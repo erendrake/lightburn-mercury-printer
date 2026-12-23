@@ -65,6 +65,8 @@ public sealed class JobInterpreter
     private bool _penDown, _relative, _placed, _inRaster, _gray, _ended, _stop, _pairsComing;
     private byte[]? _row;               // a row waiting for the move that sweeps it
     private int _problems;
+    private PanelChange _panel = PanelChange.None;
+    private int? _panelPen;
 
     private JobInterpreter(byte[] job, SettingPlaces places, Point2 head, LaserBeliefs beliefs)
     {
@@ -84,9 +86,11 @@ public sealed class JobInterpreter
     /// <summary>Works out everything a job will do.</summary>
     /// <param name="places">The laser's setting places before the job.</param>
     /// <param name="head">Where the head is before the job.</param>
-    public static JobRun Read(byte[] job, SettingPlaces places, Point2 head, LaserBeliefs beliefs)
+    /// <param name="panel">A speed or power set on the panel, or null.</param>
+    /// <param name="panelPen">The one pen <paramref name="panel"/> counts for, or null for all of them.</param>
+    public static JobRun Read(byte[] job, SettingPlaces places, Point2 head, LaserBeliefs beliefs, PanelChange? panel = null, int? panelPen = null)
     {
-        JobInterpreter reader = new(job, places, head, beliefs);
+        JobInterpreter reader = new(job, places, head, beliefs) { _panel = panel ?? PanelChange.None, _panelPen = panelPen };
         return reader.Run();
     }
 
@@ -119,8 +123,24 @@ public sealed class JobInterpreter
         if (_places.NextPlace != 1)
             Guess($"This job leaves the settings at place {_places.NextPlace}. The next job will come out with its settings moved along.");
 
+        ApplyPanel();
         CheckEdges();
         return new JobRun(_name, MotionPlanner.Schedule(_moves), _places, Head, _notes);
+    }
+
+    /// <summary>Puts the panel's speed and power over the job's own.</summary>
+    private void ApplyPanel()
+    {
+        if (_panel.IsNone) return;
+        Guess($"The speed or power was changed on the panel. Here that replaces {(_panelPen is int pen ? $"pen {pen}'s" : "every pen's")} setting. " +
+              "What the real laser does with it is not known.");
+        Dictionary<SettingPlaces, SettingPlaces> changed = [];
+        for (int i = 0; i < _moves.Count; i++)
+        {
+            SettingPlaces places = _moves[i].Places;
+            if (!changed.TryGetValue(places, out SettingPlaces? over)) changed[places] = over = places.With(_panel, _panelPen);
+            _moves[i] = _moves[i] with { Places = over };
+        }
     }
 
     // ---- reading ----

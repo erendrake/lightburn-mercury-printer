@@ -16,8 +16,8 @@ namespace MercuryLaser.Sim.Printing;
 /// </summary>
 public sealed class VirtualPrintServer : IDisposable
 {
-    /// <summary>The queue name of dad's print server (docs/print-server.md), so only the address has to change in Laser Send.</summary>
-    public const string DefaultQueue = "PS-7270EE-P1";
+    /// <summary>The made-up queue name Chris tests with. Not dad's, so a test setup does not pass for the real one.</summary>
+    public const string DefaultQueue = "PS-12345-P1";
 
     /// <summary>The LPR port, which is the one Laser Send uses.</summary>
     public const int DefaultPort = 515;
@@ -68,6 +68,12 @@ public sealed class VirtualPrintServer : IDisposable
     /// <summary>How fast it takes a job, in bytes per second. Null for as fast as it can.</summary>
     public int? BytesPerSecond { get; set; }
 
+    /// <summary>
+    /// Hangs up on every sender before answering, as the real box did for three hours on 2026-12-19
+    /// (dad's activity.log). What got it going again is not known.
+    /// </summary>
+    public bool Stuck { get; set; }
+
     /// <summary>Stops listening and drops any job on its way in.</summary>
     public void Dispose()
     {
@@ -115,6 +121,7 @@ public sealed class VirtualPrintServer : IDisposable
     private async Task TalkAsync(NetworkStream stream)
     {
         string opening = await ReadLineAsync(stream);
+        if (Stuck) return;
         if (opening.Length == 0 || opening[0] != 2 || opening[1..] != Queue)
         {
             await AnswerAsync(stream, No);
