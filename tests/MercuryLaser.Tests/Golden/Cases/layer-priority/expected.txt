@@ -1,0 +1,114 @@
+Golden case: layer-priority
+Drawing: layer-priority.lbrn2
+Settings: built-in defaults
+
+== Report (what the person sees) ==
+Pen  Name        Kind     Power    mm/s  Speed %  Passes  Work
+  1  C01         Line        20     100      9.4       1  cut 1 path(s)
+  2  C02         Line        30     100      9.4       1  cut 1 path(s)
+  3  C00         Line        10     100      9.4       1  cut 1 path(s)
+
+Drawing: 50 x 10 mm, top-left corner at 10, 390 mm from the laser's home corner. 500 DPI.
+Note: Read as: LightBurn 2.2.02 file, origin front left (as saved in the file), workspace 597 x 410 mm, speeds in mm/s where 1067 mm/s is the laser's 100%. Resolution 500 DPI from the settings (nothing to engrave).
+
+Warnings:
+  (none)
+
+== Job (what the laser would do, decoded) ==
+Name: layer-priority
+Size: 447 bytes
+Pen table (speed in tenths of a percent, power in percent):
+  pen 1: speed 94, power 20
+  pen 2: speed 94, power 30
+  pen 3: speed 94, power 10
+  13 other pen(s) left at the unused setting
+Pens selected, in order: 1, 1, 2, 3
+Pen 1:
+  cuts 4 segments, x 1081 to 1277, y 7677 to 7874
+Pen 2:
+  cuts 4 segments, x 1474 to 1671, y 7677 to 7874
+Pen 3:
+  cuts 4 segments, x 687 to 884, y 7677 to 7874
+Head ends at 1868, 1
+
+== Picture ==
+x 687 to 1671, y 7677 to 7874, one character = 14 x 28 pixels
+***************.............***************.............***************
+*.............*.............*.............*.............*.............*
+*.............*.............*.............*.............*.............*
+*.............*.............*.............*.............*.............*
+*.............*.............*.............*.............*.............*
+*.............*.............*.............*.............*.............*
+*.............*.............*.............*.............*.............*
+***************.............***************.............***************
+
+== Commands (everything except the engraved rows) ==
+ESCIN
+VS94
+FS20
+VS94
+FS30
+VS94
+FS10
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+RS65535
+PIAuto
+IP0,0,2032,2032
+SC0,500,0,500
+ESC*t500R
+ESC*U200R
+ESC*U200V
+ESC*M4300F
+ESC*b1M
+PU
+PA1081,7874
+SP1
+ESC%E
+SP1
+PR
+PD196,0
+PD0,-197
+PD-196,0
+PD0,197
+SP2
+PR
+PU393,0
+PD197,0
+PD0,-197
+PD-197,0
+PD0,197
+SP3
+PR
+PU-787,0
+PD197,0
+PD0,-197
+PD-197,0
+PD0,197
+PU
+PR1181,-7873
+PG

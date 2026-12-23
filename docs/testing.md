@@ -12,6 +12,7 @@ row and add the date.
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
 | Unit tests | 1353 of 1354 pass on a Mac, 2026-12-22, with D69. The other, a slow-server timing test in `RawTcpClientTests`, sends too fast there to prove anything, with or without D69. Before that, 1328 pass on Chris's Windows PC, 2026-12-21, with D67. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
+| Regression battery (golden cases) | 46 drawings with their exact jobs, 2026-12-23: 40 make a job, 6 are refused. Every expected job decodes with `bad 0` in `tools/render_job.py` | Pins what the code does now, not that the laser cuts it right. `tests/MercuryLaser.Tests/Golden/Cases/README.md` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
 | LightBurn origin corner, read from each file (D55, 2026-12-08; made again as D51) | Front left and back left are read from real files' mirror flags, and a back-left file's decoded job matches the thumbnail LightBurn saved in it. Right-hand corners are inferred and get a note. **Not cut yet** | lightburn-file-format.md, "Coordinates" |
@@ -118,6 +119,12 @@ How they work:
   samples of how LightBurn stores pages; choosing a page is tested on them.
 - `Support/LbrnXml` and `Support/XpsFile` build small input files inside each
   test, so a test shows the exact XML it depends on.
+- `Golden/Cases` is the regression battery: each folder holds a drawing, an
+  optional `settings.json`, and the exact job it must become (`expected.prn`)
+  with a readable decoding of it (`expected.txt`). `GoldenJobTests` fails on
+  any change to the bytes or to a message the person reads. To accept an
+  intended change, run with `MERCURY_UPDATE_GOLDEN=1` and review the diff.
+  See the README in that folder.
 - `Support/FakePrintServer` listens on this machine only and plays the print
   server. No test touches the network beyond 127.0.0.1, and none uses the real
   print server's address.

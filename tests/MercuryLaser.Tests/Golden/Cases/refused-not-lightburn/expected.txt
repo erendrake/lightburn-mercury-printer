@@ -1,0 +1,7 @@
+Golden case: refused-not-lightburn
+Drawing: refused-not-lightburn.lbrn2
+Settings: built-in defaults
+
+== Refused ==
+InvalidDataException
+This is not a LightBurn project file.

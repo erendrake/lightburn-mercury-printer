@@ -1,0 +1,7 @@
+Golden case: refused-off-the-bed
+Drawing: refused-off-the-bed.lbrn2
+Settings: built-in defaults
+
+== Refused ==
+InvalidOperationException
+The drawing spans 590 to 610 mm across and 370 to 390 mm down, which is off the 597 x 410 mm bed. Move it in LightBurn, or check the bed size in Settings.

@@ -133,10 +133,17 @@ Other conventions:
    writer's internals.
 2. `CapturedJobTests` compares our writer with the one real job from the old
    driver, byte for byte. If it fails, the change is wrong, not the test.
-3. For anything that changes what a drawing turns into, also look at it:
+3. `GoldenJobTests` runs every drawing in `tests/MercuryLaser.Tests/Golden/Cases`
+   and compares the job and the report with the stored ones. A failure there
+   means the change altered a job or a message. If that was intended, run
+   `MERCURY_UPDATE_GOLDEN=1 dotnet test tests/MercuryLaser.Tests --filter
+   "FullyQualifiedName~Golden"`, review the diff of the `expected.txt` files, and
+   commit them with the change. Never regenerate just to make a failure go away.
+   A new feature or bug fix gets its own case folder (see the README there).
+4. For anything that changes what a drawing turns into, also look at it:
    `python tools/render_job.py file.prn file.png` (needs Pillow). The summary
    must say `bad 0`.
-4. If you change the job format code, update `docs/job-format.md` in the same
+5. If you change the job format code, update `docs/job-format.md` in the same
    change and keep its verified / code / inferred markers honest.
 5. CI (`.github/workflows/ci.yml`, on every pull request, Windows runner) runs the
    same gate: `dotnet format --verify-no-changes`, a `-warnaserror` build of the
