@@ -343,7 +343,8 @@ Done in `LightBurnConverter.Convert(settings, project, name)`:
    job DPI (averaged when the picture is finer than the job), and dithered into
    dots by its layer's Image Mode. The dots go out as ordinary engraving, at the
    layer's Max Power, like a Fill (D65).
-5. Curves were already flattened by the reader at 0.15 mm steps.
+5. Curves were already flattened by the reader at 0.15 mm steps. `JobBuilder` then drops points of cut lines that
+   matter less than 0.03 mm (D71).
 6. The shared back end engraves all fills (in pen order), then makes all cuts
    (in pen order). See [architecture.md](architecture.md).
 

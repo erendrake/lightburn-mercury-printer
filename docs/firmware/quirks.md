@@ -25,7 +25,7 @@ For small shapes, set the depth with power, or go below 10%.
 **Short lines and corners burn darker.** The head is slow there and the power stays the same [seen, 2.28].
 
 **Curves are slow.** Made of 0.5 mm pieces, a curve runs at about 30 mm/s whatever the setting [2.28]. Longer
-pieces run faster.
+pieces run faster, so ours are now as long as the shape allows (D71).
 
 **Cuts below 3% are slower than they say.** They run at about half the speed asked for: 2% is near 1% [2.28].
 Engraving goes no slower than 3%.

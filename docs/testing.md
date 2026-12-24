@@ -586,7 +586,7 @@ Bring: scrap 3 mm plywood or MDF, a camera, a USB stick, this repo built.
 | Fills and outlines both fine, but shifted left or right | X offset or run-up wrong | Measure the shift; check `Mercury.XOffset` |
 | LightBurn job upside down or mirrored | The corner read from the file's mirror flags is wrong (`LightBurnConverter.OriginOf`), or the file was not saved after the device's origin changed | Save the file again in LightBurn and compare the purple origin mark with LightBurn's Device Settings. If they agree and the job is still wrong, the flag table in lightburn-file-format.md is wrong: write down the flags and what happened |
 | Engraving has a ragged left or right edge | Run-up padding or our per-row trimming | Make rows fixed-width per band, like the capture |
-| Curves are slow or rough | Too many tiny segments | Raise the flattening step (`LbrnOutlines.CurveStepMm`) |
+| Curves are slow or rough | Too many tiny segments | Raise `JobBuilder.CurveToleranceMm` (D71) |
 
 The single most useful extra capture, if the old setup still runs: a job printed
 with three pens set to clearly different speed and power. That would settle the

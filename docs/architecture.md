@@ -87,7 +87,7 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 | `GrayBitmap` | One level per pixel, for 3D mode rows (`JobWriter.EngraveGray`). Copies rows out like `MonoBitmap` |
 | `Hatch` | Parallel lines at an angle clipped to a convex outline, zigzagging; angled fill and cross-hatch as line work (experiment 14) |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
-| `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
+| `PathSimplifier` | Drops repeated points and merges collinear runs before cutting, and makes curves of fewer, longer pieces (D71) |
 | `KerfOffset`, `KerfResult` | Moves closed outlines outward or inward by the kerf, holes the other way, and counts what it could not do (D69). The only user of Clipper2 |
 | `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
 | `BoundingBox` | The upright box around some points |
