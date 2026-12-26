@@ -7,6 +7,8 @@ the namespace.
     src/MercuryLaser/            the library (one package: Clipper2)
     src/MercuryLaser.Cli/        console app, builds as "mercury"
     src/LaserSend/               Windows Forms window
+    src/MercuryLaser.Sim/        the simulated laser, without a window (docs/simulator.md)
+    src/LaserSim/                its Windows Forms window
     tests/MercuryLaser.Tests/    xUnit tests
     tools/render_job.py          decode a job to a summary and a picture
     tools/make_icon.py           draws the LaserSend icon
