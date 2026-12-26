@@ -12,6 +12,7 @@ Written 2026-12-03, covering the work from late November 2026 to that date.
 | [lightburn-file-format.md](lightburn-file-format.md) | What we know about `.lbrn2` and how the reader maps it to laser work |
 | [architecture.md](architecture.md) | Code map, data flow, settings reference |
 | [testing.md](testing.md) | What is and is not verified, how it was checked, the on-site test plan, open questions |
+| [experiment-results.md](experiment-results.md) | What each experiment showed on the laser: state at a glance, then every run, verdict and measurement |
 | [setup.md](setup.md) | Setting up the 64-bit PC and LightBurn, and dad's day-to-day process |
 | [print-server.md](print-server.md) | The TRENDnet print server: queue name, reset, what to do when it dies, links to its manuals |
 | [firmware/](firmware/README.md) | How the laser works inside, from GCC's firmware 2.28 and the manuals: quirks, commands, motion, power, memory, every key of the panel |

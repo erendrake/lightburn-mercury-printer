@@ -51,6 +51,9 @@ Before you finish any piece of work, update it in the same change:
 
 Keep each item to a line or two and link to the details.
 
+`docs/experiment-results.md` is the one place for what an experiment did on the laser. Add runs
+there, in its layout; a test checks it against the catalog.
+
 ## Layout
 
     src/MercuryLaser/            class library: ALL of the logic; one NuGet package, Clipper2 (kerf, D69)
@@ -244,7 +247,7 @@ window with them has been compiled, not run. An Experiments window (D62) opens f
 main window: 25 guided experiments for dad (1 to 29; 3, 20, 23 and 24 are retired), numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
 each job before it is sent. Experiments ran on 2026-12-19 and 2026-12-21
-(testing.md, "Results"): settings must go out in full sets of 16 or later jobs are
+(`docs/experiment-results.md`): settings must go out in full sets of 16 or later jobs are
 off by one until a restart, so `SettingsBlockCheck` refuses anything else (D66); power 0
 does not turn the laser off, so a layer or job at power 0 is refused (`ZeroPowerCheck`, D67); settings are sent once per job, never
 changed partway (D67); one engraving jumped 72 mm sideways once, cause unknown; 3D mode works, and dad has engraved Grayscale pictures. A Line layer's Kerf Offset moves its cuts (D69): holes the other way,
@@ -254,6 +257,6 @@ builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
 choice and everything after it. Not done yet: the window has not been seen with
 the origin mark, the bed size or the Page list, no cut from a file dad's LightBurn saved is on record (several were sent, docs/testing.md),
-a LightBurn text object has not been tried, and 27 version 2's outlines have not run. A Material test window like
+a LightBurn text object has not been tried, and faster outlines came out darker in experiment 27, cause unknown. A Material test window like
 LightBurn's (D72) burns a grid of speeds and powers, in parts of 16 settings; opened on
 Windows, not run on the laser. See `docs/testing.md`.
