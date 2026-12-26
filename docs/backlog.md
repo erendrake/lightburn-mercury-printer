@@ -16,10 +16,7 @@ Every open thread, in one place. If it is not here, nobody is tracking it.
   are not, so some items below may already be answered.
 - **Simulator, PR #22.** Draft, CI green. Left: click Send in Laser Send with the simulator as
   the address, then put the real address back. Then merge or drop.
-- **README rewrite.** Finished but uncommitted, only on Chris's PC in the `readme-rebuild`
-  worktree. It predates PRs #17 to #21, so it needs a refresh. The README on `main` still says
-  nothing has run on the laser.
-- **Fire wording.** Experiments 9 and 10 need what to do if a flame keeps burning after Stop
+- **Fire wording.** Experiments 9, 10 and 27 step 8 need what to do if a flame keeps burning after Stop
   (`CuttingThroughExperiment.FireResponse`). They stay "only when Chris asks" until then.
 - **Power ramp menu steps.** Experiment 12 needs the panel path from the Mercury manual
   (`CornersExperiment.PanelRampSteps`).
@@ -29,8 +26,9 @@ Every open thread, in one place. If it is not here, nobody is tracking it.
 In this order. What each experiment answers is in [testing.md](testing.md#experiments-d62).
 
 - **Big send.** One of dad's jobs over 1 MB sends and runs. First real check of PR #19.
-- **Speed on lines.** 27's outlines came out darker at higher speeds. One job settles it
-  ([27, Open](experiment-results.md#27-material-test-every-speed-and-power)).
+- **Speed on lines (27 step 8, slow lines).** 27's outlines came out darker at higher speeds. One job on
+  3 mm Baltic birch settles it, with Chris there ([27, Open](experiment-results.md#27-material-test-every-speed-and-power)).
+  Also: where between speeds 1 and 10 does it stop cutting? Needs "Fire wording".
 - **Material test window.** Run the quick cut test and the quick engrave test (D72), then type a good
   square's numbers into LightBurn and see that it burns the same.
 - **29, read-ahead.** On cardboard, after a restart. If it gives a number, the Material test's outlines can
@@ -68,7 +66,7 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
 
 - **Share settings between layers.** Layers with the same speed and power, as sent, use one
   of the 16 settings. Agreed in principle, waiting for a yes to build.
-- **See the window.** One sitting on Windows, nothing sent: origin mark, bed size, Page list,
+- **See the window.** One sitting on Windows, nothing sent: Page list,
   progress bar, power 0 message, light mode, Experiments. Checklists are in testing.md.
 - **Process sheet.** One page to keep by the laser, and a LightBurn template file for dad.
 - **Stale docs.** testing.md still calls self-updating unseen, though dad's copy went from

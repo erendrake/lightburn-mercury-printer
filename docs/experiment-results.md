@@ -262,10 +262,8 @@ right: each square has the speed and power on its label.
   The fills had the same order and came out the right way round, though on another piece of wood.
 - Chris does not think anyone changed the speed on the panel, but is not sure.
 
-To settle it: step 2 only, with this `experiments.json`, then delete the file. Photograph the panel
-first.
-
-    { "27": { "speeds": [90, 10, 3, 10, 90], "powers": [20, 40, 100], "squareMm": 20 } }
+To settle it: step 8, slow lines, not run yet. One job on its own piece, 20 mm squares, powers 40 and 100,
+speeds 90, 10, 5, 3, 1, 10, 90 from front to back. Photograph the panel first.
 
 Power 100 at speed 3 should drop out, as in 9; if not, something else changed. Both speed 90 rows
 darker than the 10 rows: it is speed. Only the front one: it is the place. Both lighter: speed works on
