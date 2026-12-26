@@ -7,15 +7,15 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 13: thin fill bars at high speeds, rows both ways and one way only.</summary>
 public static class RowDirectionExperiment
 {
-    private const double BarLengthMm = 40;
+    private const double BarLengthMm = 20;
     private const double BarHeightMm = 3;
-    private const double GapMm = 5;
+    private const double GapMm = 3;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         13, ExperimentGroup.FillSettings, "Both ways or one way",
-        "LightBurn's Bi-directional fill. Three 40 x 3 mm bars, one pen each at the speeds list (first speed at the back), power 25. " +
+        "LightBurn's Bi-directional fill. Three 20 x 3 mm bars, one pen each at the speeds list (first speed at the back), power 25. " +
         "Step 1 writes rows both ways, as the old driver does. Step 2 sets OneDirection: every row runs left to right. " +
         "Both burn the same pixels. Look at the left and right ends with a magnifier for a sawtooth at the faster speeds. " +
         "Dad times each job; one way should take longer. Not run on the laser.",
@@ -52,7 +52,7 @@ public static class RowDirectionExperiment
         IReadOnlyList<double> speeds = context.Values.List("speeds");
         double power = context.Values.One("power");
         double heightMm = speeds.Count * BarHeightMm + (speeds.Count - 1) * GapMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, BarLengthMm, heightMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, BarLengthMm, heightMm);
 
         List<PenWork> pens = [];
         for (int i = 0; i < speeds.Count; i++)

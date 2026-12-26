@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1494 pass on Chris's Windows PC, 2026-12-25, with D72 and D73. Before that, 1353 of 1354 pass on a Mac, 2026-12-22, with D69. The other, a slow-server timing test in `RawTcpClientTests`, sends too fast there to prove anything, with or without D69. Before that, 1328 pass on Chris's Windows PC, 2026-12-21, with D67. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1546 pass on Chris's Windows PC, 2026-12-25, with D72 to D75. Before that, 1353 of 1354 pass on a Mac, 2026-12-22, with D69. The other, a slow-server timing test in `RawTcpClientTests`, sends too fast there to prove anything, with or without D69. Before that, 1328 pass on Chris's Windows PC, 2026-12-21, with D67. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -355,6 +355,10 @@ d908d53, after the PR #7 merge, together with the test pattern and
 SimpleShaleTestFile: 55 files, all `bad 0`. That proves the
 jobs are well formed by our own readers, nothing more.
 
+**Smaller since 2026-12-25 (D74).** Every experiment uses about half the size it had, closer to the corner of
+the table. The 61 jobs were written again and all are `bad 0`. No small one has run on the laser.
+Results from before that date are from the bigger sizes.
+
 ### What each experiment answers
 
 When an experiment has been run, update the status row named here and add the
@@ -380,7 +384,7 @@ date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 29) sa
 | 16 | Rows spaced apart | Row step 2 and 4 at full detail along rows | "Row forms", "DPI other than 500" |
 | 17 | Filling the other way | Bottom-up rows. Step 2's rows are the form `engraveOrder: frontToBack` (D60) sends inside a fill, so it also answers what D60 leaves open: whether the laser takes a backward row step, whether rows line up, and whether running with the airflow leaves less stain. D60's order of fills across layers is not tested here | "Row forms", "Engraving front to back" |
 | 18 | Can a job start where the head is? | Relative start, or whether the laser homes first | "Probe forms" |
-| 19 | Can a setting change partway through a job? (version 2) | All 16 settings sent again partway. Answered: yes after one square, but not safe in a bigger job (27 version 1) | "Settings sent again partway" |
+| 19 | Can a setting change partway through a job? (version 3) | All 16 settings sent again partway. Answered: yes after one square, but not safe in a bigger job (27 version 1) | "Settings sent again partway" |
 | 20 | Retired 2026-12-20 | There is no usable 17th setting | |
 | 21 | Does the laser keep jobs in its memory? | Jobs held without Start, how much of a long name the panel shows | "Our writer's output arrives at the laser" |
 | 22 | Does the laser know shapes? | Each HP-GL shape command, one step each | "Probe forms" |
@@ -388,7 +392,7 @@ date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 29) sa
 | 24 | Retired 2026-12-21, never run | It swept a large area at power 0, which would have burned. A large job could be tried again with blank rows | "LPR send" |
 | 25 | Stamp test | Step 1: the stamp as plain fill. Step 2: the sloped shoulder | "Stamp shoulder", "Gray rows, 3D mode" |
 | 26 | Matching shades to ordinary squares | What power a 3D mode level gives, against ordinary fills on the same wood | "Gray rows, 3D mode" |
-| 27 | Material test: every speed and power (version 2) | Step 1: 81 filled squares in 3D mode, the same job as version 1. Steps 2 to 7: 81 outlines on one piece, in six jobs of up to 16 settings. Step 8: slow lines down to speed 1 in one job, with speeds 10 and 90 at the front and at the back. Not run | "Gray rows, 3D mode", "Laser applies different power per pen, on cuts" |
+| 27 | Material test: every speed and power (version 3) | Step 1: 81 filled squares in 3D mode, the same job as version 1. Steps 2 to 7: 81 outlines on one piece, in six jobs of up to 16 settings. Step 8: slow lines down to speed 1 in one job, with speeds 10 and 90 at the front and at the back. Not run | "Gray rows, 3D mode", "Laser applies different power per pen, on cuts" |
 | 28 | The same picture as shades and as dots | One built-in picture as Grayscale and as Stucki dots, on the same wood | "LightBurn pictures engraved as dots", "Grayscale pictures as depth" |
 | 29 | How far ahead does the laser read? | How many laser-off moves are needed before new settings, so they do not reach lines still waiting. A number and two boxes in each row: alike means too few, different means enough. The 0 row must fail | "Settings sent again partway" |
 
@@ -456,7 +460,7 @@ came out was not written down: ask dad. "Sent" means the print server took it, n
 
 **Next:**
 
-1. 27 version 2, steps 2 to 7, on 3 mm Baltic birch.
+1. 27 version 3, steps 2 to 7, on 3 mm Baltic birch.
 2. 26 on a clean piece, not turned between the steps.
 3. 9, cutting through, with Chris there.
 
@@ -487,7 +491,7 @@ Seen on Chris's PC in dark mode on 2026-12-20 (experiment 28 step 1 only). Still
 - It opens smaller than the main window, which stays in view around it. Close
   experiments (top right) and Esc both close it, and neither does during a send.
 - The dropdown, in dark and light mode: group headings bold and gray and not
-  selectable, experiments indented, "(only when Chris asks)" on 9, 10, 18, 19, 21, 22 and 26 to 29, and "(version 2)" on 3 and 19.
+  selectable, experiments indented, "(only when Chris asks)" on 9, 10, 18, 19, 21, 22 and 26 to 29, "(version 2)" on 1, 4, 9, 14, 25, 26 and 28, and "(version 3)" on 19 and 27.
 - "EXPERIMENT n - STEP m OF k" big and readable. Numbered lines in the step
   text wrap with a hanging indent. Nothing cut off at 125% and 150% scaling.
 - Tab order: dropdown, Close experiments, Back, Send, Next. After changing step or sending, Send
@@ -529,13 +533,17 @@ Experiment 25, the stamp fields:
   table picture has no shades).
 - Typing turns Send off at once with "Getting the stamp ready...", and Send
   comes back about half a second after typing stops.
-- Capitals come out about 15 mm tall.
+- Capitals come out about 8 mm tall.
 - `StampDrawing` disposes the `StringFormat` it gets from
   `StringFormat.GenericTypographic` on each drawing, and the font from
   `using Font font = SystemFonts.DefaultFont;` when it looks up the default
   font. Both getters are documented to return a new copy each time; check
   that changing the text and the font several times in a row keeps drawing,
   with no error.
+
+**Dragging the shapes (D75).** Seen on Chris's PC in light mode, 2026-12-25, with drags made by a small test
+program, nothing sent: all steps moved together, Send was off during a drag, the edge of the table stopped it, step
+2 of 26 could not be moved, and "Move back to the front left corner" worked. Not tried with a real mouse, in dark mode, or on the laser.
 
 ### Known limits
 

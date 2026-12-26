@@ -13,14 +13,14 @@ public static class TestPicture
     public const int PixelsPerMm = 10;
 
     /// <summary>Width on the wood.</summary>
-    public const int WidthMm = 60;
+    public const int WidthMm = 30;
 
     /// <summary>Depth on the wood.</summary>
-    public const int DepthMm = 40;
+    public const int DepthMm = 20;
 
-    private const int StripTop = 300;               // the strip is the front 10 mm
-    private const int BallX = 150, BallY = 145, BallRadius = 125;
-    private const int LinesLeft = 310, LinesRight = 580;
+    private const int StripTop = 150;               // the strip is the front 5 mm
+    private const int BallX = 75, BallY = 72, BallRadius = 62;
+    private const int LinesLeft = 155, LinesRight = 290;
 
     /// <summary>Draws it: 0 is black (burned most), 255 is white (left alone).</summary>
     public static GrayImage Create()
@@ -48,10 +48,10 @@ public static class TestPicture
         }
 
         // Five groups of lines from the back to the front: 2, 1, 0.5, 0.3 and 0.2 mm wide, with gaps the same.
-        if (x is >= LinesLeft and < LinesRight && y is >= 20 and < 270)
+        if (x is >= LinesLeft and < LinesRight && y is >= 10 and < 135)
         {
-            int group = (y - 20) / 50;
-            if ((y - 20) % 50 >= 40) return 1;
+            int group = (y - 10) / 25;
+            if ((y - 10) % 25 >= 20) return 1;
             int[] lineWidths = [20, 10, 5, 3, 2];
             return (x - LinesLeft) / lineWidths[group] % 2 == 0 ? 0 : 1;
         }

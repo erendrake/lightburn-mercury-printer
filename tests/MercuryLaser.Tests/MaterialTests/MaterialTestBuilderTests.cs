@@ -249,7 +249,7 @@ public class MaterialTestBuilderTests
     public void Dragged_anywhere_it_stops_at_the_edge_and_can_still_be_built(double x, double y)
     {
         MaterialTest test = Build(Quick);
-        MercuryLaser.Geometry.Point2 by = test.KeptOnTable(new(x, y));
+        MercuryLaser.Geometry.Point2 by = test.Box.KeptOnTable(new(x, y), test.Parts[0].Picture!.TableWidthMm, test.Parts[0].Picture!.TableHeightMm);
         if (Math.Abs(x) < 100) Assert.Equal(new MercuryLaser.Geometry.Point2(x, y), by);
 
         MaterialTest moved = Build(Quick with { CenterXmm = Math.Round(299 + by.X, 2), CenterYmm = Math.Round(205 - by.Y, 2) });

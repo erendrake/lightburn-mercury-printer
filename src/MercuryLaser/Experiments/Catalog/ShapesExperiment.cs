@@ -11,7 +11,7 @@ namespace MercuryLaser.Experiments.Catalog;
 /// </summary>
 public static class ShapesExperiment
 {
-    private const double GapMm = 10;
+    private const double GapMm = 5;
     private const double PieceMm = 1;                                   // the short lines of the comparison shape
     private static readonly Lazy<Experiment> Self = new(Create);
 
@@ -41,7 +41,7 @@ public static class ShapesExperiment
         [
             new ExperimentParameter("power", "Power of every line", ParameterUnit.Power, [15], 1, 100),
             new ExperimentParameter("speed", "Speed of every line", ParameterUnit.Speed, [10], 1, 90),
-            new ExperimentParameter("sizeMm", "Side of the control square; the shapes are half of it", ParameterUnit.Millimetres, [20], 6, 40),
+            new ExperimentParameter("sizeMm", "Side of the control square; the shapes are half of it", ParameterUnit.Millimetres, [10], 6, 40),
         ],
         Shapes.Select((shape, i) => Step(shape, i + 1)).ToList());
 
@@ -79,7 +79,7 @@ public static class ShapesExperiment
         // Left to right: the control square, the comparison shape in a 2r box round its start,
         // then the probe with r clear on its left, top and bottom and 2r on its right.
         double width = size + GapMm + 2 * r + GapMm + 3 * r;
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, width, size);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, width, size);
         double centreY = corner.Y + r;
         Point2 comparisonStart = new(corner.X + size + GapMm + r, centreY);
         Point2 probeStart = new(comparisonStart.X + r + GapMm + r, centreY);

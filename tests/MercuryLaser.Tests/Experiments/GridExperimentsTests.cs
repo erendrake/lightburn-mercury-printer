@@ -33,7 +33,7 @@ public class GridExperimentsTests
         Assert.Equal(left, plain.EngravedBounds(1).Item1);
         Assert.Equal(right, plain.EngravedBounds(5).Item3);
         // Burned second and behind, so its soot blows away from the finished shades.
-        Assert.True(plain.EngravedBounds(1).Item4 < shadesTop - 90, "The ordinary squares must be behind the shades.");
+        Assert.True(plain.EngravedBounds(1).Item4 < shadesTop - 50, "The ordinary squares must be behind the shades.");
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class GridExperimentsTests
             int pen = row + 1;
             Assert.Equal(new PenSetting((90 - 10 * row) * 10, 100), job.Pens[pen - 1]);
             List<DecodedRow> rows = job.Rows.Where(r => r.Pen == pen).ToList();
-            Assert.InRange(rows.Count, 156, 159);                       // 8 mm at 500 DPI
+            Assert.InRange(rows.Count, 97, 100);                        // 5 mm at 500 DPI
             foreach (DecodedRow sent in rows)
             {
                 Assert.Equal(levels, sent.Pixels.Where(level => level > 0).Distinct());
@@ -165,6 +165,13 @@ public class GridExperimentsTests
         List<(int X, int Y)> places = outlines.Chunk(4).Select(s => (s.Min(c => c.From.X), s.Min(c => c.From.Y))).ToList();
         Assert.Equal(7, places.Select(p => p.Y).Distinct().Count());
         Assert.Equal(places.OrderByDescending(p => p.Y).ThenBy(p => p.X), places);
+
+        // 20 mm wide, so the head has room to get past speed 10 on the front and back lines. Only 10 mm deep.
+        Assert.All(outlines.Chunk(4), box =>
+        {
+            Assert.InRange(box.Max(c => c.From.X) - box.Min(c => c.From.X), 393, 395);
+            Assert.InRange(box.Max(c => c.From.Y) - box.Min(c => c.From.Y), 196, 198);
+        });
     }
 
     [Fact]

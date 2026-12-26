@@ -247,6 +247,6 @@ builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
 choice and everything after it. Not done yet: the window has not been seen with
 the origin mark, the bed size or the Page list, no cut from a file dad's LightBurn saved is on record (several were sent, docs/testing.md),
-a LightBurn text object has not been tried, and 27 version 2's outlines have not run. A Material test window like
+a LightBurn text object has not been tried, and 27 version 3's outlines have not run. Experiments can be dragged about on the table picture (D75), not run that way. A Material test window like
 LightBurn's (D72) burns a grid of speeds and powers, in parts of 16 settings; opened on
 Windows, not run on the laser. See `docs/testing.md`.

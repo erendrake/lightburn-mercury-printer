@@ -26,6 +26,12 @@ public sealed record ExperimentStep(
     public bool StartAfterSending { get; init; } = true;
 
     /// <summary>
+    /// True when this step burns on the last step's piece, left where it was. The experiment
+    /// must then not be dragged to another place in between.
+    /// </summary>
+    public bool SamePiece { get; init; }
+
+    /// <summary>
     /// True when <see cref="Material"/> already says how big a piece is needed, because one piece
     /// at the front left sized for this job would be wrong. False (the default) for every step
     /// whose size <see cref="MaterialSize"/> works out from the job.

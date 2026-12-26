@@ -25,11 +25,11 @@ public class ExperimentTypesTests
         Assert.Equal("E7S2AirOff", Make().JobName(2, "AirOff"));
 
     [Fact]
-    public void Front_left_puts_the_bottom_edge_20_mm_from_the_front()
+    public void Front_left_puts_the_bottom_edge_10_mm_from_the_front()
     {
-        Point2 corner = ExperimentLayout.FrontLeftMm(new LaserSettings(), 100, 50);
-        Assert.Equal(30, corner.X);
-        Assert.Equal(410 - 20 - 50, corner.Y);
+        Point2 corner = ExperimentLayout.FrontLeftMm(new ExperimentContext(new LaserSettings(), ExperimentValues.Defaults(Make())), 100, 50);
+        Assert.Equal(10, corner.X);
+        Assert.Equal(410 - 10 - 50, corner.Y);
         Assert.Equal(500.0 / 25.4 * 10, ExperimentLayout.Px(new LaserSettings(), 10), 6);
     }
 

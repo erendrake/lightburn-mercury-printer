@@ -20,8 +20,8 @@ public class MeasuringExperiments2Tests
 
     private static void AssertBox(double left, double bottom, double right, double top)
     {
-        Assert.InRange(left, 29, 31);
-        Assert.InRange(bottom, 389, 391);
+        Assert.InRange(left, 9, 11);
+        Assert.InRange(bottom, 399, 401);
         Assert.InRange(right, left, 597);
         Assert.InRange(top, 0, bottom);
     }
@@ -56,7 +56,7 @@ public class MeasuringExperiments2Tests
         (int left, int top, int right, int bottom) = job.EngravedBounds(1);
         int xOffset = MercuryMachine.XOffset(dpi);
         AssertBox(Mm(left - xOffset, dpi), Mm(bottom + 1, dpi), Mm(right - xOffset, dpi), Mm(top, dpi));
-        Assert.InRange(Mm(bottom - top + 1, dpi), 14.5, 15.5);
+        Assert.InRange(Mm(bottom - top + 1, dpi), 7.5, 8.5);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public class MeasuringExperiments2Tests
         DecodedJob job = JobDecoder.Decode(BuildStep(CuttingThroughExperiment.Create(), 0).Bytes);
         AssertCutBox(job, Enumerable.Range(1, 5));
         List<PixelPoint> first = job.CutPoints(1);
-        Assert.InRange(Mm(first.Max(p => p.X) - first.Min(p => p.X), 500), 24.5, 25.5);
+        Assert.InRange(Mm(first.Max(p => p.X) - first.Min(p => p.X), 500), 11.5, 12.5);
     }
 
     [Fact]
@@ -126,8 +126,8 @@ public class MeasuringExperiments2Tests
         Assert.Empty(job.Rows);
         List<PixelPoint> inner = job.CutPoints(1);
         List<PixelPoint> outer = job.CutPoints(2);
-        Assert.InRange(Mm(inner.Max(p => p.X) - inner.Min(p => p.X), 500), 49.5, 50.5);
-        Assert.InRange(Mm(outer.Max(p => p.X) - outer.Min(p => p.X), 500), 69.5, 70.5);
+        Assert.InRange(Mm(inner.Max(p => p.X) - inner.Min(p => p.X), 500), 24.5, 25.5);
+        Assert.InRange(Mm(outer.Max(p => p.X) - outer.Min(p => p.X), 500), 34.5, 35.5);
         Assert.True(job.Cuts.Where(c => c.Pen == 1).Max(c => job.Cuts.IndexOf(c)) < job.Cuts.Where(c => c.Pen == 2).Min(c => job.Cuts.IndexOf(c)));
         Assert.Equal(100, job.Pens[0].PowerPercent);
         Assert.Equal(15, job.Pens[0].SpeedTenths);
@@ -155,8 +155,8 @@ public class MeasuringExperiments2Tests
         Assert.Equal(2, e.Steps.Count);
         DecodedJob job = JobDecoder.Decode(BuildStep(e, 0).Bytes);
         Assert.Equal(10, job.CutsFor(1).Count());
-        // Each of the 10 edges is 21.79 mm long and is cut as 22 pieces of about 0.99 mm: 220 in all.
-        Assert.Equal(220, job.CutsFor(2).Count());
+        // Each of the 10 edges is 10.17 mm long and is cut as 11 pieces of about 0.92 mm: 110 in all.
+        Assert.Equal(110, job.CutsFor(2).Count());
         double longest = job.CutsFor(2).Max(c => Math.Sqrt(Math.Pow(c.To.X - c.From.X, 2) + Math.Pow(c.To.Y - c.From.Y, 2)));
         Assert.InRange(Mm((int)Math.Round(longest), 500), 0.8, 1.2);
         Assert.Empty(job.Rows);

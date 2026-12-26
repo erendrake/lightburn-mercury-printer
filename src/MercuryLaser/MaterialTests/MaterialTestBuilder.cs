@@ -135,7 +135,7 @@ public static class MaterialTestBuilder
             LaserJob job = in3D
                 ? shaded.Write(used, name, parts[i], notes, shown, $"{where} {used.Dpi} DPI.")
                 : JobBuilder.Build(used, name, parts[i], notes, allowMove: false, units: shown);
-            jobs.Add(job with { TestBackRightMm = new Point2(left + width, top) });
+            jobs.Add(job with { WholeTest = new WorkBox(left, top, width, depth) });
         }
 
         return new MaterialTest(jobs, left, top, width, depth, where, notes);

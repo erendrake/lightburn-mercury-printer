@@ -26,7 +26,7 @@ public static class MaterialGridExperiment
     /// <summary>The number of the last step, the slow lines: after the fills and the outline parts.</summary>
     public const int SlowLinesStep = OutlineParts + 2;
 
-    private const double DotMm = 0.5;
+    private const double DotMm = 0.4;
     private const double LabelGapMm = 2;
     private const double LabelHeightMm = BlockFont.HeightDots * DotMm;
     private const string PowerWord = "POWER %";
@@ -48,25 +48,25 @@ public static class MaterialGridExperiment
         "Step 1, filled squares: one 3D mode job, one pen per speed at power 100, the power of each square from its gray level (power x 199 + 50) / 100. " +
         "At pen power 100 that reads the same whether levels are absolute or a share. It assumes the scale is even and that a level burns like the same power in an ordinary fill: experiment 26 checks both. " +
         "Steps 2 to 7, outlines: ordinary line work, six jobs of up to 16 squares on one piece, each with its settings sent once at the start. " +
-        "Version 1 drew them in one job that sent 16 new settings five times; on 2026-12-21 the squares from the 7th of each set on seem to have burned with the next set's settings, so its outline grid is not to be trusted. " +
+        "Version 3 is version 2 with smaller squares. Version 1 drew them in one job that sent 16 new settings five times; on 2026-12-21 the squares from the 7th of each set on seem to have burned with the next set's settings, so its outline grid is not to be trusted. " +
         "The labels are line strokes, because a job cannot engrave after line work, and come at the end of the last job. " +
         "Six jobs hold 95 squares and the labels: a 10 x 10 grid works for the fills only. " +
         "Step 8, slow lines: one job on its own piece. On 2026-12-22 the outlines came out darker at speed 90 than at 10, and nothing cut. " +
-        "This one goes on down to speed 1, on bigger squares so the head has room to get up to speed. Speeds 90 and 10 are both at the front and at the back: " +
+        "This one goes on down to speed 1, on boxes 20 mm wide so the head has room to get up to speed on the front and back lines, and 10 mm deep to save material. Judge the front and back lines: at 10 mm, speeds 90 and 10 hardly differ. Speeds 90 and 10 are both at the front and at the back: " +
         "if the two rows of a speed match, the place on the table does not matter, and the difference between 90 and 10 is the speed itself. " +
         "The slow squares should cut through, so be with dad for it, as for experiment 9.",
         true,
         [
             new ExperimentParameter("powers", "Powers, left to right", ParameterUnit.Power, [10, 20, 30, 40, 50, 60, 70, 80, 90], 1, 100, 2, 10),
             new ExperimentParameter("speeds", "Speeds, front to back, in the order they burn", ParameterUnit.Speed, [90, 80, 70, 60, 50, 40, 30, 20, 10], 1, 100, 2, 10),
-            new ExperimentParameter("squareMm", "Size of each square", ParameterUnit.Millimetres, [8], 6, 20),
-            new ExperimentParameter("gapMm", "Space between squares", ParameterUnit.Millimetres, [3], 1, 10),
+            new ExperimentParameter("squareMm", "Size of each square", ParameterUnit.Millimetres, [5], 5, 20),
+            new ExperimentParameter("gapMm", "Space between squares", ParameterUnit.Millimetres, [2], 1, 10),
             new ExperimentParameter("labelPower", "Power of the labels", ParameterUnit.Power, [40], 1, 100),
             new ExperimentParameter("labelSpeed", "Speed of the labels", ParameterUnit.Speed, [50], 1, 90),
             new ExperimentParameter("lineLabelSpeed", "Speed of the labels in the outline step, where they are thin lines", ParameterUnit.Speed, [15], 1, 90),
             new ExperimentParameter("slowPowers", "Slow lines step: powers, left to right", ParameterUnit.Power, [40, 100], 1, 100, 1, 7),
             new ExperimentParameter("slowSpeeds", "Slow lines step: speeds, front to back, in the order they burn", ParameterUnit.Speed, [90, 10, 5, 3, 1, 10, 90], 0.5, 90, 2, 15),
-            new ExperimentParameter("slowSquareMm", "Slow lines step: size of each square", ParameterUnit.Millimetres, [20], 6, 40),
+            new ExperimentParameter("slowSquareMm", "Slow lines step: width of each box. It is half as deep", ParameterUnit.Millimetres, [20], 6, 40),
         ],
         [
             new ExperimentStep(
@@ -93,9 +93,9 @@ public static class MaterialGridExperiment
                     ChrisAsksText.Number(SlowLinesStep, "material"),
                 ],
                 [
-                    "Two columns of squares are drawn, from the front to the back. Some rows are slow and may cut right through. The labels come last.",
+                    "Two columns of boxes are drawn, from the front to the back. Some rows are slow and may cut right through. The labels come last.",
                     "Speeds 10 and 90 are there twice, at the front and at the back. That is on purpose.",
-                    "When it is done, lift the material gently. Tell Chris which squares fell out, by the numbers beside and below them. For 10 and 90, say whether it was the front row or the back row.",
+                    "When it is done, lift the material gently. Tell Chris which boxes fell out, by the numbers beside and below them. For 10 and 90, say whether it was the front row or the back row.",
                     "Write the name of the material on it, and send Chris a photo with the labels showing.",
                 ],
                 BuildSlowLines,
@@ -103,7 +103,7 @@ public static class MaterialGridExperiment
                 "One job, settings sent once. Needs the wording of FireResponse, as experiment 9 does."),
         ])
     {
-        Version = 2,
+        Version = 3,
     };
 
     private static ExperimentStep OutlineStep(int part)
@@ -123,7 +123,8 @@ public static class MaterialGridExperiment
                 : ["Some outlines are drawn, from the front toward the back. A row may stop partway: the next part finishes it.", "Leave the material where it is and go to the next step."],
             context => BuildOutlines(context, part),
             [.. IfWrong, "If the material moves before the last part is done, stop and tell Chris. The rest would land in the wrong place."],
-            "Up to 16 settings, sent once.");
+            "Up to 16 settings, sent once.")
+        { SamePiece = !first };
     }
 
     private static IReadOnlyList<string> SetUp(int step) =>
@@ -179,13 +180,13 @@ public static class MaterialGridExperiment
             throw new InvalidOperationException("There is nothing left to draw in this part with these numbers. The outlines are finished.");
 
         LaserJob job = OutlineJob(context, grid, start, Self.Value.JobName(part + 1, "Outlines"), $"Part {part} of {OutlineParts}. ");
-        return job with { TestBackRightMm = new Point2(grid.RightMm, grid.TopMm) };
+        return job with { WholeTest = new WorkBox(grid.LeftMm, grid.TopMm, grid.WidthMm, grid.DepthMm) };
     }
 
     /// <summary>The slow lines: a small outline grid that is one job, labels and all.</summary>
     private static LaserJob BuildSlowLines(ExperimentContext context)
     {
-        GridLayout grid = Layout(context, "slowPowers", "slowSpeeds", "slowSquareMm");
+        GridLayout grid = Layout(context, "slowPowers", "slowSpeeds", "slowSquareMm", depthShare: 0.5);
         int squares = grid.Powers.Count * grid.Speeds.Count;
         if (squares >= MercuryMachine.Pens)
             throw new InvalidOperationException($"The slow lines hold at most {MercuryMachine.Pens - 1} squares, and these numbers ask for {squares}. Tell Chris.");
@@ -238,16 +239,17 @@ public static class MaterialGridExperiment
     /// to front: squares, power labels, the two words. Nothing is behind the slowest row, because
     /// that is where the air takes its soot.
     /// </summary>
-    private static GridLayout Layout(ExperimentContext context, string powersName = "powers", string speedsName = "speeds", string squareName = "squareMm")
+    private static GridLayout Layout(ExperimentContext context, string powersName = "powers", string speedsName = "speeds", string squareName = "squareMm", double depthShare = 1)
     {
         LaserSettings settings = context.Settings;
         IReadOnlyList<double> powers = context.Values.List(powersName), speeds = context.Values.List(speedsName);
-        double square = context.Values.One(squareName), gap = context.Values.One("gapMm"), pitch = square + gap;
-        double gridWidth = powers.Count * pitch - gap, gridDepth = speeds.Count * pitch - gap;
+        double square = context.Values.One(squareName), boxDepth = square * depthShare;
+        double gap = context.Values.One("gapMm"), pitch = square + gap, rowPitch = boxDepth + gap;
+        double gridWidth = powers.Count * pitch - gap, gridDepth = speeds.Count * rowPitch - gap;
         double labelColumn = speeds.Max(s => TextWidthMm(Show(s))) + LabelGapMm;
         double line = LabelHeightMm + LabelGapMm;
         double width = Math.Max(labelColumn + gridWidth, TextWidthMm(SpeedWord + " " + PowerWord)), depth = gridDepth + 2 * line;
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, width, depth);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, width, depth);
         WriterJob.CheckOnBed(settings, corner.X, corner.Y, corner.X + width, corner.Y + depth);
         double gridLeft = corner.X + labelColumn, top = corner.Y;
 
@@ -256,11 +258,11 @@ public static class MaterialGridExperiment
             new(SpeedWord, corner.X, top + gridDepth + LabelGapMm + line),
             new(PowerWord, corner.X + width - TextWidthMm(PowerWord), top + gridDepth + LabelGapMm + line),
         ];
-        GridLayout grid = new(powers, speeds, square, pitch, corner.X, gridLeft, top, width, depth, labels);
+        GridLayout grid = new(powers, speeds, square, boxDepth, pitch, rowPitch, corner.X, gridLeft, top, width, depth, labels);
         for (int row = 0; row < speeds.Count; row++)
         {
             string text = Show(speeds[row]);
-            labels.Add(new GridLabel(text, gridLeft - LabelGapMm - TextWidthMm(text), grid.RowTop(row) + (square - LabelHeightMm) / 2));
+            labels.Add(new GridLabel(text, gridLeft - LabelGapMm - TextWidthMm(text), grid.RowTop(row) + (boxDepth - LabelHeightMm) / 2));
         }
 
         for (int column = 0; column < powers.Count; column++)
@@ -283,7 +285,7 @@ public static class MaterialGridExperiment
         {
             int rowLeft = WriterJob.Px(grid.ColumnLeft(0), dpi), rowTop = WriterJob.Px(grid.RowTop(row), dpi);
             int rowRight = WriterJob.Px(grid.ColumnLeft(lastColumn) + grid.SquareMm, dpi);
-            GrayBitmap squares = new(rowRight - rowLeft, WriterJob.Px(grid.RowTop(row) + grid.SquareMm, dpi) - rowTop);
+            GrayBitmap squares = new(rowRight - rowLeft, WriterJob.Px(grid.RowTop(row) + grid.BoxDepthMm, dpi) - rowTop);
             for (int column = 0; column <= lastColumn; column++)
             {
                 double x = grid.ColumnLeft(column);
@@ -323,16 +325,16 @@ public static class MaterialGridExperiment
 
     /// <summary>The whole grid on the table, in millimetres. The first speed is the front row.</summary>
     private sealed record GridLayout(
-        IReadOnlyList<double> Powers, IReadOnlyList<double> Speeds, double SquareMm, double PitchMm,
+        IReadOnlyList<double> Powers, IReadOnlyList<double> Speeds, double SquareMm, double BoxDepthMm, double PitchMm, double RowPitchMm,
         double LeftMm, double GridLeftMm, double TopMm, double WidthMm, double DepthMm, IReadOnlyList<GridLabel> Labels)
     {
         public double RightMm => LeftMm + WidthMm;
 
         public double ColumnLeft(int column) => GridLeftMm + column * PitchMm;
 
-        public double RowTop(int row) => TopMm + (Speeds.Count - 1 - row) * PitchMm;
+        public double RowTop(int row) => TopMm + (Speeds.Count - 1 - row) * RowPitchMm;
 
-        public List<Point2> Square(int row, int column) => WriterJob.Square(ColumnLeft(column), RowTop(row), SquareMm);
+        public List<Point2> Square(int row, int column) => WriterJob.Rectangle(ColumnLeft(column), RowTop(row), SquareMm, BoxDepthMm);
 
         public string Placement(int dpi) =>
             $"Grid of {Powers.Count} x {Speeds.Count} squares with labels, {WidthMm:0.#} x {DepthMm:0.#} mm, " +

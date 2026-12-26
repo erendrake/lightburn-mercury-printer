@@ -6,14 +6,14 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 6: fill squares done once, twice and three times, to see whether going over it again burns deeper.</summary>
 public static class PassesExperiment
 {
-    private const double SquareMm = 20;
-    private const double GapMm = 10;
+    private const double SquareMm = 10;
+    private const double GapMm = 5;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         6, ExperimentGroup.MeasuringTheMachine, "Does going over it again burn deeper?",
-        "20 mm fill squares, one pen each, with 1, 2 and 3 passes by default. Each pen repeats its own work for its passes.",
+        "10 mm fill squares, one pen each, with 1, 2 and 3 passes by default. Each pen repeats its own work for its passes.",
         false,
         [
             new ExperimentParameter("power", "Power of every square", ParameterUnit.Power, [30], 1, 100),
@@ -42,7 +42,7 @@ public static class PassesExperiment
         double power = context.Values.One("power");
         double speed = context.Values.One("speed");
         double widthMm = passes.Count * SquareMm + (passes.Count - 1) * GapMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, widthMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, SquareMm);
 
         List<PenWork> pens = [];
         for (int i = 0; i < passes.Count; i++)

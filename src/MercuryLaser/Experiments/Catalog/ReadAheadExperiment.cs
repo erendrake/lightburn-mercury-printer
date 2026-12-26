@@ -13,11 +13,11 @@ namespace MercuryLaser.Experiments.Catalog;
 /// </summary>
 public static class ReadAheadExperiment
 {
-    private const double BoxMm = 12;
-    private const double GapMm = 8;
-    private const double RowMm = 17;
-    private const double LabelMm = 18;
-    private const double DotMm = 0.8;
+    private const double BoxMm = 6;
+    private const double GapMm = 4;
+    private const double RowMm = 9;
+    private const double LabelMm = 10.5;
+    private const double DotMm = 0.5;
 
     /// <summary>The labels have the last setting, and each row has one of its own before it.</summary>
     private const int LabelPen = MercuryMachine.Pens;
@@ -73,7 +73,7 @@ public static class ReadAheadExperiment
         if (low >= high) throw new InvalidOperationException("The left boxes must have less power than the right ones. Tell Chris.");
 
         double width = LabelMm + BoxMm + GapMm + BoxMm, depth = (moves.Count - 1) * RowMm + BoxMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, width, depth);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, width, depth);
         WriterJob.CheckOnBed(settings, corner.X, corner.Y, corner.X + width, corner.Y + depth);
 
         // Every row starts faint. A row's setting turns dark once, partway through that row, and stays dark.
@@ -115,7 +115,7 @@ public static class ReadAheadExperiment
         summaries.Add(new PenSummary(LabelPen, "Numbers", "Line", labelPower, labelSpeed, 1, $"line {labels.Count} path(s)", null));
         byte[] bytes = writer.Finish(WriterJob.ParkX(settings, corner.X + width, dpi));
         return WriterJob.Make(settings, bytes, summaries, shapes,
-            $"{moves.Count} rows, a number and two 12 mm boxes in each. The back left corner is at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner.",
+            $"{moves.Count} rows, a number and two {BoxMm:0.#} mm boxes in each. The back left corner is at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner.",
             ["New settings are sent partway through every row, which only experiments do."]);
     }
 

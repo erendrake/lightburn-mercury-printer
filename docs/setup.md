@@ -169,7 +169,7 @@ Comments and trailing commas are allowed. Example, from the design:
   experiment uses its defaults. Numbers that pass but make a job too big for
   the table or for 16 settings give a plain message on that step instead, and
   Send stays off.
-- `mercury experiment <n> [<step>]` writes the jobs as `E<n>S<m>.prn` (`E19V2S1.prn` for a version 2) with the
+- `mercury experiment <n> [<step>]` writes the jobs as `E<n>S<m>.prn` (`E19V3S1.prn` for a version 3) with the
   same file, for `tools/render_job.py`. It never sends.
 
 ## Rules of thumb for drawings

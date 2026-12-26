@@ -93,16 +93,16 @@ public class MaterialSizeTests
     [Fact]
     public void The_size_is_measured_from_the_table_corner_and_rounded_up_to_whole_inches()
     {
-        // Experiment 9: 145 x 25 mm of work, 30 mm in and 20 mm up, 25 mm spare: 200 x 70 mm.
+        // Experiment 9: 72 x 12 mm of work, 10 mm in and 10 mm up, 15 mm spare: 97 x 37 mm.
         Assert.Equal(
-            "It must be at least 8 inches (203 mm) wide and 3 inches (76 mm) deep, measured from the front left corner of the table.",
+            "It must be at least 4 inches (102 mm) wide and 2 inches (51 mm) deep, measured from the front left corner of the table.",
             SizeOf(9, 1));
     }
 
     [Fact]
     public void The_size_follows_a_number_Chris_changes()
     {
-        Assert.Contains("11 inches (279 mm) wide", SizeOf(9, 1, ("squareMm", 40)));
+        Assert.Contains("10 inches (254 mm) wide", SizeOf(9, 1, ("squareMm", 40)));
     }
 
     [Fact]
@@ -110,16 +110,15 @@ public class MaterialSizeTests
     {
         string size = MaterialSize.Sentence(160, 405, MercuryMachine.TableXmm, MercuryMachine.TableYmm);
 
-        Assert.Equal("It must be at least 8 inches (203 mm) wide and 16.1 inches (410 mm) deep (as deep as the table), measured from the front left corner of the table.", size);
+        Assert.Equal("It must be at least 7 inches (178 mm) wide and 16.1 inches (410 mm) deep (as deep as the table), measured from the front left corner of the table.", size);
     }
 
     [Fact]
     public void Experiment_21_asks_at_once_for_a_piece_that_holds_both_jobs()
     {
-        Experiment memory = ExperimentCatalog.Get(21);
         string? both = SizeOf(21, 2);
 
         Assert.NotNull(both);
-        Assert.EndsWith(both, memory.Steps[0].Material);
+        Assert.Equal(both, SizeOf(21, 1));
     }
 }

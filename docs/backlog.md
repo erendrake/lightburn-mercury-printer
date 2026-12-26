@@ -22,13 +22,17 @@ Every open thread, in one place. If it is not here, nobody is tracking it.
 
 ## At the laser
 
+- **Smaller experiments (D74).** Watch the first one: does wood lined up with the corner still catch
+  work that starts 10 mm in, and are 5 mm squares big enough for dad to judge?
+- **Dragged experiments (D75).** Drag one to the middle of the table and measure where it burns.
+
 In this order. What each experiment answers is in [testing.md](testing.md#experiments-d62).
 
 - **Big send.** One of dad's jobs over 1 MB sends and runs. First real check of PR #19.
-- **27 version 2, steps 2 to 7.** Outline chart on 3 mm Baltic birch. Also shows whether six
+- **27 version 3, steps 2 to 7.** Outline chart on 3 mm Baltic birch. Also shows whether six
   jobs line up on one piece, which "Split into parts" depends on.
 - **27 step 8, slow lines.** One job on 3 mm Baltic birch, with Chris there. Does speed come out right on 20 mm
-  squares, and where between speeds 1 and 10 does it stop cutting? Needs "Fire wording".
+  wide boxes, and where between speeds 1 and 10 does it stop cutting? Needs "Fire wording".
 - **Material test window.** Run the quick cut test and the quick engrave test (D72), then type a good
   square's numbers into LightBurn and see that it burns the same.
 - **29, read-ahead.** On cardboard, after a restart. If it gives a number, the Material test's outlines can

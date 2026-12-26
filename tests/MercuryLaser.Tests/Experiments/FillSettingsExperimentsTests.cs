@@ -22,8 +22,8 @@ public class FillSettingsExperimentsTests
 
     private static void AssertBox(double left, double bottom, double right, double top)
     {
-        Assert.InRange(left, 29, 31);
-        Assert.InRange(bottom, 389, 391);
+        Assert.InRange(left, 9, 11);
+        Assert.InRange(bottom, 399, 401);
         Assert.InRange(right, left, 597);
         Assert.InRange(top, 0, bottom);
     }
@@ -58,7 +58,7 @@ public class FillSettingsExperimentsTests
             for (int pen = 1; pen <= 3; pen++)
             {
                 (int left, int top, int right, int bottom) = job.EngravedBounds(pen);
-                Assert.InRange(Mm(right - left + 1), 39.5, 40.5);
+                Assert.InRange(Mm(right - left + 1), 19.5, 20.5);
                 Assert.InRange(Mm(bottom - top + 1), 2.5, 3.5);
             }
             AssertEngravedBox(job, [1, 2, 3]);
@@ -112,28 +112,28 @@ public class FillSettingsExperimentsTests
     }
 
     [Fact]
-    public void Experiment_14_squares_are_20_mm_and_sit_front_left()
+    public void Experiment_14_squares_are_10_mm_and_sit_front_left()
     {
         Experiment e = AngledFillExperiment.Create();
         DecodedJob job = JobDecoder.Decode(BuildStep(e, 0).Bytes);
-        Assert.Equal("E14S1Angles", job.Name);
+        Assert.Equal("E14V2S1Angles", job.Name);
         (int left, int top, int right, int bottom) = job.EngravedBounds(1);
-        Assert.InRange(Mm(right - left + 1), 19.5, 20.5);
-        Assert.InRange(Mm(bottom - top + 1), 19.5, 20.5);
+        Assert.InRange(Mm(right - left + 1), 9.5, 10.5);
+        Assert.InRange(Mm(bottom - top + 1), 9.5, 10.5);
 
         List<double> lefts = [Mm(left - XOffset)], rights = [Mm(right - XOffset)], tops = [Mm(top)], bottoms = [Mm(bottom + 1)];
         foreach (int pen in new[] { 2, 3, 4, 5 })
         {
             List<PixelPoint> points = job.CutPoints(pen);
-            Assert.InRange(Mm(points.Max(p => p.X) - points.Min(p => p.X)), 19.5, 20.5);
-            Assert.InRange(Mm(points.Max(p => p.Y) - points.Min(p => p.Y)), 19.5, 20.5);
+            Assert.InRange(Mm(points.Max(p => p.X) - points.Min(p => p.X)), 9.5, 10.5);
+            Assert.InRange(Mm(points.Max(p => p.Y) - points.Min(p => p.Y)), 9.5, 10.5);
             lefts.Add(Mm(points.Min(p => p.X) - XOffset));
             rights.Add(Mm(points.Max(p => p.X) - XOffset));
             tops.Add(Mm(points.Min(p => p.Y)));
             bottoms.Add(Mm(points.Max(p => p.Y)));
         }
         AssertBox(lefts.Min(), bottoms.Max(), rights.Max(), tops.Min());
-        Assert.InRange(rights.Max() - lefts.Min(), 119, 121);                // five squares and four gaps
+        Assert.InRange(rights.Max() - lefts.Min(), 61, 63);                // five squares and four gaps
     }
 
     [Theory]
@@ -240,7 +240,7 @@ public class FillSettingsExperimentsTests
         int[] rows = Enumerable.Range(0, 3).Select(s => JobDecoder.Decode(BuildStep(e, s).Bytes).Rows.Count).ToArray();
         Assert.InRange(rows[1], rows[0] / 2 - 1, rows[0] / 2 + 1);
         Assert.InRange(rows[2], rows[0] / 4 - 1, rows[0] / 4 + 1);
-        Assert.InRange(rows[0], 390, 410);                              // 20 mm at 500 DPI is about 394 rows
+        Assert.InRange(rows[0], 190, 205);                              // 10 mm at 500 DPI is about 197 rows
     }
 
     [Fact]
@@ -252,8 +252,8 @@ public class FillSettingsExperimentsTests
             DecodedJob job = JobDecoder.Decode(BuildStep(e, step).Bytes);
             Assert.Contains("ESC*t500R", job.Commands);
             (int left, int top, int right, int bottom) = job.EngravedBounds(1);
-            Assert.InRange(Mm(right - left + 1), 19.5, 20.5);
-            Assert.InRange(Mm(bottom - top + 1), 19, 20.5);
+            Assert.InRange(Mm(right - left + 1), 9.5, 10.5);
+            Assert.InRange(Mm(bottom - top + 1), 9.5, 10.5);
             Assert.Equal(300, job.Pens[0].PowerPercent * 10);
             Assert.Equal(500, job.Pens[0].SpeedTenths);
         }
@@ -293,21 +293,21 @@ public class FillSettingsExperimentsTests
     private static void AssertBackedOff(DecodedJob job)
     {
         (int left, int upper, int right, int lower) = job.EngravedBounds(1);
-        Assert.InRange(Mm(left - XOffset), 29, 31);
+        Assert.InRange(Mm(left - XOffset), 9, 11);
         double bottomMm = Mm(lower + 1);
-        Assert.True(bottomMm <= 360, $"bottom edge {bottomMm} mm");
-        Assert.True(bottomMm + 25 + 10 <= 410);
+        Assert.True(bottomMm <= 386, $"bottom edge {bottomMm} mm");
+        Assert.True(bottomMm + 12.5 + 10 <= 410);               // rows running the wrong way stay on the table
         Assert.InRange(Mm(upper), 0, bottomMm);
     }
 
     [Fact]
-    public void Experiment_17_square_is_25_mm_with_a_notch_that_is_not_symmetric()
+    public void Experiment_17_square_is_12_mm_with_a_notch_that_is_not_symmetric()
     {
         DecodedJob job = JobDecoder.Decode(BuildStep(BottomUpExperiment.Create(), 0).Bytes);
         HashSet<PixelPoint> burned = job.BurnedPixels(1);
         (int left, int top, int right, int bottom) = job.EngravedBounds(1);
-        Assert.InRange(Mm(right - left + 1), 24.5, 25.5);
-        Assert.InRange(Mm(bottom - top + 1), 24.5, 25.5);
+        Assert.InRange(Mm(right - left + 1), 12, 13);
+        Assert.InRange(Mm(bottom - top + 1), 12, 13);
 
         HashSet<PixelPoint> mirrored = burned.Select(p => new PixelPoint(left + right - p.X, p.Y)).ToHashSet();
         HashSet<PixelPoint> flipped = burned.Select(p => new PixelPoint(p.X, top + bottom - p.Y)).ToHashSet();

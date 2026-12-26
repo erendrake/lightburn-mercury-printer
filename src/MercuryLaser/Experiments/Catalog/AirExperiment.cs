@@ -7,8 +7,8 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 7: the same squares with the air off and on, to see whether the job switches the air.</summary>
 public static class AirExperiment
 {
-    private const double SquareMm = 20;
-    private const double GapMm = 10;
+    private const double SquareMm = 10;
+    private const double GapMm = 5;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     private static readonly string[] AirWatchFor =
@@ -101,7 +101,7 @@ public static class AirExperiment
         double power = context.Values.One("power");
         double speed = context.Values.One("speed");
         double widthMm = count * SquareMm + (count - 1) * GapMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, widthMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, SquareMm);
 
         List<PenWork> pens = [];
         for (int i = 0; i < count; i++)
@@ -121,7 +121,7 @@ public static class AirExperiment
 
     private static LaserJob BuildOutline(ExperimentContext context, int step, string word, int mask)
     {
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, SquareMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, SquareMm, SquareMm);
         PenWork pen = ExperimentShapes.OutlineBox(context.Settings, "Outline", context.Values.One("linePower"), context.Values.One("lineSpeed"),
             corner.X, corner.Y, SquareMm, SquareMm);
         return JobBuilder.Build(context.Settings, Self.Value.JobName(step, word), [pen], [], allowMove: false,

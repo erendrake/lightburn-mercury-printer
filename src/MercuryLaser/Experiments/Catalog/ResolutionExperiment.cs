@@ -6,9 +6,9 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 8: the same fill test at three job resolutions, to see how fine the laser can engrave.</summary>
 public static class ResolutionExperiment
 {
-    private const double SquareMm = 15;
+    private const double SquareMm = 8;
     private const double BarWidthMm = 1;
-    private const double SpaceMm = 4;
+    private const double SpaceMm = 3;
     private static readonly double[] GapsMm = [0.4, 0.3, 0.2, 0.1, 0.05];
     private static readonly Lazy<Experiment> Self = new(Create);
 
@@ -16,7 +16,7 @@ public static class ResolutionExperiment
     public static Experiment Create() => new(
         8, ExperimentGroup.MeasuringTheMachine, "How fine can it engrave?",
         "One job per resolution (250, 500, 1000 DPI by default, set with the dpis list; one value per step). Each job is one fill pen at power 30, speed 50: " +
-        "a 15 mm square and five pairs of 15 mm bars, 1 mm wide, with gaps of 0.4, 0.3, 0.2, 0.1 and 0.05 mm. " +
+        "an 8 mm square and five pairs of 8 mm bars, 1 mm wide, with gaps of 0.4, 0.3, 0.2, 0.1 and 0.05 mm. " +
         "Dad's text says coarse, medium and fine, never the numbers. Look for the smallest gap that still shows two bars, and note each job's time.",
         false,
         [
@@ -54,7 +54,7 @@ public static class ResolutionExperiment
         int dpi = (int)context.Values.List("dpis")[step - 1];
         Configuration.LaserSettings settings = context.Settings.WithDpi(dpi);
         double widthMm = SquareMm + SpaceMm + GapsMm.Sum(g => 2 * BarWidthMm + g) + (GapsMm.Length - 1) * SpaceMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, widthMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, SquareMm);
 
         PenWork pen = new() { Name = "Fill", Detail = "Fill", Power = context.Values.One("power"), Speed = context.Values.One("speed") };
         pen.Fills.Add(new FillRegion([ExperimentShapes.Rectangle(settings, corner.X, corner.Y, SquareMm, SquareMm)], EvenOdd: false));

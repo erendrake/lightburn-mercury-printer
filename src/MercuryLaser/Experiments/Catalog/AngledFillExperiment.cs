@@ -6,8 +6,8 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 14: an ordinary fill square, squares drawn with close lines at three angles, and a cross-hatch.</summary>
 public static class AngledFillExperiment
 {
-    private const double SquareMm = 20;
-    private const double GapMm = 5;
+    private const double SquareMm = 10;
+    private const double GapMm = 3;
     private const int Dpi = 500;
     private static readonly double[] Angles = [0, 45, 90];
     private static readonly Lazy<Experiment> Self = new(Create);
@@ -16,7 +16,7 @@ public static class AngledFillExperiment
     public static Experiment Create() => new(
         14, ExperimentGroup.FillSettings, "Filling with lines at an angle",
         "LightBurn's Scan Angle and Cross-Hatch. The laser's fill rows always run left to right, so an angled fill is built as line work: " +
-        "closely spaced lines (Hatch.Lines, zigzag) in the line part of the job. Five 20 mm squares, left to right: ordinary fill (pen 1), lines at 0, 45 and 90 degrees (pens 2 to 4), " +
+        "closely spaced lines (Hatch.Lines, zigzag) in the line part of the job. Five 10 mm squares, left to right: ordinary fill (pen 1), lines at 0, 45 and 90 degrees (pens 2 to 4), " +
         "and a cross-hatch of 0 and 90 (pen 5). All at the same power and speed. Line work runs after the fill, left to right, so dad's timer readings are the end of each square. " +
         "" +
         $"The job always runs at {Dpi} DPI and the spacing is snapped to whole pixels (at least 1), so rounding cannot make stripes: the default 0.1 mm becomes {SpacingPixels(0.1)} pixels, {Length.Millimetres(SpacingPixels(0.1), Dpi):0.0000} mm. Not run on the laser.",
@@ -40,7 +40,10 @@ public static class AngledFillExperiment
                 Build,
                 FillSettingsText.IfFire,
                 "The four line squares are line work, so they run after the fill, left to right. Timer readings are the end of the fill, then of each line square. Compare evenness, darkness and time."),
-        ]);
+        ])
+    {
+        Version = 2,
+    };
 
     /// <summary>The line spacing in whole pixels at the job DPI, never less than one.</summary>
     private static int SpacingPixels(double spacingMm) => Math.Max(1, (int)Math.Round(Length.Pixels(spacingMm, Dpi)));
@@ -52,7 +55,7 @@ public static class AngledFillExperiment
         double spacing = SpacingPixels(context.Values.One("spacingMm"));
         double step = SquareMm + GapMm;
         double widthMm = 5 * SquareMm + 4 * GapMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, widthMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, SquareMm);
 
         List<PenWork> pens = [ExperimentShapes.FillSquare(settings, "Fill", power, speed, corner.X, corner.Y, SquareMm)];
         for (int i = 0; i < Angles.Length; i++)

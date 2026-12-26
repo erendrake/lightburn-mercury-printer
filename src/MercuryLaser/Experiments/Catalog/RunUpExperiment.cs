@@ -7,7 +7,7 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 15: the same fill square four times, with less and less blank space before and after each row.</summary>
 public static class RunUpExperiment
 {
-    private const double SquareMm = 20;
+    private const double SquareMm = 10;
     private const string Detail = "At the default speed 90 and 500 DPI the padding on each side of a row is {0} bytes at scale 1, {1} at 0.75, {2} at 0.5 and {3} at 0.25.";
     private static readonly Lazy<Experiment> Self = new(Create);
 
@@ -15,7 +15,7 @@ public static class RunUpExperiment
     public static Experiment Create() => new(
         15, ExperimentGroup.FillSettings, "Less room before each row",
         "Before each fill row the head needs room to get up to speed, and the job leaves blank bytes on both sides. RunUpScale shrinks them. " +
-        "One 20 mm fill square per job, since the scale is per job: four steps, scales list [1, 0.75, 0.5, 0.25] (exactly 4) at speed 90, power 25. " +
+        "One 10 mm fill square per job, since the scale is per job: four steps, scales list [1, 0.75, 0.5, 0.25] (exactly 4) at speed 90, power 25. " +
         Padding() +
         " Padding rounds half to even, so the scale and the byte count differ. The burning pixels do not move. Watch for darker or rounded left and right edges at the smaller scales. Not run on the laser.",
         false,
@@ -49,7 +49,7 @@ public static class RunUpExperiment
 
     private static LaserJob Build(ExperimentContext context, int step)
     {
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, SquareMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, SquareMm, SquareMm);
         PenWork pen = ExperimentShapes.FillSquare(context.Settings, "Fill", context.Values.One("power"), context.Values.One("speed"),
             corner.X, corner.Y, SquareMm);
         return JobBuilder.Build(context.Settings, Self.Value.JobName(step, "RunUp"), [pen], [], allowMove: false,

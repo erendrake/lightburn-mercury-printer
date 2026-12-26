@@ -21,10 +21,13 @@ internal static class WriterJob
         mm.Select(p => new PixelPoint(Px(p.X, dpi), Px(p.Y, dpi))).ToList();
 
     /// <summary>A closed square outline in millimetres, top-left corner first, clockwise on the table.</summary>
-    public static List<Point2> Square(double leftMm, double topMm, double sizeMm) =>
+    public static List<Point2> Square(double leftMm, double topMm, double sizeMm) => Rectangle(leftMm, topMm, sizeMm, sizeMm);
+
+    /// <summary>The same for a rectangle.</summary>
+    public static List<Point2> Rectangle(double leftMm, double topMm, double widthMm, double depthMm) =>
     [
-        new Point2(leftMm, topMm), new Point2(leftMm + sizeMm, topMm), new Point2(leftMm + sizeMm, topMm + sizeMm),
-        new Point2(leftMm, topMm + sizeMm), new Point2(leftMm, topMm),
+        new Point2(leftMm, topMm), new Point2(leftMm + widthMm, topMm), new Point2(leftMm + widthMm, topMm + depthMm),
+        new Point2(leftMm, topMm + depthMm), new Point2(leftMm, topMm),
     ];
 
     /// <summary>Refuses work that reaches past the bed, with <see cref="JobBuilder"/>'s own check and message.</summary>
@@ -41,12 +44,7 @@ internal static class WriterJob
     /// <summary>One pen's filled box in the picture, in millimetres from the home corner.</summary>
     public static PictureShape FilledBox(int pen, double leftMm, double topMm, double widthMm, double depthMm) =>
         new(pen, null, Filled: true, EvenOdd: false,
-        [
-            [
-                new Point2(leftMm, topMm), new Point2(leftMm + widthMm, topMm), new Point2(leftMm + widthMm, topMm + depthMm),
-                new Point2(leftMm, topMm + depthMm), new Point2(leftMm, topMm),
-            ],
-        ]);
+        [Rectangle(leftMm, topMm, widthMm, depthMm)]);
 
     /// <summary>A finished job with its picture and a short report, laid out like <see cref="JobBuilder"/>'s.</summary>
     public static LaserJob Make(LaserSettings settings, byte[] bytes, IReadOnlyList<PenSummary> pens,

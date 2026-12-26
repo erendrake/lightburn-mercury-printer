@@ -13,22 +13,22 @@ public static class StampArtwork
     public const string EmptyTextMessage = "Type the text for the stamp.";
 
     /// <summary>The space between the text and the oval, and around the oval, in mm (experiment 25's default).</summary>
-    public const double DefaultMarginMm = 5;
+    public const double DefaultMarginMm = 3;
 
     /// <summary>The oval's width, in mm (experiment 25's default).</summary>
-    public const double DefaultRingMm = 3;
+    public const double DefaultRingMm = 1.5;
 
     /// <summary>The height of a capital letter, in mm.</summary>
-    public const double CapHeightMm = 15;
+    public const double CapHeightMm = 8;
 
     // The block T: a bar across the top and a stem down the middle.
-    private const double TWidthMm = 24;
-    private const double TBarMm = 4;
-    private const double TStemMm = 5;
+    private const double TWidthMm = 13;
+    private const double TBarMm = 2;
+    private const double TStemMm = 2.5;
 
     /// <summary>
-    /// A block letter T, 24 mm wide and <see cref="CapHeightMm"/> tall, framed by <see cref="Frame"/>:
-    /// about 60 x 47 mm with the default margin and ring.
+    /// A block letter T, 13 mm wide and <see cref="CapHeightMm"/> tall, framed by <see cref="Frame"/>:
+    /// about 33 x 26 mm with the default margin and ring.
     /// </summary>
     public static MonoBitmap Default(int dpi, double marginMm = DefaultMarginMm, double ringMm = DefaultRingMm)
     {

@@ -9,12 +9,7 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 28: one built-in picture engraved twice on the same wood, as shades (3D mode) and as dots.</summary>
 public static class DotsOrShadesExperiment
 {
-    private const double GapMm = 5;
-
-    /// <summary>A piece that holds both pictures: the first job alone would ask for too little.</summary>
-    private static readonly string Size = MaterialSize.Sentence(
-        ExperimentLayout.LeftMm + TestPicture.WidthMm, ExperimentLayout.FrontMarginMm + 2 * TestPicture.DepthMm + GapMm,
-        MercuryMachine.TableXmm, MercuryMachine.TableYmm);
+    private const double GapMm = 3;
 
     private static readonly Lazy<Experiment> Self = new(Create);
 
@@ -36,7 +31,7 @@ public static class DotsOrShadesExperiment
         [
             new ExperimentStep(
                 "As shades",
-                FillSettingsText.Wood + ". " + Size,
+                FillSettingsText.Wood,
                 [
                     ChrisAsksText.OnlyWhenAsked,
                     "Put the wood on the table at the front left, flat and held down. It must stay exactly where it is for both steps.",
@@ -47,10 +42,10 @@ public static class DotsOrShadesExperiment
                 ],
                 context => Build(context, 1),
                 [ChrisAsksText.PanelError, .. FillSettingsText.IfFire],
-                "Grayscale, 3D mode.") { MaterialGivesSize = true },
+                "Grayscale, 3D mode."),
             new ExperimentStep(
                 "As dots",
-                "The same piece of wood, not moved. " + Size,
+                "The same piece of wood, not moved",
                 ["Leave the wood exactly where it is."],
                 [
                     "The same ball, lines and strip are engraved again, behind the first.",
@@ -58,14 +53,17 @@ public static class DotsOrShadesExperiment
                 ],
                 context => Build(context, 2),
                 [ChrisAsksText.PanelError, .. FillSettingsText.IfFire],
-                "Stucki dots, ordinary engraving.") { MaterialGivesSize = true },
-        ]);
+                "Stucki dots, ordinary engraving.") { SamePiece = true },
+        ])
+    {
+        Version = 2,
+    };
 
     private static LaserJob Build(ExperimentContext context, int step)
     {
         LaserSettings settings = context.Settings;
         // Both steps place the whole test, so the two pictures line up.
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, TestPicture.WidthMm, 2 * TestPicture.DepthMm + GapMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, TestPicture.WidthMm, 2 * TestPicture.DepthMm + GapMm);
         double topMm = step == 2 ? corner.Y : corner.Y + TestPicture.DepthMm + GapMm;
         double scale = ExperimentLayout.Px(settings, 1.0 / TestPicture.PixelsPerMm);
         Affine place = Affine.ScaleThenMove(scale, scale, ExperimentLayout.Px(settings, corner.X), ExperimentLayout.Px(settings, topMm));
@@ -78,6 +76,7 @@ public static class DotsOrShadesExperiment
             Speed = context.Values.One("speed"),
         };
         pen.Images.Add(new PlacedImage(TestPicture.Create(), place, step == 1 ? null : DitherMethod.Stucki));
-        return JobBuilder.Build(settings, Self.Value.JobName(step, pen.Name), [pen], [], allowMove: false);
+        LaserJob job = JobBuilder.Build(settings, Self.Value.JobName(step, pen.Name), [pen], [], allowMove: false);
+        return job with { WholeTest = new WorkBox(corner.X, corner.Y, TestPicture.WidthMm, 2 * TestPicture.DepthMm + GapMm) };
     }
 }

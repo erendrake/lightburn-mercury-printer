@@ -24,8 +24,8 @@ public class MeasuringExperimentsTests
 
     private static void AssertFrontLeft(double left, double bottom, double right, double top)
     {
-        Assert.InRange(left, 29, 31);
-        Assert.InRange(bottom, 389, 391);
+        Assert.InRange(left, 9, 11);
+        Assert.InRange(bottom, 399, 401);
         Assert.InRange(right, left, 597);
         Assert.InRange(top, 0, bottom);
     }
@@ -73,9 +73,9 @@ public class MeasuringExperimentsTests
         List<PixelPoint> all = job.Cuts.SelectMany(c => job.CutPoints(c.Pen)).ToList();
         double left = Mm(all.Min(p => p.X) - XOffset);
         if (step == 1) left = Mm(job.EngravedBounds(6).Left - XOffset);
-        // Step 1 leaves room at the left for the fill mark, so its first square starts 15 mm in.
-        if (step == 0) Assert.InRange(left, 44, 46);
-        AssertFrontLeft(step == 0 ? 30 : left, Mm(all.Max(p => p.Y)), Mm(all.Max(p => p.X) - XOffset), Mm(all.Min(p => p.Y)));
+        // Step 1 leaves room at the left for the fill mark, so its first square starts 8 mm in.
+        if (step == 0) Assert.InRange(left, 17, 19);
+        AssertFrontLeft(step == 0 ? 10 : left, Mm(all.Max(p => p.Y)), Mm(all.Max(p => p.X) - XOffset), Mm(all.Min(p => p.Y)));
     }
 
     [Fact]
@@ -107,20 +107,20 @@ public class MeasuringExperimentsTests
         DecodedJob job = Decode(MeasuringSheetExperiment.Create(), 0);
         (double X, double Y)[] points = job.CutPoints(1).Select(p => (Mm(p.X - XOffset), Mm(p.Y))).ToArray();
 
-        (double X, double Y)[] rule = points.Where(p => Math.Abs(p.Y - 380) <= 1).ToArray();
+        (double X, double Y)[] rule = points.Where(p => Math.Abs(p.Y - 390) <= 1).ToArray();
         Assert.InRange(rule.Max(p => p.X) - rule.Min(p => p.X), 499, 501);
         foreach (double x in new double[] { 30, 130, 230, 330, 430, 530 })
         {
-            Assert.Contains(points, p => Math.Abs(p.X - x) <= 1 && Math.Abs(p.Y - 375) <= 1);
+            Assert.Contains(points, p => Math.Abs(p.X - x) <= 1 && Math.Abs(p.Y - 385) <= 1);
         }
 
-        (double X, double Y)[] circle = points.Where(p => p.X is > 45 and < 155 && p.Y is > 260 and < 370).ToArray();
-        Assert.InRange(circle.Max(p => p.X) - circle.Min(p => p.X), 99, 101);
-        Assert.InRange(circle.Max(p => p.Y) - circle.Min(p => p.Y), 99, 101);
+        (double X, double Y)[] circle = points.Where(p => p.X is > 32 and < 88 && p.Y is > 325 and < 382).ToArray();
+        Assert.InRange(circle.Max(p => p.X) - circle.Min(p => p.X), 49, 51);
+        Assert.InRange(circle.Max(p => p.Y) - circle.Min(p => p.Y), 49, 51);
 
-        (double X, double Y)[] square = points.Where(p => p.X is > 195 and < 305 && p.Y is > 260 and < 370).ToArray();
-        Assert.InRange(square.Max(p => p.X) - square.Min(p => p.X), 99, 101);
-        Assert.InRange(square.Max(p => p.Y) - square.Min(p => p.Y), 99, 101);
+        (double X, double Y)[] square = points.Where(p => p.X is > 97 and < 153 && p.Y is > 325 and < 382).ToArray();
+        Assert.InRange(square.Max(p => p.X) - square.Min(p => p.X), 49, 51);
+        Assert.InRange(square.Max(p => p.Y) - square.Min(p => p.Y), 49, 51);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class MeasuringExperimentsTests
         Assert.Equal(5, e.Steps.Count);
         Assert.NotNull(e.Steps[0].Build);
         Assert.All(e.Steps.Skip(1), s => Assert.Null(s.Build));
-        Assert.Contains("141.4", string.Join(" ", e.Steps[4].WatchFor));
+        Assert.Contains("70.7", string.Join(" ", e.Steps[4].WatchFor));
         Assert.Contains("tell Chris", string.Join(" ", e.Steps[0].IfSomethingGoesWrong!));
     }
 
@@ -139,17 +139,17 @@ public class MeasuringExperimentsTests
     {
         DecodedJob job = Decode(MeasuringSheetExperiment.Create(), 0);
         (double X, double Y)[] points = job.CutPoints(1).Select(p => (Mm(p.X - XOffset), Mm(p.Y))).ToArray();
-        (double X, double Y)[] shapes = points.Where(p => p.Y is > 255 and < 370 && p.X is > 40 and < 310).ToArray();
-        Assert.InRange(shapes.Min(p => p.Y), 260, 270);
-        Assert.InRange(shapes.Max(p => p.Y), 360, 370);
-        Assert.All(points.Where(p => p.X is > 20 and < 540 && p.Y > 250), p => Assert.InRange(p.Y, 260, 410));
+        (double X, double Y)[] shapes = points.Where(p => p.Y is > 320 and < 383 && p.X is > 20 and < 310).ToArray();
+        Assert.InRange(shapes.Min(p => p.Y), 329, 331);
+        Assert.InRange(shapes.Max(p => p.Y), 379, 381);
+        Assert.All(points.Where(p => p.X is > 20 and < 540 && p.Y > 250), p => Assert.InRange(p.Y, 329, 410));
         string setUp = string.Join(" ", MeasuringSheetExperiment.Create().Steps[0].SetUp);
         Assert.Contains("560 mm (22 inches)", setUp);
-        Assert.Contains("180 mm (7 inches)", setUp);
+        Assert.Contains("100 mm (4 inches)", setUp);
         Assert.Contains("you do not need a separate piece there", setUp);
 
-        // The strip at its inch size: 22 x 7 inches from the front left corner of the table.
-        double stripRight = 22 * 25.4, stripTop = 410 - 7 * 25.4;
+        // The strip at its inch size: 22 x 4 inches from the front left corner of the table.
+        double stripRight = 22 * 25.4, stripTop = 410 - 4 * 25.4;
         List<(double X, double Y)[]> marks = job.Cuts.Select(c => c.Pen).Distinct().Select(pen => job.CutPoints(pen).Select(p => (Mm(p.X - XOffset), Mm(p.Y))).ToArray()).ToList();
         (double X, double Y)[] all = marks.SelectMany(m => m).ToArray();
         (double X, double Y)[] frontLeft = all.Where(p => p.X < 560 && p.Y > 230).ToArray();

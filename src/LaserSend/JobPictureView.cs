@@ -5,7 +5,6 @@ using System.Windows.Forms;
 using MercuryLaser.Conversion;
 using MercuryLaser.Geometry;
 using MercuryLaser.Machine;
-using MercuryLaser.MaterialTests;
 
 namespace LaserSend;
 
@@ -29,13 +28,16 @@ internal sealed class JobPictureView : Panel
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]     // not a designer property (WFO1000)
     public bool CloseUp { get; init; }
 
-    private MaterialTest? _movable;                 // what can be dragged, or null
+    private WorkBox? _movable;                      // what can be dragged, or null
     private Point? _grabbedAt;                      // where the mouse took hold of it
     private Point2 _movedBy = new(0, 0);            // in millimetres, during a drag
     private bool _dragged;                          // it has moved since it was taken hold of, even if it is back
 
     /// <summary>The work was dragged with the mouse. It is never taken over the edge of the table.</summary>
     public event EventHandler<PictureMovedEventArgs>? Moved;
+
+    /// <summary>True from taking hold of the work until it is let go.</summary>
+    public bool Dragging => _grabbedAt is not null;
 
     public JobPictureView()
     {
@@ -60,10 +62,10 @@ internal sealed class JobPictureView : Panel
         Invalidate();
     }
 
-    /// <summary>Lets a material test be dragged to another place on the table. Null stops that.</summary>
-    public void LetMove(MaterialTest? test)
+    /// <summary>Lets the work in this box be dragged to another place on the table. Null stops that.</summary>
+    public void LetMove(WorkBox? work)
     {
-        _movable = test;
+        _movable = work;
         _grabbedAt = null;
         Cursor = Cursors.Default;
         Invalidate();
@@ -81,10 +83,11 @@ internal sealed class JobPictureView : Panel
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (_grabbedAt is Point grabbed && _movable is MaterialTest test)
+        if (_grabbedAt is Point grabbed && _movable is WorkBox work)
         {
             double scale = Fit().Scale;
-            _movedBy = test.KeptOnTable(new Point2((e.X - grabbed.X) / scale, (e.Y - grabbed.Y) / scale));
+            _movedBy = work.KeptOnTable(new Point2((e.X - grabbed.X) / scale, (e.Y - grabbed.Y) / scale),
+                _picture?.TableWidthMm ?? MercuryMachine.TableXmm, _picture?.TableHeightMm ?? MercuryMachine.TableYmm);
             _dragged = true;
             Invalidate();
             Moved?.Invoke(this, new PictureMovedEventArgs(_movedBy, letGo: false));
@@ -114,18 +117,18 @@ internal sealed class JobPictureView : Panel
         if (_dragged) Moved?.Invoke(this, new PictureMovedEventArgs(_movedBy, letGo: true));
     }
 
-    /// <summary>The box round the movable test on the screen, with a little to spare to grab it by.</summary>
-    private RectangleF MovableBox(MaterialTest test)
+    /// <summary>The box round the movable work on the screen, with a little to spare to grab it by.</summary>
+    private RectangleF MovableBox(WorkBox work)
     {
         TableFit fit = Fit();
-        PointF corner = ToScreen(fit, new Point2(test.LeftMm + _movedBy.X, test.TopMm + _movedBy.Y));
-        RectangleF box = new(corner.X, corner.Y, (float)(test.WidthMm * fit.Scale), (float)(test.DepthMm * fit.Scale));
+        PointF corner = ToScreen(fit, new Point2(work.LeftMm + _movedBy.X, work.TopMm + _movedBy.Y));
+        RectangleF box = new(corner.X, corner.Y, (float)(work.WidthMm * fit.Scale), (float)(work.DepthMm * fit.Scale));
         int spare = LogicalToDeviceUnits(4);
         box.Inflate(spare, spare);
         return box;
     }
 
-    private bool OnMovable(Point at) => _movable is MaterialTest test && MovableBox(test).Contains(at);
+    private bool OnMovable(Point at) => _movable is WorkBox work && MovableBox(work).Contains(at);
 
     private TableFit Fit() => TableFit.Inside(ClientSize.Width, ClientSize.Height,
         _picture?.TableWidthMm ?? MercuryMachine.TableXmm, _picture?.TableHeightMm ?? MercuryMachine.TableYmm,
@@ -156,9 +159,9 @@ internal sealed class JobPictureView : Panel
             foreach (PictureShape shape in _picture.Shapes) Draw(graphics, moved, shape, lineWidth);
         }
 
-        if (_movable is MaterialTest test)
+        if (_movable is WorkBox work)
         {
-            RectangleF box = MovableBox(test);
+            RectangleF box = MovableBox(work);
             using Pen handle = new(Theme.OriginMark, LogicalToDeviceUnits(1)) { DashStyle = DashStyle.Dash };
             graphics.DrawRectangle(handle, box.X, box.Y, box.Width, box.Height);
         }

@@ -430,7 +430,7 @@ internal sealed class MaterialTestForm : Form
     /// The test can be dragged before the first part is sent. After that a slip of the mouse would
     /// put the rest somewhere else on the material; going back to part 1 allows it again.
     /// </summary>
-    private void LetTestMove() => _table.LetMove(_sending || _part > 0 ? null : _test);
+    private void LetTestMove() => _table.LetMove(_sending || _part > 0 ? null : _test?.Box);
 
     private void MoveToFrontLeft()
     {

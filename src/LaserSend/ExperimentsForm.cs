@@ -24,6 +24,9 @@ namespace LaserSend;
 /// window does, also after the window was closed and opened again. Every send goes through
 /// <see cref="JobSendRunner"/> into the same logs.
 ///
+/// The shapes can be dragged about on the table picture, to where the material is. All the steps
+/// of an experiment move together, and picking another experiment starts at the front left again.
+///
 /// The stamp test (experiment 25) shows its own boxes under the step's title
 /// (<see cref="StampFields"/>). Changing one turns Send off at once and builds the step's job,
 /// picture and status again (not the text, so it stays scrolled where it was);
@@ -66,6 +69,8 @@ internal sealed class ExperimentsForm : Form
 
     // ---- the picture ----
     private readonly JobPictureView _picture = new() { Dock = DockStyle.Top, Height = 280 };
+    private readonly Label _moveHint = new() { Dock = DockStyle.Top, Height = 56, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.PaperCaption, UseMnemonic = false };
+    private readonly Button _frontLeft = new() { Text = "Move back to the front left corner", Dock = DockStyle.Bottom, Height = 38 };
     private readonly Panel _pictureHolder = new() { Dock = DockStyle.Right, Width = NarrowestPicture + PanelGap, Padding = new Padding(PanelGap, 0, 0, 0) };
 
     // ---- along the bottom ----
@@ -88,9 +93,12 @@ internal sealed class ExperimentsForm : Form
     private string? _materialSize;          // how big the material must be, from the job last built for this step
     private int _stepIndex;                 // from 0
     private LaserSettings? _settings;       // the settings the step's job was built with
+    private ExperimentContext? _context;    // what the step's job was built from
     private LaserJob? _job;                 // the step's job, when it built and may be sent
     private bool _canSend;                  // a job is ready, within the limits, and the settings can reach the laser
     private bool _sending;
+    private Point2 _moveMm = new(0, 0);     // how far dad dragged this experiment, for all of its steps
+    private bool _placeInUse;               // this step was sent, and the next one burns on the same piece
 
     /// <param name="state">What was saved on the Settings page: where the laser is and the bed size.</param>
     /// <param name="sendLog">The send log the main window uses.</param>
@@ -133,9 +141,11 @@ internal sealed class ExperimentsForm : Form
             TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.PaperCaption,
         };
         Panel card = new() { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(CardPadding), BackColor = Theme.PaperBack };
+        card.Controls.Add(_moveHint);
         card.Controls.Add(_picture);
         card.Controls.Add(tableCaption);
         _pictureHolder.Controls.Add(card);
+        _pictureHolder.Controls.Add(_frontLeft);
 
         // The step: the big heading, its title, then the text. Docked controls claim their
         // edges in reverse order of adding.
@@ -181,6 +191,8 @@ internal sealed class ExperimentsForm : Form
         _picker.SelectedIndexChanged += (_, _) => PickerChanged();
         _back.Click += (_, _) => MoveTo(_stepIndex - 1);
         _next.Click += (_, _) => MoveTo(_stepIndex + 1);
+        _frontLeft.Click += (_, _) => MoveTheShapes(new Point2(0, 0));
+        _picture.Moved += (_, e) => ShapesDragged(e);
         _send.Click += async (_, _) => await SendAsync();
         _stampFields.Edited += (_, _) =>
         {
@@ -235,6 +247,8 @@ internal sealed class ExperimentsForm : Form
         _selected = index;
         _experiment = _entries[index].Experiment;
         _stepIndex = 0;
+        _moveMm = new Point2(0, 0);
+        _placeInUse = false;
         ShowStep();
     }
 
@@ -242,7 +256,61 @@ internal sealed class ExperimentsForm : Form
     {
         if (_experiment is null || stepIndex < 0 || stepIndex >= _experiment.Steps.Count) return;
         _stepIndex = stepIndex;
+        _placeInUse = false;
         ShowStep();
+    }
+
+    // ---- moving the shapes about on the table ----
+
+    /// <summary>True when dad dragged this experiment away from the front left.</summary>
+    private bool Moved => _moveMm != new Point2(0, 0);
+
+    /// <summary>
+    /// False while a step has to land on a piece that an earlier step has burned: moving then
+    /// would put the rest in the wrong place. Going back to the first step allows it again.
+    /// </summary>
+    private bool MayMove => !_sending && !_placeInUse && _job is not null
+        && _experiment is Experiment experiment && experiment.CanMove && !experiment.Steps[_stepIndex].SamePiece;
+
+    /// <summary>Send is off while the shapes are dragged, because the job on hand is for the old place.</summary>
+    private void ShapesDragged(PictureMovedEventArgs moved)
+    {
+        if (!MayMove) return;
+        _canSend = false;
+        if (!moved.LetGo)
+        {
+            ShowStatus("Let go where the material is.", MessageKind.Neutral);
+            UpdateButtons();
+            return;
+        }
+
+        // From where the shapes really are: at the table's edge that is less than what was asked for.
+        Point2 now = Moved ? PlaceNow() : new Point2(0, 0);
+        MoveTheShapes(new Point2(now.X + moved.ByMm.X, now.Y + moved.ByMm.Y));
+    }
+
+    private void MoveTheShapes(Point2 moveMm)
+    {
+        _moveMm = moveMm;
+        BuildStepJob();
+    }
+
+    /// <summary>How far this step's shapes are from their usual place.</summary>
+    private Point2 PlaceNow()
+    {
+        if (_job is not LaserJob job || _context is not ExperimentContext context || _experiment is not Experiment experiment) return _moveMm;
+        return ExperimentLayout.MovedBy(experiment.Steps[_stepIndex], context, job);
+    }
+
+    /// <summary>The box to drag by, the button to undo it, and a line that says what is possible.</summary>
+    private void ShowMoving()
+    {
+        _picture.LetMove(MayMove && _job is LaserJob job ? WorkBox.Of(job) : null);
+        _frontLeft.Enabled = MayMove && Moved;
+        _moveHint.Text = _experiment is not Experiment experiment ? ""
+            : !experiment.CanMove ? "This experiment cannot be moved."
+            : experiment.Steps[_stepIndex].SamePiece || _placeInUse ? "The shapes stay here, because more than one step burns on this piece."
+            : "Drag the shapes to where the material is. All the steps move with them.";
     }
 
     /// <summary>Shows the current step and builds its job, so the picture and the Send button are ready.</summary>
@@ -284,6 +352,7 @@ internal sealed class ExperimentsForm : Form
         ExperimentStep step = experiment.Steps[_stepIndex];
         _job = null;
         _settings = null;
+        _context = null;
         _canSend = false;
         bool stamp = experiment.Number == StampExperiment.Number;
         _fieldGate.Rebuilt();                   // built from the boxes as they are now
@@ -301,12 +370,14 @@ internal sealed class ExperimentsForm : Form
                 LaserSettings settings = _state.SettingsInUse();
                 ExperimentValues values = _overrides.ValuesFor(experiment);
                 StampInput? stampInput = stamp ? StampFromFields(settings, values) : null;
-                LaserJob job = step.BuildJob(new ExperimentContext(settings, values, stampInput));
+                ExperimentContext context = new(settings, values, stampInput) { MoveMm = _moveMm };
+                LaserJob job = step.BuildJob(context);
                 _settings = settings;
+                _context = context;
                 _job = job;
                 _picture.ShowPicture(PenPalette.FillIn(job.Picture));      // no picture: the empty table
                 _pictureHolder.Visible = true;
-                ShowMaterialSize(MaterialSize.For(step, job));
+                ShowMaterialSize(MaterialSize.For(step, job, Moved));
 
                 string? refusal = ExperimentSendCheck.LimitRefusal(job, _overrides.Limits);
                 string? notReady = SendReadiness.NotReadyStatus(settings);
@@ -378,7 +449,7 @@ internal sealed class ExperimentsForm : Form
         if (_experiment is not Experiment experiment) return;
         ExperimentStep step = experiment.Steps[_stepIndex];
 
-        foreach (StepSection section in StepSheet.Sections(step, _materialSize))
+        foreach (StepSection section in StepSheet.Sections(step, _materialSize, Moved))
         {
             if (section.Numbered)
             {
@@ -442,7 +513,11 @@ internal sealed class ExperimentsForm : Form
         {
             string logName = $"{experiment.Name}, step {_stepIndex + 1}";
             bool startAfter = experiment.Steps[_stepIndex].StartAfterSending;
-            if (await _sender.SendAsync(settings, job, logName, ShowStatus, _status.ShowPercent, startAfterSending: startAfter)) _lastSent.Remember(job.Bytes, DateTimeOffset.Now);
+            if (await _sender.SendAsync(settings, job, logName, ShowStatus, _status.ShowPercent, startAfterSending: startAfter))
+            {
+                _lastSent.Remember(job.Bytes, DateTimeOffset.Now);
+                _placeInUse = _stepIndex + 1 < experiment.Steps.Count && experiment.Steps[_stepIndex + 1].SamePiece;
+            }
         }
         finally
         {
@@ -467,6 +542,7 @@ internal sealed class ExperimentsForm : Form
         _stampFields.Enabled = !_sending;
         _back.Enabled = !_sending && _stepIndex > 0;
         _next.Enabled = !_sending && _stepIndex < steps - 1;
+        if (!_picture.Dragging) ShowMoving();        // not in the middle of a drag
 
         bool enabled = _canSend && !_sending;
         _send.Enabled = enabled;
