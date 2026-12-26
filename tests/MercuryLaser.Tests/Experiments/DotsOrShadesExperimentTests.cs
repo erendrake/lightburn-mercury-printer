@@ -32,9 +32,9 @@ public class DotsOrShadesExperimentTests
 
         (int left, int top, int right, int bottom) = shades.EngravedBounds(1);
         (int dotsLeft, int dotsTop, int dotsRight, int dotsBottom) = dots.EngravedBounds(1);
-        Assert.InRange(right - left, 1100, 1182);                       // 60 mm at 500 DPI, less the white end of the strip
+        Assert.InRange(right - left, 550, 591);                         // 30 mm at 500 DPI, less the white end of the strip
         Assert.InRange(dotsRight - right, -5, 5);
-        Assert.InRange(top - dotsTop, 880, 890);                        // 45 mm further back
+        Assert.InRange(top - dotsTop, 448, 458);                        // 23 mm further back
         Assert.True(dotsBottom < top, "The dots must be behind the shades.");
         Assert.True(dotsLeft > 0);
         Assert.True(bottom > top);

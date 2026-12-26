@@ -18,10 +18,13 @@ public sealed record Experiment(
     IReadOnlyList<ExperimentStep> Steps)
 {
     /// <summary>
-    /// Goes up when an experiment's jobs change after it has been released, so results from
+    /// Goes up when an experiment's jobs change after it has run or been sent, so results from
     /// before and after cannot be confused. Shown to dad, and part of the job's name, from 2 on.
     /// </summary>
     public int Version { get; init; } = 1;
+
+    /// <summary>False when the experiment must stay where it is, so it cannot be dragged about on the table.</summary>
+    public bool CanMove { get; init; } = true;
 
     /// <summary>"Experiment 7", or "Experiment 19, version 2".</summary>
     public string Name => Version > 1 ? $"Experiment {Number}, version {Version}" : $"Experiment {Number}";

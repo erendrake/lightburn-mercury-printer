@@ -6,15 +6,15 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 11: the same small job sent twice without moving anything, to see whether it lands exactly on itself.</summary>
 public static class SameSpotTwiceExperiment
 {
-    private const double SquareMm = 30;
-    private const double CrossMm = 20;
-    private const double GapMm = 10;
+    private const double SquareMm = 15;
+    private const double CrossMm = 10;
+    private const double GapMm = 5;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         11, ExperimentGroup.MeasuringTheMachine, "Same spot twice",
-        "A 30 mm square outline and a 20 mm cross, one pen, line work only. Both steps send identical bytes (same job name too), so the window asks about a repeat send. " +
+        "A 15 mm square outline and a 10 mm cross, one pen, line work only. Both steps send identical bytes (same job name too), so the window asks about a repeat send. " +
         "If the second pass lands exactly on the first, the lines look single.",
         false,
         [
@@ -38,7 +38,7 @@ public static class SameSpotTwiceExperiment
                 [
                     "The square and the cross are drawn again, on top of the first ones.",
                     "When it is done, look closely at the lines. Tell Chris whether each line looks like one line or two lines side by side.",
-                ]),
+                ]) with { SamePiece = true },
         ]);
 
     private static ExperimentStep Step(string title, string[] setUp, string[] watchFor) => new(
@@ -52,7 +52,7 @@ public static class SameSpotTwiceExperiment
 
     private static LaserJob Build(ExperimentContext context)
     {
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, SquareMm + GapMm + CrossMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, SquareMm + GapMm + CrossMm, SquareMm);
         PenWork pen = ExperimentShapes.OutlineBox(context.Settings, "Lines", context.Values.One("power"), context.Values.One("speed"),
             corner.X, corner.Y, SquareMm, SquareMm);
         double crossLeft = corner.X + SquareMm + GapMm;

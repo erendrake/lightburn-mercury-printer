@@ -117,42 +117,42 @@ public class ChrisAsksExperiments2Tests
         Assert.Equal(new[] { 1 }, job.PenSelections.Distinct());
         Assert.Equal(new PenSetting(100, 20), job.Pens[0]);
 
-        // Measured from the head: the square's corner is 30 mm right and 30 mm in front.
+        // Measured from the head: the square's corner is 15 mm right and 15 mm in front.
         List<PixelPoint> points = job.CutPoints(1);
-        Assert.Equal(Px(30), points.Min(p => p.X));
-        Assert.Equal(Px(30), points.Min(p => p.Y));
-        Assert.Equal(Px(50), points.Max(p => p.X));
-        Assert.Equal(Px(50), points.Max(p => p.Y));
-        // It fits in 60 x 60 mm from the start, and the job ends without a park move.
-        Assert.All(points, p => Assert.InRange(p.X, 0, Px(60)));
-        Assert.All(points, p => Assert.InRange(p.Y, 0, Px(60)));
+        Assert.Equal(Px(15), points.Min(p => p.X));
+        Assert.Equal(Px(15), points.Min(p => p.Y));
+        Assert.Equal(Px(25), points.Max(p => p.X));
+        Assert.Equal(Px(25), points.Max(p => p.Y));
+        // It fits in 30 x 30 mm from the start, and the job ends without a park move.
+        Assert.All(points, p => Assert.InRange(p.X, 0, Px(30)));
+        Assert.All(points, p => Assert.InRange(p.Y, 0, Px(30)));
         Assert.EndsWith("PU;PG;", job.CommandText);
         Assert.Contains(job.End, points);
     }
 
     [Fact]
-    public void Experiment_18_picture_shows_the_square_30_mm_in_from_the_home_corner()
+    public void Experiment_18_picture_shows_the_square_15_mm_in_from_the_home_corner()
     {
         LaserJob job = BuildStep(RelativeStartExperiment.Create(), 0);
         List<Point2> outline = job.Picture!.Shapes.Single().Outlines.Single().ToList();
-        Assert.Equal(30, outline.Min(p => p.X), 3);
-        Assert.Equal(30, outline.Min(p => p.Y), 3);
-        Assert.Equal(50, outline.Max(p => p.X), 3);
-        Assert.Equal(50, outline.Max(p => p.Y), 3);
+        Assert.Equal(15, outline.Min(p => p.X), 3);
+        Assert.Equal(15, outline.Min(p => p.Y), 3);
+        Assert.Equal(25, outline.Max(p => p.X), 3);
+        Assert.Equal(25, outline.Max(p => p.Y), 3);
         Assert.Contains("relative to the head", RelativeStartExperiment.Create().ForChris);
     }
 
     // ---- 19 ----
 
     [Fact]
-    public void Experiment_19_is_version_2_everywhere_it_is_named()
+    public void Experiment_19_is_version_3_everywhere_it_is_named()
     {
         Experiment experiment = PenChangeExperiment.Create();
-        Assert.Equal("Experiment 19, version 2", experiment.Name);
-        Assert.Equal("EXPERIMENT 19, VERSION 2  -  STEP 1 OF 2", StepSheet.Heading(experiment, 0));
-        Assert.Contains("(version 2)", ExperimentMenu.Label(experiment));
-        Assert.Equal("E19V2S1SamePen", Decode(experiment, 0).Name);
-        Assert.Equal("E19V2S2NextPen", Decode(experiment, 1).Name);
+        Assert.Equal("Experiment 19, version 3", experiment.Name);
+        Assert.Equal("EXPERIMENT 19, VERSION 3  -  STEP 1 OF 2", StepSheet.Heading(experiment, 0));
+        Assert.Contains("(version 3)", ExperimentMenu.Label(experiment));
+        Assert.Equal("E19V3S1SamePen", Decode(experiment, 0).Name);
+        Assert.Equal("E19V3S2NextPen", Decode(experiment, 1).Name);
         Assert.All(experiment.Steps, step => Assert.Contains(step.SetUp, line => line.StartsWith("Switch the laser off")));
     }
 
@@ -259,16 +259,16 @@ public class ChrisAsksExperiments2Tests
         string probe = Assert.Single(job.Probes);
         Assert.StartsWith(command, probe);
 
-        // The first four lines are the 20 mm control square.
+        // The first four lines are the 10 mm control square.
         List<CutSegment> square = job.Cuts.Take(4).ToList();
         int left = square.Min(c => c.From.X), right = square.Max(c => c.From.X);
         int top = square.Min(c => c.From.Y), bottom = square.Max(c => c.From.Y);
-        Assert.InRange(right - left, Px(20) - 1, Px(20) + 1);
-        Assert.InRange(bottom - top, Px(20) - 1, Px(20) + 1);
+        Assert.InRange(right - left, Px(10) - 1, Px(10) + 1);
+        Assert.InRange(bottom - top, Px(10) - 1, Px(10) + 1);
         Assert.Equal(square[0].From, square[3].To);
 
         // The same shape as short lines comes next, then the probe, with nothing after it but the end.
-        Assert.True(job.Cuts.Count > 12, "The shape beside the square should be many short lines.");
+        Assert.True(job.Cuts.Count >= 12, "The shape beside the square should be many short lines.");
         int probeAt = job.Commands.IndexOf(probe);
         Assert.True(job.Commands.FindLastIndex(c => c.StartsWith("PD") && c.Length > 2 && c.Contains(',')) < probeAt);
         Assert.Equal(new[] { "PU", "PU", "PG" }, job.Commands.Skip(probeAt + 1).Where(c => !c.StartsWith("PA") && c != "PR"));
@@ -290,7 +290,7 @@ public class ChrisAsksExperiments2Tests
             if (c.StartsWith("PU") && c.Length > 2) start = Offset(start, c[2..]);
         }
 
-        int r = Px(10);
+        int r = Px(5);
         foreach (CutSegment cut in job.Cuts)
         {
             foreach (PixelPoint p in new[] { cut.From, cut.To })
@@ -345,7 +345,7 @@ public class ChrisAsksExperiments2Tests
     public void A_bed_too_small_gives_the_plain_table_message(int number, int step)
     {
         Experiment experiment = All().Single(e => e.Number == number);
-        LaserSettings small = new() { WorkspaceHeightMm = 30 };
+        LaserSettings small = new() { WorkspaceHeightMm = 15 };
         ExperimentContext context = new(small, ExperimentValues.Defaults(experiment));      // 24 at full size: refused before anything is built
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => experiment.Steps[step].BuildJob(context));
         Assert.Equal(OffTable, error.Message);

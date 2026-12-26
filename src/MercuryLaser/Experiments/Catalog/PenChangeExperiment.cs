@@ -8,8 +8,8 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 19: settings sent again partway through a job, always as a full block of 16.</summary>
 public static class PenChangeExperiment
 {
-    private const double SquareMm = 20;
-    private const double GapMm = 10;
+    private const double SquareMm = 10;
+    private const double GapMm = 5;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     private static readonly string[] WatchFor =
@@ -21,7 +21,7 @@ public static class PenChangeExperiment
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         19, ExperimentGroup.OnlyWhenChrisAsks, "Can a setting change partway through a job?",
-        "Version 2, after the runs of 2026-12-19. Version 1's step 1 sent one lone VS;FS; pair partway: it worked, but it seems to have moved " +
+        "Version 3 is version 2 with smaller squares. Version 2 came after the runs of 2026-12-19. Version 1's step 1 sent one lone VS;FS; pair partway: it worked, but it seems to have moved " +
         "every later pen one place along, so its step 2 came out reversed. Both steps now send all 16 pairs partway " +
         "through the line work (JobWriter.RedefinePens: PU; then the pairs), and both start from a restart. " +
         "Step 1: square A on pen 1 at lowPower, a block with pen 1 at highPower, then square B on pen 1. " +
@@ -64,7 +64,7 @@ public static class PenChangeExperiment
                 "Square A pen 1 low, a block of 16 pairs (pen 2 high), square C pen 2 (header low)."),
         ])
     {
-        Version = 2,
+        Version = 3,
     };
 
     private static LaserJob Build(ExperimentContext context, int step)
@@ -74,7 +74,7 @@ public static class PenChangeExperiment
         double low = context.Values.One("lowPower"), high = context.Values.One("highPower"), speed = context.Values.One("speed");
         PenSetting lowSetting = PenSetting.FromPercent(speed, low), highSetting = PenSetting.FromPercent(speed, high);
 
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, 2 * SquareMm + GapMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, 2 * SquareMm + GapMm, SquareMm);
         double secondLeft = corner.X + SquareMm + GapMm;
         WriterJob.CheckOnBed(settings, corner.X, corner.Y, secondLeft + SquareMm, corner.Y + SquareMm);
         List<Point2> first = WriterJob.Square(corner.X, corner.Y, SquareMm);
@@ -101,7 +101,7 @@ public static class PenChangeExperiment
             ];
         return WriterJob.Make(settings, bytes, pens,
             [WriterJob.Lines(1, first), WriterJob.Lines(secondPen, second)],
-            $"Two 20 mm square outlines, the left one's top-left corner at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner.",
+            $"Two 10 mm square outlines, the left one's top-left corner at {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner.",
             ["Settings are sent again between the two squares, which the old driver never does."]);
     }
 }

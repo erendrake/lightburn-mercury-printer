@@ -70,7 +70,8 @@ public class SheetMaterialTests
     public void Experiment_27s_outlines_cut_nothing_out()
     {
         Experiment experiment = ExperimentCatalog.All.Single(e => e.Number == 27);
-        ExperimentContext context = new(new LaserSettings(), ExperimentValues.Defaults(experiment));
+        ExperimentValues asRun = new(experiment, new Dictionary<string, IReadOnlyList<double>> { ["squareMm"] = [8], ["gapMm"] = [3] });
+        ExperimentContext context = new(new LaserSettings(), asRun);
         int squares = 0;
         foreach (ExperimentStep step in experiment.Steps.Skip(1))
         {

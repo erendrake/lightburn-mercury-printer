@@ -7,7 +7,7 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 16: the same fill square with every row, every second row and every fourth row sent.</summary>
 public static class RowSpacingExperiment
 {
-    private const double SquareMm = 20;
+    private const double SquareMm = 10;
     private const int Dpi = 500;
     private static readonly Lazy<Experiment> Self = new(Create);
 
@@ -16,7 +16,7 @@ public static class RowSpacingExperiment
         16, ExperimentGroup.FillSettings, "Rows spaced apart",
         "LightBurn's Line Interval. Today one number sets both how far apart the rows are and how fine the detail is along each row (D50). " +
         "This keeps 500 DPI detail along each row and sends every row, every second or every fourth (RowStep 1, 2, 4; the steps list, exactly 3, each 1, 2 or 4). " +
-        "One 20 mm fill square per job, power 30, speed 50. Watch for lighter and faster as the step grows, and stripes at 4. " +
+        "One 10 mm fill square per job, power 30, speed 50. Watch for lighter and faster as the step grows, and stripes at 4. " +
         "If it works, a coarse line interval no longer coarsens the edges of letters. Not run on the laser.",
         false,
         [
@@ -50,7 +50,7 @@ public static class RowSpacingExperiment
         }
 
         Configuration.LaserSettings settings = context.Settings.WithDpi(Dpi);
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, SquareMm, SquareMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, SquareMm, SquareMm);
         PenWork pen = ExperimentShapes.FillSquare(settings, "Fill", context.Values.One("power"), context.Values.One("speed"),
             corner.X, corner.Y, SquareMm);
         return JobBuilder.Build(settings, Self.Value.JobName(step, "Rows"), [pen], [], allowMove: false,

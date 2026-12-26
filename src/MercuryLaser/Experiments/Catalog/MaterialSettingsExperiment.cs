@@ -6,9 +6,9 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 1: a grid of fill squares and a grid of outlined squares, to find settings for a new material.</summary>
 public static class MaterialSettingsExperiment
 {
-    private const double CellMm = 10;
-    private const double GapMm = 5;
-    private const double MarginMm = 5;
+    private const double CellMm = 5;
+    private const double GapMm = 3;
+    private const double MarginMm = 3;
     private const int MaxSettings = 16;
     private static readonly Lazy<Experiment> Self = new(Create);
 
@@ -16,7 +16,7 @@ public static class MaterialSettingsExperiment
     public static Experiment Create() => new(
         1, ExperimentGroup.Everyday, "Find settings for a new material",
         "Today's TestPattern idea with every number a parameter. Fill squares first (pens 1 to n, rows are speeds, columns are powers), " +
-        "then outlined squares to the right, then one border on the last pen. At most 16 pens in all.",
+        "then outlined squares to the right, then one border on the last pen. At most 16 pens in all. The squares are 5 mm: lines that short may never reach the faster outline speeds (docs/firmware/motion.md), so trust the slow rows more.",
         false,
         [
             new ExperimentParameter("fillPowers", "Power of each column of fill squares", ParameterUnit.Power, [20, 40, 60], 1, 100, 1, 15),
@@ -41,7 +41,10 @@ public static class MaterialSettingsExperiment
                 Build,
                 ["If it smokes a lot or catches fire, press Stop on the laser and tell Chris."],
                 "Fill squares are pens 1 to n, outlines follow, the border is the last pen. Read the pen table in the report for each square's numbers."),
-        ]);
+        ])
+    {
+        Version = 2,
+    };
 
     private static LaserJob Build(ExperimentContext context)
     {
@@ -62,7 +65,7 @@ public static class MaterialSettingsExperiment
         int rows = Math.Max(fillSpeeds.Count, outlineSpeeds.Count);
         double widthMm = 2 * MarginMm + columns * CellMm + (columns - 1) * GapMm;
         double heightMm = 2 * MarginMm + rows * CellMm + (rows - 1) * GapMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, widthMm, heightMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, heightMm);
 
         List<PenWork> pens = [];
         for (int row = 0; row < fillSpeeds.Count; row++)

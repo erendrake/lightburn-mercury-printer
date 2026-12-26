@@ -3,17 +3,17 @@ using MercuryLaser.Geometry;
 
 namespace MercuryLaser.Experiments.Catalog;
 
-/// <summary>Experiment 10: a 50 mm square cut out of a 70 mm square, to measure how wide the cut is.</summary>
+/// <summary>Experiment 10: a 25 mm square cut out of a 35 mm square, to measure how wide the cut is.</summary>
 public static class CutWidthExperiment
 {
-    private const double PieceMm = 50;
-    private const double OuterMm = 70;
+    private const double PieceMm = 25;
+    private const double OuterMm = 35;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         10, ExperimentGroup.MeasuringTheMachine, "How wide is the cut?",
-        "The 50 mm square is cut first (pen 1), then a 70 mm square around it (pen 2) frees the frame. The piece is smaller than 50 mm and the hole larger " +
+        "The 25 mm square is cut first (pen 1), then a 35 mm square around it (pen 2) frees the frame. The piece is smaller than 25 mm and the hole larger " +
         "by the cut width on each side, so (hole - piece) / 2 is the cut width. Chris must write the wording of CuttingThroughExperiment.FireResponse before dad runs it, and set the speed from experiment 9. " +
         "Until then this stays only-when-Chris-asks, as experiment 9 does. Use settings that cut the material through (experiment 9).",
         true,
@@ -45,7 +45,7 @@ public static class CutWidthExperiment
     {
         double power = context.Values.One("power");
         double speed = context.Values.One("speed");
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, OuterMm, OuterMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, OuterMm, OuterMm);
         double inset = (OuterMm - PieceMm) / 2;
         PenWork inner = ExperimentShapes.OutlineBox(context.Settings, "Piece", power, speed, corner.X + inset, corner.Y + inset, PieceMm, PieceMm);
         PenWork outer = ExperimentShapes.OutlineBox(context.Settings, "Frame", power, speed, corner.X, corner.Y, OuterMm, OuterMm);

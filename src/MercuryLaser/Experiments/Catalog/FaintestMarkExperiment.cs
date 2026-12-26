@@ -6,8 +6,8 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 2: a row of fill squares from the lowest power up, to see which is the first to leave a mark.</summary>
 public static class FaintestMarkExperiment
 {
-    private const double CellMm = 10;
-    private const double GapMm = 5;
+    private const double CellMm = 5;
+    private const double GapMm = 3;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
@@ -44,7 +44,7 @@ public static class FaintestMarkExperiment
         IReadOnlyList<double> powers = context.Values.List("powers");
         double speed = context.Values.One("speed");
         double widthMm = powers.Count * CellMm + (powers.Count - 1) * GapMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, widthMm, CellMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, CellMm);
 
         List<PenWork> pens = [];
         for (int i = 0; i < powers.Count; i++)

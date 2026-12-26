@@ -32,11 +32,11 @@ public static class StampExperiment
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         Number, ExperimentGroup.Stamps, "Stamp test",
-        "Stamp picture: the text (the window draws it with System.Drawing at the job DPI, 15 mm cap height) inside an elliptical ring, " +
+        "Stamp picture: the text (the window draws it with System.Drawing at the job DPI, 8 mm cap height) inside an elliptical ring, " +
         "inner edge the ellipse through the corners of the text box grown by marginMm, outer edge that ellipse with ringMm added to both semi-axes, then marginMm of border. " +
         "So the ring is ringMm wide only at its four ends and thinner on the diagonals: about 1.5 percent for the T, about 9 percent for TEST, up to about 30 percent for the longest text that fits. " +
         "Everything not standing in that picture is burned, border included, so the burned area is the picture's box, front left. " +
-        "The command line has no fonts and uses a block T (StampArtwork.Default), about 60 x 47 mm with the default margin and ring. " +
+        "The command line has no fonts and uses a block T (StampArtwork.Default), about 33 x 26 mm with the default margin and ring. " +
         "Pen 1, one job per step. Step 1: plain fill (ESC %A) of the inverted picture, no slope. " +
         "Step 2: 3D mode (ESC %D), one level per pixel: the chamfer distance to the nearest standing pixel gives the shoulder step, " +
         "0 to 15 evenly across width = depth / tan(angle), 15 beyond, levels by MercuryMachine.GrayLevel for the pen's FS. " +
@@ -89,7 +89,10 @@ public static class StampExperiment
                     "If the rubber or wood smokes a lot or catches fire, press Stop on the laser and tell Chris.",
                 ],
                 "3D mode with the shoulder. 3D mode has run (experiment 23); the slope is ours and has not."),
-        ]);
+        ])
+    {
+        Version = 2,
+    };
 
     /// <summary>Refuses a stamp picture over <see cref="MaxWidthMm"/> x <see cref="MaxHeightMm"/>, saying how big it would be.</summary>
     /// <remarks>
@@ -117,7 +120,7 @@ public static class StampExperiment
         double widthMm = Length.Millimetres(picture.Width, dpi), heightMm = Length.Millimetres(picture.Height, dpi);
         CheckSize(widthMm, heightMm);
         PenSetting pen = PenSetting.FromPercent(context.Values.One("speed"), context.Values.One("power"));
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, widthMm, heightMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, heightMm);
         double rightMm = corner.X + widthMm;
         WriterJob.CheckOnBed(settings, corner.X, corner.Y, rightMm, corner.Y + heightMm);
         int left = (int)Math.Round(ExperimentLayout.Px(settings, corner.X));

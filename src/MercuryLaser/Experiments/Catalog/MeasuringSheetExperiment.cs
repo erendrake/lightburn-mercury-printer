@@ -11,24 +11,24 @@ public static class MeasuringSheetExperiment
     private const double CrossArmMm = 10;
     private const double RuleLeftMm = 30;
     private const double RuleLengthMm = 500;
-    private const double RuleFromFrontMm = 30;
+    private const double RuleFromFrontMm = 20;
     private const double TickMm = 5;
     private const double TickEveryMm = 100;
-    private const double ShapeMm = 100;
+    private const double ShapeMm = 50;
     private const int CirclePoints = 360;
-    private const double CircleCentreXMm = 100;
-    private const double CircleCentreYMm = 315;
-    private const double SquareLeftMm = 200;
-    private const double SquareTopMm = 265;
+    private const double CircleCentreXMm = 60;
+    private const double CircleCentreYMm = 355;
+    private const double SquareLeftMm = 100;
+    private const double SquareTopMm = 330;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         5, ExperimentGroup.MeasuringTheMachine, "Measuring sheet: edges, distance, round and square",
         "One job on a single pen: a cross (two 10 mm lines) centred 10 mm in from each corner of the 597 x 410 mm table (machine constants, not the Settings size), " +
-        "a 500 mm line along the front with a 5 mm tick every 100 mm (30 mm from the left, 30 mm back from the front edge), " +
-        "a 100 mm circle (360 points, centre 100 mm from the left and 315 mm from the back) and a 100 mm square (left edge 200 mm, top edge 265 mm) just behind the rule, so one 560 x 180 mm (22 x 7 inch) strip along the front, starting at the left side, carries the rule, circle, square and the front left cross. Needs the Settings bed to hold the drawing (right crosses reach 592 mm, front crosses 405 mm), otherwise the build refuses with the whole-table message. " +
-        "Expected square diagonal 141.4 mm. Steps 2 to 5 send nothing.",
+        "a 500 mm line along the front with a 5 mm tick every 100 mm (30 mm from the left, 20 mm back from the front edge), " +
+        "a 50 mm circle (360 points, centre 60 mm from the left and 355 mm from the back) and a 50 mm square (left edge 100 mm, top edge 330 mm) just behind the rule, so one 560 x 100 mm (22 x 4 inch) strip along the front, starting at the left side, carries the rule, circle, square and the front left cross. Needs the Settings bed to hold the drawing (right crosses reach 592 mm, front crosses 405 mm), otherwise the build refuses with the whole-table message. " +
+        "Expected square diagonal 70.7 mm. Steps 2 to 5 send nothing.",
         false,
         [
             new ExperimentParameter("power", "Power of every line", ParameterUnit.Power, [30], 1, 100),
@@ -37,10 +37,10 @@ public static class MeasuringSheetExperiment
         [
             new ExperimentStep(
                 "Draw the measuring sheet",
-                "Cardboard: one strip 560 mm (22 inches) long and 180 mm (7 inches) deep along the front, and three pieces at least 75 mm (3 inches) square, one for each of the other corners",
+                "Cardboard: one strip 560 mm (22 inches) long and 100 mm (4 inches) deep along the front, and three pieces at least 50 mm (2 inches) square, one for each of the other corners",
                 [
-                    "Lay one strip of cardboard, 560 mm (22 inches) long and 180 mm (7 inches) deep, along the front edge, starting at the left side. This strip also covers the front left corner, so you do not need a separate piece there.",
-                    "Lay one of the 75 mm (3 inch) pieces of cardboard over each of the other three corners of the table, lined up with the table edges. Hold everything down.",
+                    "Lay one strip of cardboard, 560 mm (22 inches) long and 100 mm (4 inches) deep, along the front edge, starting at the left side. This strip also covers the front left corner, so you do not need a separate piece there.",
+                    "Lay one of the 50 mm (2 inch) pieces of cardboard over each of the other three corners of the table, lined up with the table edges. Hold everything down.",
                 ],
                 [
                     "A small cross is drawn in each corner. On the strip along the front, a long line with short marks, and behind it a circle and a square.",
@@ -69,16 +69,19 @@ public static class MeasuringSheetExperiment
                     "Measure the circle across, and then from top to bottom.",
                     "Write both numbers down.",
                 ],
-                ["The circle should be 100 mm both ways. If one is longer, it is not round."]),
+                ["The circle should be 50 mm both ways. If one is longer, it is not round."]),
             Measure("Measure the square", "A ruler or tape measure",
                 [
                     "Measure the two corner-to-corner lines of the square, and write both numbers down.",
                 ],
-                ["Both should be 141.4 mm. If they differ, the square is leaning."]),
-        ]);
+                ["Both should be 70.7 mm. If they differ, the square is leaning."]),
+        ])
+    {
+        CanMove = false,
+    };
 
     private static ExperimentStep Measure(string title, string material, string[] setUp, string[] watchFor) => new(
-        title, material, setUp, watchFor, null, null, "Nothing is sent. Expected, centre of each cross: 10 mm (left pair) or 587 mm (right pair) from the left edge; 10 mm (front pair) or 400 mm (back pair) from the front edge. Ticks 100 mm apart, 500 mm in all. Circle 100 mm both ways. Square diagonals 141.4 mm each.");
+        title, material, setUp, watchFor, null, null, "Nothing is sent. Expected, centre of each cross: 10 mm (left pair) or 587 mm (right pair) from the left edge; 10 mm (front pair) or 400 mm (back pair) from the front edge. Ticks 100 mm apart, 500 mm in all. Circle 50 mm both ways. Square diagonals 70.7 mm each.");
 
     private static LaserJob Build(ExperimentContext context)
     {

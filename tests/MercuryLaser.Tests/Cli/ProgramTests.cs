@@ -274,7 +274,7 @@ public sealed class ProgramTests : IDisposable
 
         Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), Overrides(""), "19", null, null, _folder.Path));
 
-        string[] files = Directory.GetFiles(_folder.Path, "E19V2S*.prn");
+        string[] files = Directory.GetFiles(_folder.Path, "E19V3S*.prn");
         Assert.Equal(sending, files.Length);
         foreach (string file in files) Assert.NotEmpty(JobDecoder.Decode(File.ReadAllBytes(file)).PenSelections);
         Assert.DoesNotContain("Sending", _out.ToString());
@@ -349,7 +349,7 @@ public sealed class ProgramTests : IDisposable
         Assert.Equal(0, ExperimentCommand.Write(new LaserSettings(), limits, "1", "1", null, _folder.Path));
 
         string text = _out.ToString();
-        Assert.True(File.Exists(InFolder("E1S1.prn")));
+        Assert.True(File.Exists(InFolder("E1V2S1.prn")));
         Assert.Contains("above the limit of 0.1 in experiments.json.", text);
         Assert.Contains("above the limit of 1 in experiments.json.", text);
         Assert.True(text.IndexOf("Step 1:", StringComparison.Ordinal) < text.IndexOf("This step runs at", StringComparison.Ordinal));

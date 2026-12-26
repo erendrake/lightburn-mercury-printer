@@ -175,6 +175,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `LaserJob` | The bytes and the text report, plus the same information in pieces for the window: pen rows, placement, notes, warnings, the picture of the job, the thumbnail LightBurn saved in the file (only with the page it shows), and the pages of a multi-page file |
 | `DrawingPages` | A multi-page LightBurn file's page names, the page in the job and the page showing at the save |
 | `JobPicture`, `PictureShape` | The placed shapes in millimetres on the laser's table, for drawing what the job will do |
+| `WorkBox` | The box round a job's work, or round the whole test it is a part of (`LaserJob.WholeTest`). What is dragged on the table picture, kept on the table (`KeptOnTable`) |
 | `OriginMark` | Where the drawing's 0, 0 sits on the table and which way x and y grow, so the picture can mark that corner |
 | `TableFit` | Fits the table into a rectangle of screen pixels and maps points onto it |
 
@@ -221,10 +222,10 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `ExperimentValues` | The numbers one experiment uses: defaults plus valid overrides. `Describe()` marks the changed ones |
 | `ExperimentOverrides`, `ExperimentLimits` | Reads `experiments.json` (current folder, then beside the program): limits (power 100, speed 90 by default) and per-experiment numbers. Bad content becomes plain `Problems`, never an exception |
 | `ExperimentContext` | What a step's build gets: the settings, the values, and the stamp picture for experiment 25 |
-| `ExperimentLayout` | Where experiment work goes: 30 mm from the left, 20 mm up from the front of the bed in use |
+| `ExperimentLayout` | Where experiment work goes: 10 mm from the left, 10 mm up from the front of the bed in use, or where dad dragged it (`ExperimentContext.MoveMm`, D76) |
 | `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway. Fails closed. `SettingsBlockCheck` and `ZeroPowerCheck` are the other gates, at Send |
 | `ExperimentSendCheck`, `SendDecision`, `SendDecisionKind` | Before sending: refuse over the limits, ask about a repeat, or send |
-| `MaterialSize` | How big a piece of material a step needs, worked out from the job's picture: whole inches, measured from the front left corner of the table, with 25 mm to spare. Experiments 5, 18, 21 (step 1) and 26 give the size in their own words instead (`MaterialGivesSize`) |
+| `MaterialSize` | How big a piece of material a step needs, worked out from the job's picture: whole inches, measured from the front left corner of the table, with 15 mm to spare. Once the work was dragged, it also says where the shapes start. Experiments 5 and 18 give the size in their own words instead (`MaterialGivesSize`) |
 | `DadText` | The banned words and the check that dad's text avoids them |
 | `StepSheet`, `StepSection` | What the window shows for a step, in order: heading, sections, the send line (`SendLine`, or `SendOnlyLine` for experiment 21) and the "For Chris" line |
 | `ExperimentMenu`, `ExperimentMenuEntry` | The dropdown's entries: group headings and experiments, and which are selectable |

@@ -18,23 +18,12 @@ public sealed record MaterialTest(
     IReadOnlyList<LaserJob> Parts, double LeftMm, double TopMm, double WidthMm, double DepthMm, string Where, IReadOnlyList<string> Notes)
 {
     private const double CloseUpMarginMm = 3;
-    private const double EdgeRoomMm = 0.1;
 
     private static readonly Rgb ThisPart = new(0, 0, 0);
     private static readonly Rgb OtherParts = new(178, 190, 205);
 
-    /// <summary>
-    /// A move cut short where it would take the test over the edge of the table. It stops a hair
-    /// inside, so the center written down with two decimals still fits.
-    /// </summary>
-    public Point2 KeptOnTable(Point2 moveMm)
-    {
-        JobPicture table = Parts[0].Picture!;
-        static double Kept(double move, double start, double size, double room) =>
-            Math.Max(EdgeRoomMm - start, Math.Min(move, room - EdgeRoomMm - size - start));
-
-        return new Point2(Kept(moveMm.X, LeftMm, WidthMm, table.TableWidthMm), Kept(moveMm.Y, TopMm, DepthMm, table.TableHeightMm));
-    }
+    /// <summary>The whole test's place on the table, for dragging it.</summary>
+    public WorkBox Box => new(LeftMm, TopMm, WidthMm, DepthMm);
 
     /// <summary>The whole test on the table, with the work of one part in black and the rest in gray.</summary>
     public JobPicture Picture(int part)

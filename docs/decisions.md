@@ -1280,3 +1280,32 @@ Chris asked for a structured way to show results. They were written up by visit 
 - **A test checks the page against the catalog**, so a new experiment, version or retirement cannot be left off it.
 - **Written by hand, not asked for in the window.** D66 took the questions out, and that stands.
 Rejected: results as JSON with a page made from it. The runs are mostly sentences, and it is one more thing to build.
+
+### D75. Experiments use about half the material (Chris)
+Chris asked for smaller experiments: 5 mm where a box was 10 mm, and so on for all of them.
+- **Boxes, gaps and shapes are about half as big.** Fills lose nothing: the run-up is outside the shape.
+- **The work starts 10 mm in from the left and the front** (was 30 and 20), and the piece dad is asked for has
+  15 mm to spare (was 25). For small jobs that strip was most of the wood. The Material test window
+  uses the same corner for a new test.
+- **27 step 8 keeps boxes 20 mm wide**, and makes them 10 mm deep. Lines speed up at only 0.1 g
+  (firmware/motion.md): on 10 mm sides, speeds 90 and 10 would run at nearly the same real speed.
+- **1 and 27 outline 5 mm squares**, which top out near speed 7.5 by the same table (10 mm: 10.5). The faster outline rows
+  already did not reach their speed; now they fall a little shorter.
+- **28 keeps its line widths** (2 to 0.2 mm). Only the picture around them shrank.
+- **5 still needs all four corners and the 500 mm line.** Its circle and square are 50 mm, so a
+  ruler error counts double there.
+- **Versions went up only for experiments that had run or been sent**: 1, 4, 9, 14, 25, 26 and 28 to 2, 19 and 27 to 3.
+Not verified: no small one has run on the laser.
+
+### D76. An experiment can be dragged about on the table (dad)
+Dad asked to move an experiment's shapes as one group, to where the material is.
+- **Drag them on the table picture** in the Experiments window, as in the Material test (D72). Every step of the
+  experiment moves by the same amount. A button moves them back to the front left. Picking another
+  experiment, or closing the window, starts at the front left again.
+- **Not between steps that share a piece** (11, 21, 26, 27 steps 2 to 7, 28). They can be moved on the
+  first of those steps, until it is sent. Going back to it allows it again.
+- **5 and 18 cannot be moved**: 5 measures the whole table, 18 starts at the head.
+- **The edge of the table stops the move.** 17 also keeps its 15 mm in front, for rows that might run the wrong way.
+- **"You need" then says where the shapes start**, measured from the left and front edges, and a line says to ignore "front left".
+- D67 rules out moving LightBurn drawings because the saved file would not match. An experiment has no file.
+Not verified: no dragged experiment has run on the laser.

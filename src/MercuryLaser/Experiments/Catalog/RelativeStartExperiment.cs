@@ -7,19 +7,19 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 18: a small line job that starts where the head is, not at the table's corner.</summary>
 public static class RelativeStartExperiment
 {
-    private const double InFromHeadMm = 30;
-    private const double SquareMm = 20;
+    private const double InFromHeadMm = 15;
+    private const double SquareMm = 10;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         18, ExperimentGroup.OnlyWhenChrisAsks, "Can a job start where the head is?",
         "Relative start (JobOptions.RelativeStart): the cut-only start with PU;PR<x>,<y>; measured from wherever the head is, no machine X offset, " +
-        "no park at the end. Line work only, pen 1: a 20 mm square whose corner is 30 mm right of and 30 mm in front of the head. " +
-        "The picture shows the square 30 mm in from the home corner; the job really lands relative to the head. If the laser homes before the job, " +
-        "it lands near the back left instead, about 30 to 50 mm from the home corner on each axis, still on the table but with no wood under it " +
-        "(the wood is near the middle), so it marks the bare table there. The whole job fits within 60 x 60 mm from the start, and the cross is " +
-        "at least 60 mm in from every edge of the wood, so it lands on the wood. Answers whether a job can be placed by moving the head.",
+        "no park at the end. Line work only, pen 1: a 10 mm square whose corner is 15 mm right of and 15 mm in front of the head. " +
+        "The picture shows the square 15 mm in from the home corner; the job really lands relative to the head. If the laser homes before the job, " +
+        "it lands near the back left instead, about 15 to 25 mm from the home corner on each axis, still on the table but with no wood under it " +
+        "(the wood is near the middle), so it marks the bare table there. The whole job fits within 30 x 30 mm from the start, and the cross is " +
+        "at least 35 mm in from every edge of the wood, so it lands on the wood. Answers whether a job can be placed by moving the head.",
         true,
         [
             new ExperimentParameter("power", "Power of the square", ParameterUnit.Power, [20], 1, 100),
@@ -28,12 +28,12 @@ public static class RelativeStartExperiment
         [
             new ExperimentStep(
                 "Square next to a pencil cross",
-                "A piece of scrap wood at least 150 mm (6 inches) across, flat and held down",
+                "A piece of scrap wood at least 76 mm (3 inches) across, flat and held down",
                 [
                     ChrisAsksText.OnlyWhenAsked,
                     FillSettingsText.UntriedText,
                     "Put the wood near the middle of the table, flat and held down.",
-                    "With a pencil, draw a small cross on the wood, at least 60 mm (about 2 and a half inches) in from every edge of the wood.",
+                    "With a pencil, draw a small cross in the middle of the wood, at least 35 mm (about 1 and a half inches) in from every edge.",
                     "Use the arrow buttons on the laser's panel to move the head until the red dot is right on the cross.",
                 ],
                 [
@@ -46,8 +46,11 @@ public static class RelativeStartExperiment
                     ChrisAsksText.PanelError,
                     "If the wood smokes a lot or catches fire, press Stop on the laser and tell Chris.",
                 ],
-                "Expect the square's top-left corner 30 mm right of and 30 mm in front of the cross.") { MaterialGivesSize = true },
-        ]);
+                "Expect the square's top-left corner 15 mm right of and 15 mm in front of the cross.") { MaterialGivesSize = true },
+        ])
+    {
+        CanMove = false,
+    };
 
     private static LaserJob Build(ExperimentContext context)
     {
@@ -63,8 +66,8 @@ public static class RelativeStartExperiment
         return WriterJob.Make(context.Settings, bytes,
             [new PenSummary(1, "Square", "Line", power, speed, 1, "line 1 path(s)", null)],
             [WriterJob.Lines(1, square)],
-            "A 20 mm square outline, its corner 30 mm right of and 30 mm in front of where the head is when the job starts. " +
-            "The picture shows it 30 mm in from the home corner, where it lands if the laser goes home first.",
+            "A 10 mm square outline, its corner 15 mm right of and 15 mm in front of where the head is when the job starts. " +
+            "The picture shows it 15 mm in from the home corner, where it lands if the laser goes home first.",
             ["The job starts where the head is, so the picture is only a guide."]);
     }
 }

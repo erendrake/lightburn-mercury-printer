@@ -6,8 +6,8 @@ namespace MercuryLaser.Experiments.Catalog;
 /// <summary>Experiment 4: a row of outlined squares, power rising left to right, with and without a small fill mark first.</summary>
 public static class OutlinePowerExperiment
 {
-    private const double GapMm = 10;
-    private const double MarkMm = 5;
+    private const double GapMm = 5;
+    private const double MarkMm = 3;
     private const double MarkPower = 30;
     private const double MarkSpeed = 50;
     private static readonly Lazy<Experiment> Self = new(Create);
@@ -17,13 +17,13 @@ public static class OutlinePowerExperiment
         4, ExperimentGroup.MeasuringTheMachine, "Does each outline get its own power?",
         "Two unknowns about the line part of a job. (a) Every line-following job run so far also had fill work, which comes first; a job with only line work " +
         "uses a different start that has never run. (b) Each fill square gets its own power (16-pen grid), but lines with different settings in one job have not been compared. " +
-        "Step 1 is line work only; step 2 adds a 5 mm fill mark on an extra last pen (power 30, speed 50) so (b) is answered either way. " +
+        "Step 1 is line work only; step 2 adds a 3 mm fill mark on an extra last pen (power 30, speed 50) so (b) is answered either way. " +
         "The squares sit in the same places in both steps.",
         false,
         [
             new ExperimentParameter("powers", "Power of each outlined square, left to right", ParameterUnit.Power, [10, 25, 40, 55, 70], 1, 100, 1, 15),
             new ExperimentParameter("speed", "Speed of every outline", ParameterUnit.Speed, [10], 1, 90),
-            new ExperimentParameter("squareMm", "Size of each square", ParameterUnit.Millimetres, [20], 5, 100),
+            new ExperimentParameter("squareMm", "Size of each square", ParameterUnit.Millimetres, [10], 5, 100),
         ],
         [
             new ExperimentStep(
@@ -52,7 +52,10 @@ public static class OutlinePowerExperiment
                 context => Build(context, 2, true, "FillLines"),
                 ["If it smokes a lot or catches fire, press Stop on the laser and tell Chris."],
                 "The same squares after a fill mark, so (b) is answered even if the line-only start did not work in step 1."),
-        ]);
+        ])
+    {
+        Version = 2,
+    };
 
     private static LaserJob Build(ExperimentContext context, int step, bool withMark, string word)
     {
@@ -61,7 +64,7 @@ public static class OutlinePowerExperiment
         double size = context.Values.One("squareMm");
         double firstLeft = MarkMm + GapMm;
         double widthMm = firstLeft + powers.Count * size + (powers.Count - 1) * GapMm;
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, widthMm, size);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, size);
 
         List<PenWork> pens = [];
         for (int i = 0; i < powers.Count; i++)

@@ -11,15 +11,10 @@ namespace MercuryLaser.Experiments.Catalog;
 /// </summary>
 public static class GrayMatchExperiment
 {
-    private const double SquareMm = 10;
-    private const double RowDepthMm = 15;
-    private const double GapMm = 5;
+    private const double SquareMm = 5;
+    private const double RowDepthMm = 8;
+    private const double GapMm = 3;
     private const int MaxSquares = 8;
-
-    /// <summary>A piece that holds both rows at any number of squares: the first job alone would ask for too little.</summary>
-    private static readonly string Size = MaterialSize.Sentence(
-        ExperimentLayout.LeftMm + MaxSquares * SquareMm, ExperimentLayout.FrontMarginMm + 2 * RowDepthMm + GapMm,
-        MercuryMachine.TableXmm, MercuryMachine.TableYmm);
 
     private static readonly Lazy<Experiment> Self = new(Create);
 
@@ -40,7 +35,7 @@ public static class GrayMatchExperiment
         [
             new ExperimentStep(
                 "The front row, in shades",
-                FillSettingsText.Wood + ". " + Size,
+                FillSettingsText.Wood,
                 [
                     ChrisAsksText.OnlyWhenAsked,
                     ChrisAsksText.Restart,
@@ -49,10 +44,10 @@ public static class GrayMatchExperiment
                 ["A row of squares is filled in, side by side with no gaps, stronger toward the right.", "Leave the wood where it is and go to the next step."],
                 context => Build(context, 1),
                 [ChrisAsksText.PanelError, .. FillSettingsText.IfFire],
-                "3D mode, one pen.") { MaterialGivesSize = true },
+                "3D mode, one pen."),
             new ExperimentStep(
                 "The back row, ordinary squares",
-                "The same piece of wood, not moved. " + Size,
+                "The same piece of wood, not moved",
                 ["Leave the wood exactly where it is."],
                 [
                     "A second row of squares is filled in, behind the first.",
@@ -60,8 +55,11 @@ public static class GrayMatchExperiment
                 ],
                 context => Build(context, 2),
                 [ChrisAsksText.PanelError, .. FillSettingsText.IfFire],
-                "Ordinary fill, one pen per power.") { MaterialGivesSize = true },
-        ]);
+                "Ordinary fill, one pen per power.") { SamePiece = true },
+        ])
+    {
+        Version = 2,
+    };
 
     private static LaserJob Build(ExperimentContext context, int step)
     {
@@ -73,7 +71,7 @@ public static class GrayMatchExperiment
         double widthMm = plain.Count * SquareMm;
 
         // Both steps place the whole test, so the two rows line up whatever the numbers are.
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, widthMm, 2 * RowDepthMm + GapMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, widthMm, 2 * RowDepthMm + GapMm);
         WriterJob.CheckOnBed(settings, corner.X, corner.Y, corner.X + widthMm, corner.Y + 2 * RowDepthMm + GapMm);
         double topMm = step == 2 ? corner.Y : corner.Y + RowDepthMm + GapMm;
         int left = WriterJob.Px(corner.X, dpi), top = WriterJob.Px(topMm, dpi);
@@ -102,6 +100,9 @@ public static class GrayMatchExperiment
             : plain.Select((p, i) => new PenSummary(i + 1, $"Square {i + 1}", "Fill", p.PowerPercent, speed, 1, $"engrave {SquareMm:0.#} x {RowDepthMm:0.#} mm", null)).ToList();
         return WriterJob.Make(settings, bytes, summaries, shapes,
             $"Row of {plain.Count} squares, top-left corner at {corner.X:0.#}, {topMm:0.#} mm from the laser's home corner. {dpi} DPI.",
-            step == 1 ? ["This job is in 3D mode."] : []);
+            step == 1 ? ["This job is in 3D mode."] : []) with
+        {
+            WholeTest = new WorkBox(corner.X, corner.Y, widthMm, 2 * RowDepthMm + GapMm),
+        };
     }
 }

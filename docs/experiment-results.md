@@ -8,34 +8,34 @@ What the laser did, one experiment at a time. What each experiment is for is in
 
 | # | Experiment | Version | State | What we know |
 |---|---|---|---|---|
-| 1 | Find settings for a new material | 1 | Sent, no result | Sent 2026-12-19. Ask dad |
+| 1 | Find settings for a new material | 2 | Sent, no result | Sent 2026-12-19. Ask dad |
 | 2 | The faintest mark | 1 | No run on record | |
 | 3 | The laser at power 0 | Retired | Answered | Power 0 still burns |
-| 4 | Does each outline get its own power? | 1 | Answered | Yes. A job with only lines runs too |
+| 4 | Does each outline get its own power? | 2 | Answered | Yes. A job with only lines runs too |
 | 5 | Measuring sheet: edges, distance, round and square | 1 | No run on record | |
 | 6 | Does going over it again burn deeper? | 1 | No run on record | |
 | 7 | Does the air turn on? | 1 | No run on record | |
 | 8 | How fine can it engrave? | 1 | No run on record | |
-| 9 | Cutting through | 1 | Partly answered | Power 100 cuts 3 mm Baltic birch in one pass at speed 3 and below. The fastest speed that cuts is not found |
+| 9 | Cutting through | 2 | Partly answered | Power 100 cuts 3 mm Baltic birch in one pass at speed 3 and below. The fastest speed that cuts is not found |
 | 10 | How wide is the cut? | 1 | No run on record | |
 | 11 | Same spot twice | 1 | No run on record | |
 | 12 | Corners | 1 | No run on record | |
 | 13 | Both ways or one way | 1 | No run on record | |
-| 14 | Filling with lines at an angle | 1 | Sent, no result | Sent twice, 2026-12-19. Ask dad |
+| 14 | Filling with lines at an angle | 2 | Sent, no result | Sent twice, 2026-12-19. Ask dad |
 | 15 | Less room before each row | 1 | No run on record | |
 | 16 | Rows spaced apart | 1 | No run on record | |
 | 17 | Filling the other way | 1 | No run on record | |
 | 18 | Can a job start where the head is? | 1 | No run on record | |
-| 19 | Can a setting change partway through a job? | 2 | Answered | Yes after one square. Not safe in a bigger job: see 27 |
+| 19 | Can a setting change partway through a job? | 3 | Answered | Yes after one square. Not safe in a bigger job: see 27 |
 | 20 | A 17th setting | Retired | Answered | There is no usable 17th setting, and trying one spoils the jobs after it |
 | 21 | Does the laser keep jobs in its memory? | 1 | No run on record | |
 | 22 | Does the laser know shapes? | 1 | No run on record | |
 | 23 | Gray ramp | Retired | Answered | 3D mode works. What a level is worth moved to 26 |
 | 24 | A very large job | Retired | No run on record | Retired before it ran: it needed power 0 to be off |
-| 25 | Stamp test | 1 | Sent, no result | Step 1 sent 2026-12-19. Ask dad. Step 2 has no run on record |
-| 26 | Matching shades to ordinary squares | 1 | Partly answered | A level is likely a power of its own. Whether ordinary fills burn darker is open |
-| 27 | Material test: every speed and power | 2 | Partly answered | Fills: a good chart for 3 mm birch. Outlines: power works, speed came out backwards |
-| 28 | The same picture as shades and as dots | 1 | Partly answered | Both work. One run jumped 72 mm sideways, cause unknown |
+| 25 | Stamp test | 2 | Sent, no result | Step 1 sent 2026-12-19. Ask dad. Step 2 has no run on record |
+| 26 | Matching shades to ordinary squares | 2 | Partly answered | A level is likely a power of its own. Whether ordinary fills burn darker is open |
+| 27 | Material test: every speed and power | 3 | Partly answered | Fills: a good chart for 3 mm birch. Outlines: power works, speed came out backwards |
+| 28 | The same picture as shades and as dots | 2 | Partly answered | Both work. One run jumped 72 mm sideways, cause unknown |
 | 29 | How far ahead does the laser read? | 1 | No run on record | |
 
 ## How to read and add to this page
@@ -80,7 +80,8 @@ from this:
     Measurements and notes go under the table.
 
 Dates are the day it ran. "Reported" means only the day we heard is known. Numbers are the
-experiment's defaults unless the setup says otherwise. Darkness is measured from phone photos, so
+experiment's defaults unless the setup says otherwise. The version at a glance is the one in the code now;
+the runs name the version that ran. Every run so far was at the bigger sizes from before D75. Darkness is measured from phone photos, so
 compare it only within one photo. `ExperimentResultsPageTests` checks that this page and the
 experiments in the code agree.
 
@@ -262,12 +263,12 @@ right: each square has the speed and power on its label.
   The fills had the same order and came out the right way round, though on another piece of wood.
 - Chris does not think anyone changed the speed on the panel, but is not sure.
 
-To settle it: step 8, slow lines, not run yet. One job on its own piece, 20 mm squares, powers 40 and 100,
+To settle it: step 8, slow lines, not run yet. One job on its own piece, boxes 20 mm wide and 10 mm deep (version 3), powers 40 and 100,
 speeds 90, 10, 5, 3, 1, 10, 90 from front to back. Photograph the panel first.
 
 Power 100 at speed 3 should drop out, as in 9; if not, something else changed. Both speed 90 rows
 darker than the 10 rows: it is speed. Only the front one: it is the place. Both lighter: speed works on
-20 mm sides.
+20 mm sides. Judge the front and back lines.
 
 **Outlines, version 1: what went wrong.** The settings went out 16 at a time. In each set the first 6
 squares fit their own settings, and from the 7th on they fit the next set's. A change after square 6 fits the

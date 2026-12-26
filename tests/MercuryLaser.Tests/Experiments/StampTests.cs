@@ -154,7 +154,7 @@ public class StampTests
         DecodedJob decoded = JobDecoder.Decode(job.Bytes);
         MonoBitmap artwork = StampArtwork.Default(Dpi);
 
-        Assert.Equal("E25S1Plain", decoded.Name);
+        Assert.Equal("E25V2S1Plain", decoded.Name);
         Assert.Contains("ESC%A", decoded.Commands);
         Assert.DoesNotContain("ESC%D", decoded.Commands);
         Assert.NotEmpty(decoded.Rows);
@@ -168,8 +168,8 @@ public class StampTests
         (int left, int top, int right, int bottom) = decoded.EngravedBounds(1);
         Assert.Equal(artwork.Width, right - left + 1);
         Assert.Equal(artwork.Height, bottom - top + 1);
-        Assert.InRange(Mm(left - MercuryMachine.XOffset(Dpi)), 29.9, 30.1);
-        Assert.InRange(Mm(bottom + 1), 389.9, 390.1);
+        Assert.InRange(Mm(left - MercuryMachine.XOffset(Dpi)), 9.9, 10.1);
+        Assert.InRange(Mm(bottom + 1), 399.9, 400.1);
         int expected = 0;
         for (int y = 0; y < artwork.Height; y++)
         {
@@ -189,7 +189,7 @@ public class StampTests
         DecodedJob decoded = JobDecoder.Decode(job.Bytes);
         MonoBitmap artwork = StampArtwork.Default(Dpi);
 
-        Assert.Equal("E25S2Slope", decoded.Name);
+        Assert.Equal("E25V2S2Slope", decoded.Name);
         Assert.Contains("ESC%D", decoded.Commands);
         Assert.DoesNotContain("ESC%A", decoded.Commands);
         Assert.All(decoded.Rows, row => Assert.True(row.Gray));
@@ -243,15 +243,15 @@ public class StampTests
     }
 
     [Fact]
-    public void The_default_artwork_is_a_T_in_an_oval_about_60_by_47_mm()
+    public void The_default_artwork_is_a_T_in_an_oval_about_33_by_26_mm()
     {
         MonoBitmap artwork = StampArtwork.Default(Dpi);
-        Assert.InRange(Mm(artwork.Width), 55, 65);
-        Assert.InRange(Mm(artwork.Height), 40, 50);
+        Assert.InRange(Mm(artwork.Width), 31, 35);
+        Assert.InRange(Mm(artwork.Height), 24, 28);
 
         // The middle of the T's bar stands; just under the bar, beside the stem, does not.
         int cx = artwork.Width / 2, cy = artwork.Height / 2;
-        int capPx = (int)Math.Round(15 * Dpi / 25.4);
+        int capPx = (int)Math.Round(StampArtwork.CapHeightMm * Dpi / 25.4);
         Assert.True(artwork[cx, cy - capPx / 2 + 2]);
         Assert.True(artwork[cx, cy]);
         Assert.False(artwork[cx - (int)Math.Round(6 * Dpi / 25.4), cy]);
@@ -260,8 +260,8 @@ public class StampTests
         Assert.False(artwork[0, 0]);
         Assert.False(artwork[cx, 0]);
         Assert.False(artwork[0, cy]);
-        // The ring crosses the middle row on both sides: 5 mm of border, then 3 mm of ring.
-        int margin = (int)Math.Round(5 * Dpi / 25.4), ring = (int)Math.Round(3 * Dpi / 25.4);
+        // The ring crosses the middle row on both sides: the border, then the ring.
+        int margin = (int)Math.Round(StampArtwork.DefaultMarginMm * Dpi / 25.4), ring = (int)Math.Round(StampArtwork.DefaultRingMm * Dpi / 25.4);
         Assert.True(artwork[margin + ring / 2, cy]);
         Assert.True(artwork[artwork.Width - 1 - margin - ring / 2, cy]);
         Assert.False(artwork[margin + ring + 3, cy]);
@@ -388,7 +388,7 @@ public class StampTests
         Assert.Equal(["power", "speed", "marginMm", "ringMm"], e.Parameters.Select(p => p.Name));
         Assert.Equal([50.0], e.Parameters[0].Default);
         Assert.Equal([20.0], e.Parameters[1].Default);
-        Assert.Equal([5.0], e.Parameters[2].Default);
-        Assert.Equal([3.0], e.Parameters[3].Default);
+        Assert.Equal([3.0], e.Parameters[2].Default);
+        Assert.Equal([1.5], e.Parameters[3].Default);
     }
 }

@@ -20,12 +20,8 @@ public static class MemoryExperiment
     /// </summary>
     public const string HeldJobs = "If you stop before the last step, the jobs you sent stay in the laser. Tell Chris, who will say how to clear them.";
 
-    private const double ShapeMm = 20;
-    private const double GapMm = 10;
-
-    // The cross goes on the same cardboard, to the right of the square, so step 1 asks for a piece that holds both.
-    private static readonly string CardboardForBoth = ChrisAsksText.Cardboard + ". " + MaterialSize.Sentence(
-        ExperimentLayout.LeftMm + 2 * ShapeMm + GapMm, ExperimentLayout.FrontMarginMm + ShapeMm, MercuryMachine.TableXmm, MercuryMachine.TableYmm);
+    private const double ShapeMm = 10;
+    private const double GapMm = 5;
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
@@ -44,7 +40,7 @@ public static class MemoryExperiment
         [
             new ExperimentStep(
                 "Send a square, do not start it",
-                CardboardForBoth,
+                ChrisAsksText.Cardboard,
                 [
                     ChrisAsksText.OnlyWhenAsked,
                     FillSettingsText.UntriedText,
@@ -55,7 +51,7 @@ public static class MemoryExperiment
                     "Look at the laser's panel and write down exactly what it shows, letter by letter.",
                 ],
                 context => Build(context, cross: false),
-                [ChrisAsksText.PanelError, HeldJobs]) { StartAfterSending = false, MaterialGivesSize = true },
+                [ChrisAsksText.PanelError, HeldJobs]) { StartAfterSending = false },
             new ExperimentStep(
                 "Send a cross, do not start it",
                 "The same cardboard, still in place",
@@ -67,7 +63,7 @@ public static class MemoryExperiment
                     "Look at the laser's panel and write down exactly what it shows, letter by letter.",
                 ],
                 context => Build(context, cross: true),
-                [ChrisAsksText.PanelError, HeldJobs]) { StartAfterSending = false },
+                [ChrisAsksText.PanelError, HeldJobs]) { StartAfterSending = false, SamePiece = true },
             new ExperimentStep(
                 "Read the jobs on the panel",
                 "Paper and a pencil",
@@ -106,7 +102,7 @@ public static class MemoryExperiment
         double power = context.Values.One("power"), speed = context.Values.One("speed");
 
         // Both jobs share one layout: the square on the left, the cross to its right.
-        Point2 corner = ExperimentLayout.FrontLeftMm(settings, 2 * ShapeMm + GapMm, ShapeMm);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, 2 * ShapeMm + GapMm, ShapeMm);
         double crossLeft = corner.X + ShapeMm + GapMm;
         WriterJob.CheckOnBed(settings, corner.X, corner.Y, crossLeft + ShapeMm, corner.Y + ShapeMm);
 
@@ -123,11 +119,15 @@ public static class MemoryExperiment
         double rightMm = cross ? crossLeft + ShapeMm : corner.X + ShapeMm;
         byte[] bytes = writer.Finish(WriterJob.ParkX(settings, rightMm, dpi));
 
-        string what = cross ? "A 20 mm cross" : "A 20 mm square outline";
+        string what = cross ? "A 10 mm cross" : "A 10 mm square outline";
         return WriterJob.Make(settings, bytes,
             [new PenSummary(1, cross ? "Cross" : "Square", "Line", power, speed, 1, $"line {paths.Count} path(s)", null)],
             [WriterJob.Lines(1, [.. paths])],
-            $"{what}, near the front left of the table.",
-            []);
+            $"{what}, its half of the test starting {corner.X:0.#}, {corner.Y:0.#} mm from the laser's home corner.",
+            []) with
+        {
+            // The cross goes on the same cardboard, to the right of the square, so both steps ask for a piece that holds both.
+            WholeTest = new WorkBox(corner.X, corner.Y, 2 * ShapeMm + GapMm, ShapeMm),
+        };
     }
 }

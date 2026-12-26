@@ -46,7 +46,7 @@ public class ReadAheadExperimentTests
             Assert.Equal(cuts[0].From, cuts[3].To);
             Assert.Equal(cuts[4].From, cuts[7].To);
             Assert.Equal(cuts[0].From.Y, cuts[4].From.Y);
-            Assert.InRange(cuts[4].From.X - cuts[0].From.X, 393, 395);  // 20 mm
+            Assert.InRange(cuts[4].From.X - cuts[0].From.X, 196, 198);  // 10 mm
         }
     }
 
@@ -65,7 +65,7 @@ public class ReadAheadExperimentTests
         DecodedJob job = JobDecoder.Decode(Build(("moves", [51, 25, 0])));
         List<int> lefts = Enumerable.Range(1, 3).Select(pen => job.CutsFor(pen).First().From.X).ToList();
         Assert.Single(lefts.Distinct());
-        Assert.All(Enumerable.Range(1, 3), pen => Assert.InRange(job.CutsFor(pen).ElementAt(4).From.X - lefts[0], 393, 395));
+        Assert.All(Enumerable.Range(1, 3), pen => Assert.InRange(job.CutsFor(pen).ElementAt(4).From.X - lefts[0], 196, 198));
     }
 
     [Fact]

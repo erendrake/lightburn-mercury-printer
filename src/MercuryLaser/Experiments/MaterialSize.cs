@@ -13,21 +13,35 @@ namespace MercuryLaser.Experiments;
 public static class MaterialSize
 {
     /// <summary>Material left over past the work, at the right and at the back: room to hold it down and to pencil a number on it.</summary>
-    public const double SpareMm = 25;
+    public const double SpareMm = 15;
 
     /// <summary>
     /// The size sentence for a step's job. Null when the step's own words give the size
     /// (<see cref="ExperimentStep.MaterialGivesSize"/>) or the job has no picture to measure.
     /// </summary>
-    public static string? For(ExperimentStep step, LaserJob job)
+    /// <param name="step">The step.</param>
+    /// <param name="job">Its job.</param>
+    /// <param name="moved">True when dad dragged the work away from the front left: the piece then goes under the work, not in the corner.</param>
+    public static string? For(ExperimentStep step, LaserJob job, bool moved = false)
     {
         if (step.MaterialGivesSize || job.Picture is not JobPicture picture) return null;
-        if (job.TestBackRightMm is Point2 corner)
-            return Sentence(corner.X, picture.TableHeightMm - corner.Y, picture.TableWidthMm, picture.TableHeightMm);
-        List<Point2> points = picture.Shapes.SelectMany(shape => shape.Outlines).SelectMany(outline => outline).ToList();
-        if (points.Count == 0) return null;
-        return Sentence(points.Max(p => p.X), picture.TableHeightMm - points.Min(p => p.Y), picture.TableWidthMm, picture.TableHeightMm);
+        if (WorkBox.Of(job) is not WorkBox work) return null;
+        return moved
+            ? MovedSentence(work, picture.TableWidthMm, picture.TableHeightMm) + (step.SamePiece ? "" : " Lay the material under them, with some to spare on every side.")
+            : Sentence(work.RightMm, picture.TableHeightMm - work.TopMm, picture.TableWidthMm, picture.TableHeightMm);
     }
+
+    /// <summary>The sentences for work dad dragged somewhere else: a piece with room to spare all round, and where the shapes start.</summary>
+    private static string MovedSentence(WorkBox work, double tableWidthMm, double tableDepthMm)
+    {
+        string width = Side(work.WidthMm + ExperimentLayout.LeftMm, tableWidthMm, "wide");
+        string depth = Side(work.DepthMm + ExperimentLayout.FrontMarginMm, tableDepthMm, "deep");
+        return $"It must be at least {width} and {depth}. The shapes start {Distance(work.LeftMm)} from the left edge of the table " +
+               $"and {Distance(tableDepthMm - work.BottomMm)} from the front edge.";
+    }
+
+    private static string Distance(double mm) =>
+        string.Create(CultureInfo.InvariantCulture, $"{mm / Length.MillimetresPerInch:0.0} inches ({mm:0} mm)");
 
     /// <summary>The sentence for work that reaches this far from the front left corner, on a table this big.</summary>
     /// <param name="rightMm">How far the work reaches from the left edge.</param>

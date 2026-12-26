@@ -23,6 +23,10 @@ Every open thread, in one place. If it is not here, nobody is tracking it.
 
 ## At the laser
 
+- **Smaller experiments (D75).** Watch the first one: does wood lined up with the corner still catch
+  work that starts 10 mm in, and are 5 mm squares big enough for dad to judge?
+- **Dragged experiments (D76).** Drag one to the middle of the table and measure where it burns.
+
 In this order. What each experiment answers is in [testing.md](testing.md#experiments-d62).
 
 - **Big send.** One of dad's jobs over 1 MB sends and runs. First real check of PR #19.

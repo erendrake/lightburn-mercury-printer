@@ -12,15 +12,15 @@ public static class CornersExperiment
     /// </summary>
     public const string PanelRampSteps = "On the laser's panel: (Chris will tell you the menu steps)";
 
-    private const double StarMm = 60;
-    private const double GapMm = 15;
+    private const double StarMm = 28;
+    private const double GapMm = 5;
     private const double InnerRatio = 0.381966;
     private static readonly Lazy<Experiment> Self = new(Create);
 
     /// <summary>Builds the experiment.</summary>
     public static Experiment Create() => new(
         12, ExperimentGroup.MeasuringTheMachine, "Corners",
-        "A five-point star 60 mm across (pen 1, 10 points) and beside it the same star with every edge split into 1 mm pieces (pen 2). Line work only. " +
+        "A five-point star 28 mm across (pen 1, 10 points) and beside it the same star with every edge split into 1 mm pieces (pen 2). Line work only. " +
         "Step 1 runs with the panel power ramp off, step 2 with it on. Chris must fill in the menu path before dad runs it: " +
         "the placeholder in the setup is CornersExperiment.PanelRampSteps, one edit. Compare dark dots at the corners and how round they are.",
         false,
@@ -59,7 +59,7 @@ public static class CornersExperiment
         double radius = StarMm / 2;
         double halfWidth = radius * Math.Sin(72 * Math.PI / 180);
         double height = radius * (1 + Math.Cos(36 * Math.PI / 180));
-        Point2 corner = ExperimentLayout.FrontLeftMm(context.Settings, 4 * halfWidth + GapMm, height);
+        Point2 corner = ExperimentLayout.FrontLeftMm(context, 4 * halfWidth + GapMm, height);
 
         List<(double X, double Y)> points = [];
         for (int k = 0; k < 10; k++)

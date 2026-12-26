@@ -91,12 +91,12 @@ public class EverydayExperimentsTests
     }
 
     [Fact]
-    public void Experiment_2_squares_are_10_mm()
+    public void Experiment_2_squares_are_5_mm()
     {
         DecodedJob job = JobDecoder.Decode(BuildStep(FaintestMarkExperiment.Create(), 0).Bytes);
         (int left, int top, int right, int bottom) = job.EngravedBounds(1);
-        Assert.InRange(right - left + 1, 196, 199);
-        Assert.InRange(bottom - top + 1, 196, 199);
+        Assert.InRange(right - left + 1, 97, 100);
+        Assert.InRange(bottom - top + 1, 97, 100);
     }
 
     [Theory]
@@ -120,8 +120,8 @@ public class EverydayExperimentsTests
 
     private static void AssertBox(double left, double bottom, double right, double top)
     {
-        Assert.InRange(left, 29, 31);
-        Assert.InRange(bottom, 389, 391);
+        Assert.InRange(left, 9, 11);
+        Assert.InRange(bottom, 399, 401);
         Assert.InRange(right, left, 597);
         Assert.InRange(top, 0, bottom);
     }
