@@ -30,6 +30,10 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
 - **Big send.** One of dad's jobs over 1 MB sends and runs. First real check of PR #19.
 - **27 version 2, steps 2 to 7.** Outline chart on 3 mm Baltic birch. Also shows whether six
   jobs line up on one piece, which "Split into parts" depends on.
+- **Material test window.** Run the quick cut test and the quick engrave test (D72), then type a good
+  square's numbers into LightBurn and see that it burns the same.
+- **29, read-ahead.** On cardboard, after a restart. If it gives a number, the Material test's outlines can
+  be one job in place of up to 7 (D73).
 - **26 again.** Clean piece, not turned between the steps. Do ordinary fills burn darker than
   3D shades? It matters because a Grayscale picture puts every fill in that job in 3D mode.
 - **9, cutting through.** With Chris there. Needs "Fire wording".
@@ -63,9 +67,6 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
 
 - **Share settings between layers.** Layers with the same speed and power, as sent, use one
   of the 16 settings. Agreed in principle, waiting for a yes to build.
-- **Material test, Chris's version.** 5 mm boxes, filled and outlined, all text as vector,
-  drawn front to back. Open question: true outlines (7 Starts) or raster frames (1 Start, but no
-  guide for Line layers).
 - **See the window.** One sitting on Windows, nothing sent: origin mark, bed size, Page list,
   progress bar, power 0 message, light mode, Experiments. Checklists are in testing.md.
 - **Process sheet.** One page to keep by the laser, and a LightBurn template file for dad.
@@ -88,6 +89,6 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
 ## Decided no
 
 - **Moving the job in Laser Send.** The saved file would no longer match the burn (D67).
-- **3D mode to get past 16 settings.** Fills may burn differently, and it does nothing for lines.
-- **Changing settings partway through a job.** The laser mixes them up (D67).
+- **3D mode to get past 16 settings in LightBurn files.** (The Material test does use it, D72.) Fills may burn differently, and it does nothing for lines.
+- **Changing settings partway through a job.** The laser mixes them up (D67). Experiment 29 may reopen it (D73).
 - **Questions in the Experiments window.** Chris took them back out, 2026-12-21.

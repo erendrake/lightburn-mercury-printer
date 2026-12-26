@@ -15,6 +15,9 @@ public sealed record AppPaths(string Folder)
     /// <summary>What was set on the Settings page, and LightBurn's permission (<see cref="LocalState"/>).</summary>
     public string StateFile => Path.Combine(Folder, "state.json");
 
+    /// <summary>The material tests saved as presets, and the last one used.</summary>
+    public string MaterialTestsFile => Path.Combine(Folder, "material-tests.json");
+
     /// <summary>The send log and the last few jobs.</summary>
     public string SentFolder => Path.Combine(Folder, "sent");
 

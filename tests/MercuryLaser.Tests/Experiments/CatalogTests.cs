@@ -107,15 +107,15 @@ public class CatalogTests
     public void Every_job_uses_at_most_16_settings()
     {
         // The header always holds exactly 16 pairs (unused ones are padded), so a count at or below 16
-        // proves nothing. What this guards: no experiment adds extra header pairs, only 19
-        // redefines pens mid-job, always 16 at a time, and no job selects more than 16 distinct pens.
+        // proves nothing. What this guards: no experiment adds extra header pairs, only 19 and 29
+        // redefine pens mid-job, always 16 at a time, and no job selects more than 16 distinct pens.
         foreach ((Experiment experiment, int stepNumber, ExperimentStep step) in SendingSteps())
         {
             DecodedJob decoded = JobDecoder.Decode(Build(experiment, step).Bytes);
             string who = $"Experiment {experiment.Number} step {stepNumber}";
             Assert.True(decoded.Pens.Count == 16, $"{who} has {decoded.Pens.Count} header settings, not 16.");
             Assert.All(decoded.Redefinitions, sent => Assert.Equal(16, sent.Count));
-            if (experiment.Number != 19) Assert.True(decoded.Redefinitions.Count == 0, $"{who} redefines settings during the job.");
+            if (experiment.Number is not (19 or 29)) Assert.True(decoded.Redefinitions.Count == 0, $"{who} redefines settings during the job.");
             Assert.True(decoded.PenSelections.Distinct().Count() <= 16, $"{who} selects more than 16 distinct pens.");
         }
     }

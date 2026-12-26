@@ -64,11 +64,12 @@ Keep each item to a line or two and link to the details.
       Workflow/                  DrawingConverter (entry point), and what the window decides: SendGate, SendApprover, FollowPlan (D64)
       Sending/                   SendRunner (every send goes through it), JobSender, LprClient, RawTcpClient
       Calibration/               TestPattern
+      MaterialTests/             the Material test window's grid of squares, its parts and presets (D72)
       Experiments/               the guided experiments (D62): catalog, overrides, limit check, stamp
       Configuration/             LaserSettings and its parts
       Release/                   AppVersion, ReleaseInfo (two values that must never change, D63)
     src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send, experiment
-    src/LaserSend/               Windows Forms window for dad, and its Experiments window. UpdateCheck updates it (Velopack)
+    src/LaserSend/               Windows Forms window for dad, and its Material test and Experiments windows. UpdateCheck updates it (Velopack)
     tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
@@ -227,7 +228,7 @@ by Layer is on), and an outline cut before another layer's lines inside it is
 flagged; not run on the laser.
 The rules for sending and following live in the library (D64), not in the window; the
 window with them has been compiled, not run. An Experiments window (D62) opens from the
-main window: 24 guided experiments for dad (1 to 28; 3, 20, 23 and 24 are retired), numbers changeable from
+main window: 25 guided experiments for dad (1 to 29; 3, 20, 23 and 24 are retired), numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
 each job before it is sent. Experiments ran on 2026-12-19 and 2026-12-21
 (testing.md, "Results"): settings must go out in full sets of 16 or later jobs are
@@ -240,4 +241,6 @@ builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
 choice and everything after it. Not done yet: the window has not been seen with
 the origin mark, the bed size or the Page list, no cut from a file dad's LightBurn saved is on record (several were sent, docs/testing.md),
-a LightBurn text object has not been tried, and 27 version 2's outlines have not run. See `docs/testing.md`.
+a LightBurn text object has not been tried, and 27 version 2's outlines have not run. A Material test window like
+LightBurn's (D72) burns a grid of speeds and powers, in parts of 16 settings; opened on
+Windows, not run on the laser. See `docs/testing.md`.
