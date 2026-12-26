@@ -75,7 +75,7 @@ there, in its layout; a test checks it against the catalog.
     src/LaserSend/               Windows Forms window for dad, and its Material test and Experiments windows. UpdateCheck updates it (Velopack)
     src/MercuryLaser.Sim/        the simulated laser, no window: print server, job reader, motion, panel, burn marks (D68)
     src/LaserSim/                its window, for Chris. Not released to dad
-    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder; Golden/ the 46 saved jobs
+    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder; Golden/ the 48 saved jobs
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
     assets/                      the icon as one PNG per size
@@ -160,6 +160,8 @@ Other conventions:
    "FullyQualifiedName~Golden"`, review the diff of the `expected.txt` files, and
    commit them with the change. Never regenerate just to make a failure go away.
    A new feature or bug fix gets its own case folder (see the README there).
+   `LightBurnPictureTests` compares each case LightBurn saved with LightBurn's own picture in the file:
+   if that fails, the reader is wrong. Never delete the picture to make it pass.
 4. For anything that changes what a drawing turns into, also look at it:
    `python tools/render_job.py file.prn file.png` (needs Pillow). The summary
    must say `bad 0`.

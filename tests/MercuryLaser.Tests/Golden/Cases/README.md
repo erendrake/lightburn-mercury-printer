@@ -39,6 +39,13 @@ When the drawing itself changed, also look at it:
 `python tools/render_job.py tests/MercuryLaser.Tests/Golden/Cases/<name>/expected.prn out.png`
 must say `bad 0` and show the right picture.
 
+## Checked against LightBurn's own picture
+
+LightBurn puts a small picture of the drawing in every file it saves. `LightBurnPictureTests` finds
+every case that has one and checks that our outlines lie on it, within 2 pixels of 256. That is the only
+test here that can show we misread the format, so for a hand-made drawing: open it in LightBurn, save it
+over the original, and run the tests. If the picture test fails, the reader is wrong, not the file.
+
 ## Adding a case
 
 1. Make a folder with a short name that says what it checks, and put one
@@ -56,6 +63,29 @@ first drawing), `real-simple-shale` (five layers, back-left origin),
 
 `bezier-path` was made by hand, then opened and saved in LightBurn 2.2.02. Its curve
 handles have no `y` part, and the thumbnail inside the file is LightBurn's own drawing of it.
+
+`curve-forms` and `odd-curve-forms` are sheets of curves and paths, each written in a different way:
+the first in ways LightBurn might, the second in ways it probably does not.
+**Until LightBurn has saved them, their expected jobs are only our reading.**
+
+`curve-forms`, as seen on screen:
+
+| Row | Column 1 | Column 2 | Column 3 | Column 4 | Column 5 |
+|---|---|---|---|---|---|
+| 1 | full handles, S shape | leaving handle with no y | arriving handle with no y | both handles with no y | handle on its own point |
+| 2 | curve that loops | curve with a sharp point | one point, closed on itself | circle of four curves | lines and curves, closed |
+| 3 | two outlines in one path | figure eight through one point | open line, handles stored but unused | closed line, handles stored but unused | turned 30 degrees |
+| 4 | mirrored | stretched | skewed | turned inside a turned group | points shared with the next shape |
+| 5 | copy: no points of its own, mirrored | rounded rectangle, turned | rectangle with a negative corner radius | ellipse, turned | points and handles below zero |
+
+`odd-curve-forms`:
+
+| Row | Column 1 | Column 2 | Column 3 | Column 4 |
+|---|---|---|---|---|
+| 1 | bare handles on both ends of a curve | curve with no handles stored | only the leaving handle stored | only the arriving handle stored |
+| 2 | handle with no x | zeros written out | arriving handle written first | exponents and a plus sign |
+| 3 | segments out of order | segment stored backwards | spaces between segments | segment to a point that is not there |
+| 4 | the same point twice | corner radius too big | closed line of two points | polygon |
 
 The rest are small hand-made files, one feature each: basic cuts and fills,
 resolution from the line interval, layer order, passes, curves, rotated groups,
