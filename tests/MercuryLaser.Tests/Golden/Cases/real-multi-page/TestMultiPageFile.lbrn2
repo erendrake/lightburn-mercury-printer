@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightBurnProject AppVersion="2.2.02" DeviceName="Murcury" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="True" AskForSendName="True" CurrentPage="1" Page0Name="Page 1">
+    <Thumbnail Source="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"/>
+    <VariableText>
+        <Start Value="0"/>
+        <End Value="999"/>
+        <Current Value="0"/>
+        <Increment Value="1"/>
+        <AutoAdvance Value="0"/>
+    </VariableText>
+    <UIPrefs>
+        <Optimize_ByLayer Value="0"/>
+        <Optimize_ByGroup Value="-1"/>
+        <Optimize_ByPriority Value="1"/>
+        <Optimize_WhichDirection Value="0"/>
+        <Optimize_InnerToOuter Value="1"/>
+        <Optimize_ByDirection Value="0"/>
+        <Optimize_ReduceTravel Value="1"/>
+        <Optimize_HideBacklash Value="0"/>
+        <Optimize_ReduceDirChanges Value="0"/>
+        <Optimize_ChooseCorners Value="0"/>
+        <Optimize_AllowReverse Value="1"/>
+        <Optimize_RemoveOverlaps Value="0"/>
+        <Optimize_OptimalEntryPoint Value="0"/>
+        <Optimize_OverlapDist Value="0.025"/>
+    </UIPrefs>
+    <CutSetting type="Cut">
+        <index Value="0"/>
+        <name Value="C00"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <fgPathAlgorithm Value="CutGantry"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="2"/>
+        <name Value="C02"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <fgPathAlgorithm Value="CutGantry"/>
+        <priority Value="1"/>
+    </CutSetting>
+    <CutSetting type="Scan">
+        <index Value="3"/>
+        <name Value="C03"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <fgPathAlgorithm Value="CutGantry"/>
+        <priority Value="2"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="4"/>
+        <name Value="C04"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <fgPathAlgorithm Value="CutGantry"/>
+        <priority Value="3"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="17"/>
+        <name Value="C17"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <fgPathAlgorithm Value="CutGantry"/>
+        <priority Value="4"/>
+    </CutSetting>
+    <Shape Type="Path" CutIndex="2" VertID="6" PrimID="1">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 204.85472 303.09549</XForm>
+        <VertList>V12.697354 266.70264c0x1c1x1V38.158207 266.70264c0x1c1x1V38.158207 241.26297c0x1c1x1V12.697354 241.26297c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="0" VertID="3" PrimID="1">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 204.85472 303.09549</XForm>
+        <VertList>V63.616417 266.70264c0x1c1x1V89.074623 266.70264c0x1c1x1V89.074623 241.26297c0x1c1x1V63.616417 241.26297c0x1c1x1</VertList>
+    </Shape>
+    <Shape Type="Path" CutIndex="17" VertID="7" PrimID="1">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 204.85472 303.09549</XForm>
+        <VertList>V12.7 215.81534c0x1c1x1V38.142334 215.81534c0x1c1x1V38.142334 190.373c0x1c1x1V12.7 190.373c0x1c1x1</VertList>
+    </Shape>
+    <Shape Type="Path" CutIndex="3" VertID="1" PrimID="1">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 204.85472 303.09549</XForm>
+        <VertList>V19.007666 164.93066c0x1c1x1V31.792334 164.93066c0x1c1x1V31.792334 139.48834c0x1c1x1V19.007666 139.48834c0x1c1x1</VertList>
+    </Shape>
+    <Shape Type="Path" CutIndex="3" VertID="2" PrimID="2">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 204.85472 303.09549</XForm>
+        <VertList>V58.438519 146.16377c0x1c1x1V58.438519 156.17032c0x1c1x1V54.832249 156.17032c0x1c1x1V54.832249 158.33195c0x1c1x1V64.550392 158.33195c0x1c1x1V64.550392 156.17032c0x1c1x1V60.944122 156.17032c0x1c1x1V60.944122 146.16377c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="3" VertID="4" PrimID="3">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 204.85472 303.09549</XForm>
+        <VertList>V65.992378 146.16377c0x1c1x1V65.992378 158.33195c0x1c1x1V74.861206 158.33195c0x1c1x1V74.861206 156.21265c0x1c1x1V68.453003 156.21265c0x1c1x1V68.453003 153.62767c0x1c1x1V74.308228 153.62767c0x1c1x1V74.308228 151.55069c0x1c1x1V68.453003 151.55069c0x1c1x1V68.453003 148.41273c0x1c1x1V75.157539 148.41273c0x1c1x1V75.157539 146.16377c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="3" VertID="5" PrimID="0">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 204.85472 303.09549</XForm>
+        <VertList>V76.514854 149.93938c0x1c1x76.55719c1y148.6244V78.975479 149.93938c0x79.062798c0y149.25941c1x1V79.824791 148.45508c0x80.250771c0y148.11639c1x79.359123c1y148.7514V81.777412 147.94443c0x82.499725c0y147.94443c1x80.928101c1y147.94443V83.431061 148.32806c0x83.772377c0y148.58208c1x83.050064c1y148.07407V83.984039 149.51341c0x83.984039c0y150.23572c1x83.984039c1y148.96307V80.801102 151.33638c0x1c1x82.923058c1y150.82838V80.716438 151.33638c0x80.674103c0y151.33638c1x1V80.46244 151.42105c0x79.316795c0y151.63536c1x80.547112c1y151.37871V78.001816 152.22803c0x77.575836c0y152.52437c1x78.509811c1y151.93169V77.025497 153.37367c0x76.813835c0y153.83934c1x77.237167c1y152.90536V76.684189 155.02731c0x76.684189c0y156.21266c1x76.684189c1y154.38968V77.917152 157.73929c0x78.721481c0y158.3743c1x77.110168c1y157.10429V81.396416 158.67328c0x82.838394c0y158.67328c1x79.867126c1y158.67328V84.748688 157.65463c0x85.553017c0y157.01964c1x83.941711c1y158.33197V86.021332 154.813c0x1c1x85.979004c1y156.04332V83.603043 154.813c0x83.560707c0y155.40833c1x1V82.923058 156.17032c0x82.499725c0y156.46666c1x83.346397c1y155.87399V81.182106 156.63599c0x80.504768c0y156.63599c1x81.946754c1y156.63599V79.655457 156.25499c0x79.27446c0y156.00099c1x79.994125c1y156.50899V79.105125 155.15433c0x79.105125c0y154.51668c1x79.105125c1y155.62V81.182106 153.71234c0x81.56575c0y153.62767c1x79.824791c1y154.05101V82.073746 153.50067c0x82.965401c0y153.289c1x81.862083c1y153.54301V83.984039 152.99002c0x84.322708c0y152.86304c1x83.603043c1y153.11703V84.960358 152.5667c0x85.426018c0y152.27037c1x84.661377c1y152.6937V86.063667 151.46603c0x86.317665c0y150.99771c1x85.807022c1y151.88936V86.444672 149.81239c0x86.444672c0y148.53973c1x86.444672c1y150.44739V85.129684 146.84377c0x84.280373c0y146.16377c1x86.021332c1y147.56343V81.523415 145.8251c0x79.994125c0y145.8251c1x83.0924c1y145.8251V77.917152 146.88609c0x77.025497c0y147.60576c1x78.806145c1y146.16377</VertList>
+        <PrimList>L0 1B1 2B2 3B3 4B4 5B5 6L6 7B7 8B8 9B9 10B10 11B11 12B12 13B13 14B14 15L15 16B16 17B17 18B18 19B19 20B20 21B21 22B22 23B23 24B24 25B25 26B26 27B27 28B28 29B29 0</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="3" VertID="0" PrimID="2">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 204.85472 303.09549</XForm>
+        <VertList>V90.900246 146.16377c0x1c1x1V90.900246 156.17032c0x1c1x1V87.293976 156.17032c0x1c1x1V87.293976 158.33195c0x1c1x1V97.012123 158.33195c0x1c1x1V97.012123 156.17032c0x1c1x1V93.405853 156.17032c0x1c1x1V93.405853 146.16377c0x1c1x1</VertList>
+    </Shape>
+    <Shape Type="Rect" CutIndex="4" W="15" H="15.000001" Cr="0">
+        <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 129.5 100</XForm>
+    </Shape>
+    <Shape Type="Group" SubType="Page" Name="Page 2">
+        <XForm>1 0 0 1 0 0</XForm>
+        <Children>
+            <Shape Type="Path" CutIndex="17" VertID="7" PrimID="1">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="1" PrimID="1">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="2" PrimID="2">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="4" PrimID="3">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="5" PrimID="0">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="0" PrimID="2">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Rect" CutIndex="4" W="15" H="15.000001" Cr="0">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 142.3752 122.19659</XForm>
+            </Shape>
+        </Children>
+    </Shape>
+    <Shape Type="Group" SubType="Page" Name="Page 2 (1)">
+        <XForm>1 0 0 1 0 0</XForm>
+        <Children>
+            <Shape Type="Path" CutIndex="17" VertID="7" PrimID="1">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="1" PrimID="1">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="2" PrimID="2">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="4" PrimID="3">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="5" PrimID="0">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Path" CutIndex="3" VertID="0" PrimID="2">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 217.72992 325.29208</XForm>
+            </Shape>
+            <Shape Type="Rect" CutIndex="4" W="15" H="15.000001" Cr="0">
+                <XForm>-1 -8.7422777e-08 8.7422777e-08 -1 142.3752 122.19659</XForm>
+            </Shape>
+        </Children>
+    </Shape>
+    <Shape Type="Group" SubType="Page" Name="Hi Claude, here is a 3rd page">
+        <XForm>1 0 0 1 0 0</XForm>
+        <Children>
+            <Shape Type="Ellipse" CutIndex="2" Rx="119" Ry="118.5">
+                <XForm>1 0 0 1 224 176.5</XForm>
+            </Shape>
+            <Shape Type="Ellipse" CutIndex="2" Rx="19" Ry="27">
+                <XForm>1 0 0 1 191 121</XForm>
+            </Shape>
+            <Shape Type="Ellipse" CutIndex="2" Rx="21.5" Ry="26.5">
+                <XForm>1 0 0 1 255.5 121.5</XForm>
+            </Shape>
+            <Shape Type="Ellipse" CutIndex="2" Rx="76.5" Ry="20.5">
+                <XForm>1 0 0 1 226.5 216.5</XForm>
+            </Shape>
+        </Children>
+    </Shape>
+    <Notes ShowOnLoad="0" Notes=""/>
+</LightBurnProject>

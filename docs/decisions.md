@@ -1221,6 +1221,15 @@ Chris asked on 2026-12-23 for what the laser's firmware does to be written down 
 - **GCC's code stays out of the repo.**
 Cost: where 1.42 differs from 2.28 and nobody has looked, the simulator is wrong with more confidence than before.
 
+### D71. Curves are cut in longer pieces
+Every curve used to go out in 0.15 mm pieces, rounded to pixels. By firmware 2.28 the laser looks one piece ahead, so it crawls through
+pieces that short, and at 250 DPI the rounding makes zigzags sharp enough to stop it. Curves then burn darker than straight lines.
+- **Points that matter less than 0.03 mm are dropped** before rounding (`PathSimplifier.Straighten`). Cut lines only: fills keep every point.
+- In the simulator a 50 mm circle at speed 10 goes from 3.4 times the burn of a long straight line to 1.4 at 500 DPI, and from 5.4 to 1.4 at 250.
+  At speed 3 and slower only 250 DPI changes.
+- **Not arc commands.** 2.28 turns those into the same short lines, and nobody has tried them on 1.42.
+Not verified: nothing cut this way has run on the laser. If it works, curves burn lighter than before, and settings tuned on curves may need more power.
+
 ### D72. A Material test window like LightBurn's (Chris)
 LightBurn's own Material Test Generator only drives a laser it is connected to, so it cannot be
 used here. A **Material test...** button opens one laid out the same way: rows and columns with
@@ -1263,7 +1272,16 @@ Experiment 29 asks how many it takes.
 - **The numbers are burned first**, so the laser's queue is full before the first row.
 D67 stands until it has run: nothing else changes settings partway.
 
-### D74. Experiments use about half the material (Chris)
+### D74. Experiment results have a page of their own, in one layout
+Chris asked for a structured way to show results. They were written up by visit in testing.md, so what we knew about one experiment was in several places.
+- **`experiment-results.md`**: one line per experiment with its state, then the same parts for each one that
+  has run: question, answer, what is open, a table of runs, and measurements.
+- **Lost results show too.** "Sent, no result" and "No run on record" are different states.
+- **A test checks the page against the catalog**, so a new experiment, version or retirement cannot be left off it.
+- **Written by hand, not asked for in the window.** D66 took the questions out, and that stands.
+Rejected: results as JSON with a page made from it. The runs are mostly sentences, and it is one more thing to build.
+
+### D75. Experiments use about half the material (Chris)
 Chris asked for smaller experiments: 5 mm where a box was 10 mm, and so on for all of them.
 - **Boxes, gaps and shapes are about half as big.** Fills lose nothing: the run-up is outside the shape.
 - **The work starts 10 mm in from the left and the front** (was 30 and 20), and the piece dad is asked for has
@@ -1279,7 +1297,7 @@ Chris asked for smaller experiments: 5 mm where a box was 10 mm, and so on for a
 - **Versions went up only for experiments that had run or been sent**: 1, 4, 9, 14, 25, 26 and 28 to 2, 19 and 27 to 3.
 Not verified: no small one has run on the laser.
 
-### D75. An experiment can be dragged about on the table (dad)
+### D76. An experiment can be dragged about on the table (dad)
 Dad asked to move an experiment's shapes as one group, to where the material is.
 - **Drag them on the table picture** in the Experiments window, as in the Material test (D72). Every step of the
   experiment moves by the same amount. A button moves them back to the front left. Picking another

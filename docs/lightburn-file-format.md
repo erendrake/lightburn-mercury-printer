@@ -169,7 +169,8 @@ Inside a group, the child's transform is applied first, then the group's.
 
 ### `Rect`
 
-Attributes `W`, `H`, `Cr` (corner radius). **Centered on its local origin**, so
+Attributes `W`, `H`, `Cr` (corner radius; negative scoops the corners out, with the
+circle on the corner itself, checked 2026-12-26). **Centered on its local origin**, so
 its corners are at plus and minus half the width and height. Rounded corners are
 drawn as quarter circles.
 
@@ -177,18 +178,26 @@ drawn as quarter circles.
 
 Attributes `Rx`, `Ry`. Centered on its local origin.
 
+### `Polygon`
+
+Attributes `N` (sides), `Rx`, `Ry`. Centered on its local origin. Whatever the number of
+sides, one flat side is at the high-Y end (checked 2026-12-26 with 3 to 8 sides).
+
 ### `Path`
 
 Two lists:
 
 - `<VertList>`: points. Each starts with `V`, then `x y`, then optional curve
   handles: `c0x<n>c0y<n>` is the handle leaving the point, `c1x<n>c1y<n>` the
-  handle arriving at it. A bare `c0x1` or `c1x1` (no `y` part) means "no handle
-  on this side".
+  handle arriving at it. **LightBurn leaves out every number that is 0**: `c1x55` is
+  (55, 0), `c1y40` is (0, 40), and a handle at (0, 0) is not written at all. Corners
+  carry `c0x1c1x1`, which straight lines ignore. Checked 2026-12-26 with drawings
+  saved by LightBurn 2.2.02 (golden cases `bezier-path`, `curve-forms`, `odd-curve-forms`).
 - `<PrimList>`: how the points are joined.
   - `L<a> <b>`: straight line from point a to point b.
   - `B<a> <b>`: cubic Bezier from a to b, using a's leaving handle and b's
-    arriving handle. A missing handle falls back to the point itself.
+    arriving handle. A curve from a point to itself is kept in the file but not
+    drawn by LightBurn, so we skip it with a note.
   - `LineClosed`: shorthand for a closed polygon through all points in order.
   - `LineOpen`: shorthand for an open polyline through all points in order.
 
@@ -343,7 +352,8 @@ Done in `LightBurnConverter.Convert(settings, project, name)`:
    job DPI (averaged when the picture is finer than the job), and dithered into
    dots by its layer's Image Mode. The dots go out as ordinary engraving, at the
    layer's Max Power, like a Fill (D65).
-5. Curves were already flattened by the reader at 0.15 mm steps.
+5. Curves were already flattened by the reader at 0.15 mm steps. `JobBuilder` then drops points of cut lines that
+   matter less than 0.03 mm (D71).
 6. The shared back end engraves all fills (in pen order), then makes all cuts
    (in pen order). See [architecture.md](architecture.md).
 

@@ -8,11 +8,14 @@ internal static class LbrnOutlines
     /// <summary>Longest straight piece used when flattening a curve, in millimetres.</summary>
     public const double CurveStepMm = 0.15;
 
-    /// <summary>A rectangle centred on its own origin, as LightBurn stores it, with optional rounded corners.</summary>
+    /// <summary>
+    /// A rectangle centred on its own origin, as LightBurn stores it. A positive corner radius rounds
+    /// the corners, a negative one scoops them out.
+    /// </summary>
     public static Subpath Rect(double width, double height, double cornerRadius, Affine transform)
     {
         double halfW = width / 2, halfH = height / 2;
-        double r = Math.Min(cornerRadius, Math.Min(halfW, halfH));
+        double r = Math.Min(Math.Abs(cornerRadius), Math.Min(halfW, halfH));
         Subpath outline = new() { Closed = true };
         if (r <= 0)
         {
@@ -21,16 +24,21 @@ internal static class LbrnOutlines
             return outline;
         }
 
-        // Rounded corners: four quarter circles, joined by the straight edges.
+        // Four quarter circles, joined by the straight edges. A scooped corner's circle sits on the
+        // corner itself and runs the other way round.
+        bool scooped = cornerRadius < 0;
+        double inset = scooped ? 0 : r;
         (double CenterX, double CenterY, double StartDegrees)[] arcs =
         [
-            (halfW - r, -halfH + r, -90), (halfW - r, halfH - r, 0), (-halfW + r, halfH - r, 90), (-halfW + r, -halfH + r, 180),
+            (halfW - inset, -halfH + inset, -90), (halfW - inset, halfH - inset, 0),
+            (-halfW + inset, halfH - inset, 90), (-halfW + inset, -halfH + inset, 180),
         ];
         int steps = Math.Clamp((int)Math.Ceiling(Math.PI / 2 * r / CurveStepMm), 3, 200);
         foreach ((double centerX, double centerY, double startDegrees) in arcs)
             for (int k = 0; k <= steps; k++)
             {
-                double angle = (startDegrees + 90.0 * k / steps) * Math.PI / 180;
+                double degrees = scooped ? startDegrees + 270 - 90.0 * k / steps : startDegrees + 90.0 * k / steps;
+                double angle = degrees * Math.PI / 180;
                 outline.Points.Add(transform.Apply(centerX + r * Math.Cos(angle), centerY + r * Math.Sin(angle)));
             }
         outline.Points.Add(outline.Points[0]);
@@ -45,6 +53,21 @@ internal static class LbrnOutlines
         for (int k = 0; k <= steps; k++)
         {
             double angle = 2 * Math.PI * (k % steps) / steps;
+            outline.Points.Add(transform.Apply(radiusX * Math.Cos(angle), radiusY * Math.Sin(angle)));
+        }
+        return outline;
+    }
+
+    /// <summary>
+    /// A regular polygon centred on its own origin, with a flat side at the high-Y end whatever the
+    /// number of sides, as LightBurn draws it.
+    /// </summary>
+    public static Subpath Polygon(int sides, double radiusX, double radiusY, Affine transform)
+    {
+        Subpath outline = new() { Closed = true };
+        for (int k = 0; k <= sides; k++)
+        {
+            double angle = Math.PI / 2 + Math.PI / sides + 2 * Math.PI * (k % sides) / sides;
             outline.Points.Add(transform.Apply(radiusX * Math.Cos(angle), radiusY * Math.Sin(angle)));
         }
         return outline;

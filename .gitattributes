@@ -1,0 +1,6 @@
+# Laser jobs are compared byte for byte: never let git touch their line endings.
+*.prn binary
+*.bin binary
+# LightBurn files are kept exactly as saved.
+*.lbrn2 -text
+*.lbrn -text

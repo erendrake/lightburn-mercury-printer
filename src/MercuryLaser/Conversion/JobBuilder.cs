@@ -16,6 +16,12 @@ public static class JobBuilder
     /// <summary>The key in <see cref="Exception.Data"/> that marks the "drawing is off the bed" refusal.</summary>
     public const string OffBedKey = "OffBed";
 
+    /// <summary>
+    /// How far a cut may stray from the drawn curve, in millimetres, to be made of fewer and longer
+    /// pieces. Less than a pixel at any resolution up to 600 DPI (docs/decisions.md, D71).
+    /// </summary>
+    public const double CurveToleranceMm = 0.03;
+
     /// <param name="name">The job name sent to the laser.</param>
     /// <param name="pens">Pen 1, 2, ... in the order they should run.</param>
     /// <param name="notes">
@@ -92,7 +98,7 @@ public static class JobBuilder
         {
             for (int pass = 0; pass < pens[run[0].Pen - 1].Passes; pass++)
             {
-                foreach (CutItem cut in run) job.CutPath(cut.Pen, ToPixels(cut.Path, pens[cut.Pen - 1].KeepEveryPoint));
+                foreach (CutItem cut in run) job.CutPath(cut.Pen, ToPixels(cut.Path, pens[cut.Pen - 1].KeepEveryPoint, settings.Dpi));
             }
         }
         for (int i = 0; i < pens.Count; i++)
@@ -257,12 +263,13 @@ public static class JobBuilder
              .ToList();
 
     /// <summary>
-    /// A cut path rounded to whole pixels, with repeated and in-line points dropped,
-    /// unless the pen keeps every point.
+    /// A cut path rounded to whole pixels, with repeated and in-line points dropped and curves
+    /// in pieces as long as <see cref="CurveToleranceMm"/> allows, unless the pen keeps every point.
     /// </summary>
-    private static List<PixelPoint> ToPixels(List<Point2> path, bool keepEveryPoint)
+    private static List<PixelPoint> ToPixels(List<Point2> path, bool keepEveryPoint, int dpi)
     {
-        IEnumerable<PixelPoint> pixels = path.Select(p => new PixelPoint(Math.Max(0, (int)Math.Round(p.X)), Math.Max(0, (int)Math.Round(p.Y))));
+        List<Point2> kept = keepEveryPoint ? path : PathSimplifier.Straighten(path, CurveToleranceMm * dpi / Length.MillimetresPerInch);
+        IEnumerable<PixelPoint> pixels = kept.Select(p => new PixelPoint(Math.Max(0, (int)Math.Round(p.X)), Math.Max(0, (int)Math.Round(p.Y))));
         return keepEveryPoint ? pixels.ToList() : PathSimplifier.Simplify(pixels);
     }
 

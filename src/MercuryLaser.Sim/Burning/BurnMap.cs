@@ -147,6 +147,24 @@ public sealed class BurnMap
                 }
             }
         }
+        if (!ramp && step.Profile is not null && to >= step.Length) BurnStop(step);
+    }
+
+    /// <summary>
+    /// What the head burns while it stands still at the end of a line that stops. That the laser stays on
+    /// there is likely from firmware 2.28, not seen (docs/firmware/motion.md).
+    /// </summary>
+    private void BurnStop(MotionStep step)
+    {
+        double seconds = step.EndSeconds - step.StartSeconds - step.Profile!.Seconds;
+        if (seconds <= 1e-9) return;
+        double asIfMm = seconds * MercuryMachine.TopSpeedMmPerSecond / 100;
+        float share = (float)(step.PowerPercent * asIfMm / LineStrength / (3 * CellMm));
+        int column = (int)Math.Floor(step.To.X / CellMm), row = (int)Math.Floor(step.To.Y / CellMm);
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            for (int dx = -1; dx <= 1; dx++) Add(column + dx, row + dy, share, step.Pen);
+        }
     }
 
     /// <summary>Counts a line through a cell once, however many small pieces it comes in.</summary>

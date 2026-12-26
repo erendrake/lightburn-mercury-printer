@@ -1,0 +1,7 @@
+Golden case: refused-power-zero
+Drawing: refused-power-zero.lbrn2
+Settings: built-in defaults
+
+== Refused ==
+InvalidOperationException
+Layer C00 has its power at 0. The laser does not turn off at 0 and would still burn there. If it should not be burned, switch off Output for that layer in LightBurn. If it should be, give it a power. Then save.

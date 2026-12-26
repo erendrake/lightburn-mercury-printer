@@ -299,7 +299,8 @@ against a cap on power (100) and speed (90) first.
 ![One step of an experiment](docs/images/experiments.png)
 
 What each one answers, and the results so far, are in
-[docs/testing.md](docs/testing.md#experiments-d62).
+[docs/testing.md](docs/testing.md#experiments-d62) and
+[docs/experiment-results.md](docs/experiment-results.md).
 
 ## Build, test, run
 

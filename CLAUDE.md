@@ -51,6 +51,9 @@ Before you finish any piece of work, update it in the same change:
 
 Keep each item to a line or two and link to the details.
 
+`docs/experiment-results.md` is the one place for what an experiment did on the laser. Add runs
+there, in its layout; a test checks it against the catalog.
+
 ## Layout
 
     src/MercuryLaser/            class library: ALL of the logic; one NuGet package, Clipper2 (kerf, D69)
@@ -72,7 +75,7 @@ Keep each item to a line or two and link to the details.
     src/LaserSend/               Windows Forms window for dad, and its Material test and Experiments windows. UpdateCheck updates it (Velopack)
     src/MercuryLaser.Sim/        the simulated laser, no window: print server, job reader, motion, panel, burn marks (D68)
     src/LaserSim/                its window, for Chris. Not released to dad
-    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
+    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder; Golden/ the 49 saved jobs
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
     assets/                      the icon as one PNG per size
@@ -150,12 +153,21 @@ Other conventions:
    driver, byte for byte. If it fails, the change is wrong, not the test.
    When a test on the laser settles something, change the simulator with it
    (docs/simulator.md, "When we learn something").
-3. For anything that changes what a drawing turns into, also look at it:
+3. `GoldenJobTests` runs every drawing in `tests/MercuryLaser.Tests/Golden/Cases`
+   and compares the job and the report with the stored ones. A failure there
+   means the change altered a job or a message. If that was intended, run
+   `MERCURY_UPDATE_GOLDEN=1 dotnet test tests/MercuryLaser.Tests --filter
+   "FullyQualifiedName~Golden"`, review the diff of the `expected.txt` files, and
+   commit them with the change. Never regenerate just to make a failure go away.
+   A new feature or bug fix gets its own case folder (see the README there).
+   `LightBurnPictureTests` compares each case LightBurn saved with LightBurn's own picture in the file:
+   if that fails, the reader is wrong. Never delete the picture to make it pass.
+4. For anything that changes what a drawing turns into, also look at it:
    `python tools/render_job.py file.prn file.png` (needs Pillow). The summary
    must say `bad 0`.
-4. If you change the job format code, update `docs/job-format.md` in the same
+5. If you change the job format code, update `docs/job-format.md` in the same
    change and keep its verified / code / inferred markers honest.
-5. CI (`.github/workflows/ci.yml`, on every pull request, Windows runner) runs the
+6. CI (`.github/workflows/ci.yml`, on every pull request, Windows runner) runs the
    same gate: `dotnet format --verify-no-changes`, a `-warnaserror` build of the
    whole solution, `dotnet test`, and a smoke test that converts the test pattern
    and `lightburnTestFiles/SimpleShaleTestFile.lbrn2` and requires `bad 0` from
@@ -237,7 +249,7 @@ window with them has been compiled, not run. An Experiments window (D62) opens f
 main window: 25 guided experiments for dad (1 to 29; 3, 20, 23 and 24 are retired), numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
 each job before it is sent. Experiments ran on 2026-12-19 and 2026-12-21
-(testing.md, "Results"): settings must go out in full sets of 16 or later jobs are
+(`docs/experiment-results.md`): settings must go out in full sets of 16 or later jobs are
 off by one until a restart, so `SettingsBlockCheck` refuses anything else (D66); power 0
 does not turn the laser off, so a layer or job at power 0 is refused (`ZeroPowerCheck`, D67); settings are sent once per job, never
 changed partway (D67); one engraving jumped 72 mm sideways once, cause unknown; 3D mode works, and dad has engraved Grayscale pictures. A Line layer's Kerf Offset moves its cuts (D69): holes the other way,
@@ -247,6 +259,6 @@ builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
 choice and everything after it. Not done yet: the window has not been seen with
 the origin mark, the bed size or the Page list, no cut from a file dad's LightBurn saved is on record (several were sent, docs/testing.md),
-a LightBurn text object has not been tried, and 27 version 3's outlines have not run. Experiments can be dragged about on the table picture (D75), not run that way. A Material test window like
+a LightBurn text object has not been tried, and faster outlines came out darker in experiment 27, cause unknown. Experiments can be dragged about on the table picture (D76), not run that way. A Material test window like
 LightBurn's (D72) burns a grid of speeds and powers, in parts of 16 settings; opened on
 Windows, not run on the laser. See `docs/testing.md`.

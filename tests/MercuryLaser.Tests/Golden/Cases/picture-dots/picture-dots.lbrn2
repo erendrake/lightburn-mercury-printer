@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightBurnProject AppVersion="2.2.02" DeviceName="Mercury" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="False" AskForSendName="True" CurrentPage="0" Page0Name="Page 1">
+    <CutSetting_Img type="Image">
+        <index Value="2"/>
+        <name Value="C02"/>
+        <minPower Value="10"/>
+        <maxPower Value="40"/>
+        <maxPower2 Value="40"/>
+        <speed Value="200"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+        <ditherMode Value="stucki"/>
+        <dpi Value="250"/>
+    </CutSetting_Img>
+    <Shape Type="Bitmap" CutIndex="2" W="20" H="10" Gamma="1" Contrast="0" Brightness="0" EnhanceAmount="0" EnhanceRadius="0" EnhanceDenoise="0" File="" SourceHash="0" Data="iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAAAAACH9iFYAAAAY0lEQVR42mP4jwQMTCxsHFw8fAJCI2MTUzNzC0sraxtbO3snTp05d+HSVes2bdu179CxU+cuXbt179GzV+8+ffv1n2HUgGFhAAMLB4+AiISMgoqGzqgBowaMGjBqwKgBI94AAKJ0T90+dQnNAAAAAElFTkSuQmCC">
+        <XForm>1 0 0 1 50 40</XForm>
+    </Shape>
+</LightBurnProject>

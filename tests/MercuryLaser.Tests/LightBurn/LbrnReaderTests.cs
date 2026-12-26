@@ -294,6 +294,17 @@ public class LbrnReaderTests
     }
 
     [Fact]
+    public void A_curve_with_a_handle_that_has_no_y_bends_the_way_LightBurn_draws_it()
+    {
+        // LightBurn 2.2.02 drew this curve through (14.125, 19.375), so "c1x1" is a handle at (1, 0).
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Path(0, "V40 20c0x10c0y30c1x1V40 45c0x55c0y60c1x1", "B0 1")));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.Contains(outline.Points, p => Math.Abs(p.X - 14.125) < 0.1 && Math.Abs(p.Y - 19.375) < 0.1);
+    }
+
+    [Fact]
     public void A_shapes_transform_places_it()
     {
         LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
@@ -496,6 +507,20 @@ public class LbrnReaderTests
             LbrnXml.ImageLayer(0), LbrnXml.Group("1 0 0 1 30 40", LbrnXml.Bitmap(0, png, 10, 10, "1 0 0 1 5 5"))));
 
         Assert.Equal(new Point2(35, 45), project.Layers[0].Images[0].PixelsToWorkspace.Apply(1, 1));
+    }
+
+    [Fact]
+    public void A_polygon_is_read_with_its_size_and_place()
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0),
+            """<Shape Type="Polygon" CutIndex="0" Rx="20" Ry="10" N="6"><XForm>1 0 0 1 50 60</XForm></Shape>"""));
+
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+        Assert.True(outline.Closed);
+        Assert.Equal(30, outline.Points.Min(p => p.X), 9);
+        Assert.Equal(70, outline.Points.Max(p => p.X), 9);
+        Assert.Equal(60 + 10 * Math.Sqrt(0.75), outline.Points.Max(p => p.Y), 9);
+        Assert.Empty(project.Notes);
     }
 
     [Fact]

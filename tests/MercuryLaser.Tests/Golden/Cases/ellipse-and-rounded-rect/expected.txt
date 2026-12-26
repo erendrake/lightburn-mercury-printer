@@ -1,0 +1,214 @@
+Golden case: ellipse-and-rounded-rect
+Drawing: ellipse-and-rounded-rect.lbrn2
+Settings: built-in defaults
+
+== Report (what the person sees) ==
+Pen  Name        Kind     Power    mm/s  Speed %  Passes  Work
+  1  C00         Line        20     100      9.4       1  cut 2 path(s)
+
+Drawing: 120 x 30 mm, top-left corner at 15, 355 mm from the laser's home corner. 500 DPI.
+Note: Read as: LightBurn 2.2.02 file, origin front left (as saved in the file), workspace 597 x 410 mm, speeds in mm/s where 1067 mm/s is the laser's 100%. Resolution 500 DPI from the settings (nothing to engrave).
+
+Warnings:
+  (none)
+
+== Job (what the laser would do, decoded) ==
+Name: ellipse-and-rounded-rect
+Size: 1383 bytes
+Pen table (speed in tenths of a percent, power in percent):
+  pen 1: speed 94, power 20
+  15 other pen(s) left at the unused setting
+Pens selected, in order: 1, 1
+Pen 1:
+  cuts 123 segments, x 785 to 3147, y 6988 to 7579
+Head ends at 3344, 1
+
+== Picture ==
+x 785 to 3147, y 6988 to 7579, one character = 33 x 66 pixels
+.....********************.................*****************************.
+..****..................****.............**...........................**
+***........................**............*.............................*
+*............................*...........*.............................*
+*............................*...........*.............................*
+*...........................**...........*.............................*
+.**........................**............*.............................*
+..****..................***..............**...........................**
+.....*******************..................*****************************.
+
+== Commands (everything except the engraved rows) ==
+ESCIN
+VS94
+FS20
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+VS500
+FS0
+RS65535
+PIAuto
+IP0,0,2032,2032
+SC0,500,0,500
+ESC*t500R
+ESC*U200R
+ESC*U200V
+ESC*M4300F
+ESC*b1M
+PU
+PA1770,7283
+SP1
+ESC%E
+SP1
+PR
+PD-1,-14
+PD-2,-16
+PD-7,-28
+PD-12,-27
+PD-16,-28
+PD-22,-27
+PD-25,-25
+PD-28,-22
+PD-32,-21
+PD-35,-19
+PD-40,-18
+PD-40,-15
+PD-43,-12
+PD-44,-10
+PD-49,-7
+PD-49,-4
+PD-48,-2
+PD-47,2
+PD-49,4
+PD-49,7
+PD-44,10
+PD-43,12
+PD-43,16
+PD-38,17
+PD-35,19
+PD-31,21
+PD-29,22
+PD-24,25
+PD-22,27
+PD-17,28
+PD-11,27
+PD-7,28
+PD-2,15
+PD-1,15
+PD1,16
+PD2,15
+PD7,28
+PD11,27
+PD17,28
+PD22,27
+PD24,25
+PD29,22
+PD31,21
+PD38,20
+PD38,17
+PD43,16
+PD42,12
+PD45,9
+PD46,7
+PD46,4
+PD50,2
+PD50,-2
+PD47,-4
+PD46,-7
+PD44,-9
+PD46,-13
+PD40,-15
+PD38,-17
+PD37,-20
+PD32,-21
+PD30,-24
+PD24,-24
+PD21,-26
+PD16,-28
+PD12,-27
+PD7,-28
+PD2,-16
+PD1,-15
+PR
+PU1220,296
+PD26,-2
+PD15,-4
+PD14,-4
+PD24,-11
+PD12,-8
+PD12,-9
+PD10,-10
+PD10,-12
+PD15,-22
+PD6,-13
+PD6,-14
+PD6,-25
+PD1,-24
+PD0,-275
+PD-2,-27
+PD-4,-17
+PD-4,-14
+PD-6,-13
+PD-9,-16
+PD-9,-12
+PD-12,-13
+PD-13,-11
+PD-12,-9
+PD-18,-10
+PD-19,-8
+PD-23,-6
+PD-20,-2
+PD-684,0
+PD-18,2
+PD-17,4
+PD-17,6
+PD-18,9
+PD-15,10
+PD-13,11
+PD-15,15
+PD-10,14
+PD-10,18
+PD-8,19
+PD-4,18
+PD-3,20
+PD-1,287
+PD1,15
+PD3,17
+PD4,17
+PD7,17
+PD8,16
+PD10,14
+PD11,14
+PD13,12
+PD14,10
+PD18,10
+PD19,8
+PD23,6
+PD21,2
+PD675,0
+PU
+PR354,-7578
+PG

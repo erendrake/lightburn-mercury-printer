@@ -90,7 +90,7 @@ line has no window to ask questions in, so it starts at `SendRunner`.
 | `GrayBitmap` | One level per pixel, for 3D mode rows (`JobWriter.EngraveGray`). Copies rows out like `MonoBitmap` |
 | `Hatch` | Parallel lines at an angle clipped to a convex outline, zigzagging; angled fill and cross-hatch as line work (experiment 14) |
 | `PolygonRasterizer` | Fills outlines into a `MonoBitmap`: scanline, pixel centers, even-odd or nonzero |
-| `PathSimplifier` | Drops repeated points and merges collinear runs before cutting |
+| `PathSimplifier` | Drops repeated points and merges collinear runs before cutting, and makes curves of fewer, longer pieces (D71) |
 | `KerfOffset`, `KerfResult` | Moves closed outlines outward or inward by the kerf, holes the other way, and counts what it could not do (D69). The only user of Clipper2 |
 | `CutNesting` | Which cut paths lie inside which closed outlines, and how deep: so holes are cut before the part around them |
 | `BoundingBox` | The upright box around some points |
@@ -222,7 +222,7 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 | `ExperimentValues` | The numbers one experiment uses: defaults plus valid overrides. `Describe()` marks the changed ones |
 | `ExperimentOverrides`, `ExperimentLimits` | Reads `experiments.json` (current folder, then beside the program): limits (power 100, speed 90 by default) and per-experiment numbers. Bad content becomes plain `Problems`, never an exception |
 | `ExperimentContext` | What a step's build gets: the settings, the values, and the stamp picture for experiment 25 |
-| `ExperimentLayout` | Where experiment work goes: 10 mm from the left, 10 mm up from the front of the bed in use, or where dad dragged it (`ExperimentContext.MoveMm`, D75) |
+| `ExperimentLayout` | Where experiment work goes: 10 mm from the left, 10 mm up from the front of the bed in use, or where dad dragged it (`ExperimentContext.MoveMm`, D76) |
 | `JobLimitCheck` | Reads a finished job's bytes and warns about every selected pen above the limits, including pairs sent partway. Fails closed. `SettingsBlockCheck` and `ZeroPowerCheck` are the other gates, at Send |
 | `ExperimentSendCheck`, `SendDecision`, `SendDecisionKind` | Before sending: refuse over the limits, ask about a repeat, or send |
 | `MaterialSize` | How big a piece of material a step needs, worked out from the job's picture: whole inches, measured from the front left corner of the table, with 15 mm to spare. Once the work was dragged, it also says where the shapes start. Experiments 5 and 18 give the size in their own words instead (`MaterialGivesSize`) |
