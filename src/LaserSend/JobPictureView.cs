@@ -1,9 +1,11 @@
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using MercuryLaser.Conversion;
 using MercuryLaser.Geometry;
 using MercuryLaser.Machine;
+using MercuryLaser.MaterialTests;
 
 namespace LaserSend;
 
@@ -22,6 +24,18 @@ internal sealed class JobPictureView : Panel
     private const int LabelRoom = 26;
 
     private JobPicture? _picture;
+
+    /// <summary>True when the picture is a part of the table seen from close by: no home corner, no table edge to name.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]     // not a designer property (WFO1000)
+    public bool CloseUp { get; init; }
+
+    private MaterialTest? _movable;                 // what can be dragged, or null
+    private Point? _grabbedAt;                      // where the mouse took hold of it
+    private Point2 _movedBy = new(0, 0);            // in millimetres, during a drag
+    private bool _dragged;                          // it has moved since it was taken hold of, even if it is back
+
+    /// <summary>The work was dragged with the mouse. It is never taken over the edge of the table.</summary>
+    public event EventHandler<PictureMovedEventArgs>? Moved;
 
     public JobPictureView()
     {
@@ -42,8 +56,80 @@ internal sealed class JobPictureView : Panel
     public void ShowPicture(JobPicture? picture)
     {
         _picture = picture;
+        _movedBy = new Point2(0, 0);
         Invalidate();
     }
+
+    /// <summary>Lets a material test be dragged to another place on the table. Null stops that.</summary>
+    public void LetMove(MaterialTest? test)
+    {
+        _movable = test;
+        _grabbedAt = null;
+        Cursor = Cursors.Default;
+        Invalidate();
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left || !OnMovable(e.Location)) return;
+        _grabbedAt = e.Location;
+        _dragged = false;
+        Capture = true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (_grabbedAt is Point grabbed && _movable is MaterialTest test)
+        {
+            double scale = Fit().Scale;
+            _movedBy = test.KeptOnTable(new Point2((e.X - grabbed.X) / scale, (e.Y - grabbed.Y) / scale));
+            _dragged = true;
+            Invalidate();
+            Moved?.Invoke(this, new PictureMovedEventArgs(_movedBy, letGo: false));
+            return;
+        }
+
+        Cursor = OnMovable(e.Location) ? Cursors.SizeAll : Cursors.Default;
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Left) LetGo();
+    }
+
+    /// <summary>Something else took the mouse (Alt+Tab, a message box): the drag ends where it is.</summary>
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (!Capture) LetGo();
+    }
+
+    private void LetGo()
+    {
+        if (_grabbedAt is null) return;
+        _grabbedAt = null;
+        if (_dragged) Moved?.Invoke(this, new PictureMovedEventArgs(_movedBy, letGo: true));
+    }
+
+    /// <summary>The box round the movable test on the screen, with a little to spare to grab it by.</summary>
+    private RectangleF MovableBox(MaterialTest test)
+    {
+        TableFit fit = Fit();
+        PointF corner = ToScreen(fit, new Point2(test.LeftMm + _movedBy.X, test.TopMm + _movedBy.Y));
+        RectangleF box = new(corner.X, corner.Y, (float)(test.WidthMm * fit.Scale), (float)(test.DepthMm * fit.Scale));
+        int spare = LogicalToDeviceUnits(4);
+        box.Inflate(spare, spare);
+        return box;
+    }
+
+    private bool OnMovable(Point at) => _movable is MaterialTest test && MovableBox(test).Contains(at);
+
+    private TableFit Fit() => TableFit.Inside(ClientSize.Width, ClientSize.Height,
+        _picture?.TableWidthMm ?? MercuryMachine.TableXmm, _picture?.TableHeightMm ?? MercuryMachine.TableYmm,
+        CloseUp ? 1 : LogicalToDeviceUnits(LabelRoom));
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -54,7 +140,7 @@ internal sealed class JobPictureView : Panel
         double tableWidth = _picture?.TableWidthMm ?? MercuryMachine.TableXmm;
         double tableHeight = _picture?.TableHeightMm ?? MercuryMachine.TableYmm;
         int room = LogicalToDeviceUnits(LabelRoom);
-        TableFit fit = TableFit.Inside(ClientSize.Width, ClientSize.Height, tableWidth, tableHeight, room);
+        TableFit fit = Fit();
         PointF corner = ToScreen(fit, new Point2(0, 0));
         float width = (float)(tableWidth * fit.Scale), height = (float)(tableHeight * fit.Scale);
 
@@ -66,8 +152,18 @@ internal sealed class JobPictureView : Panel
         if (_picture is not null)
         {
             float lineWidth = Math.Max(1.5f, LogicalToDeviceUnits(3) / 2f);
-            foreach (PictureShape shape in _picture.Shapes) Draw(graphics, fit, shape, lineWidth);
+            TableFit moved = new(fit.Scale, fit.Left + _movedBy.X * fit.Scale, fit.Top + _movedBy.Y * fit.Scale);
+            foreach (PictureShape shape in _picture.Shapes) Draw(graphics, moved, shape, lineWidth);
         }
+
+        if (_movable is MaterialTest test)
+        {
+            RectangleF box = MovableBox(test);
+            using Pen handle = new(Theme.OriginMark, LogicalToDeviceUnits(1)) { DashStyle = DashStyle.Dash };
+            graphics.DrawRectangle(handle, box.X, box.Y, box.Width, box.Height);
+        }
+
+        if (CloseUp) return;
 
         OriginMark? origin = _picture?.Origin;
         bool originAtHome = origin is not null && origin.PositionMm.X < 1 && origin.PositionMm.Y < 1;

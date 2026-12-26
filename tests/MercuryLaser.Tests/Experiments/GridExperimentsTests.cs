@@ -62,7 +62,7 @@ public class GridExperimentsTests
     public void Experiment_27_outlines_every_pair_of_speed_and_power_once_in_order_over_six_jobs()
     {
         Experiment experiment = MaterialGridExperiment.Create();
-        Assert.Equal(1 + MaterialGridExperiment.OutlineParts, experiment.Steps.Count);
+        Assert.Equal(MaterialGridExperiment.SlowLinesStep, experiment.Steps.Count);
 
         List<PenSetting> used = [];
         List<CutSegment> squares = [];
@@ -146,6 +146,34 @@ public class GridExperimentsTests
         Assert.Equal(powers * speeds + 1, outlines);
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Build(experiment, parts + 1, overrides));
         Assert.StartsWith("There is nothing left to draw", error.Message);
+    }
+
+    [Fact]
+    public void Experiment_27_slow_lines_are_one_job_with_the_fast_rows_at_both_ends()
+    {
+        DecodedJob job = Decode(MaterialGridExperiment.Create(), MaterialGridExperiment.SlowLinesStep - 1);
+        Assert.Empty(job.Redefinitions);
+        Assert.Empty(job.Rows);
+
+        int[] speeds = [90, 10, 5, 3, 1, 10, 90], powers = [40, 100];
+        Assert.Equal(speeds.SelectMany(speed => powers.Select(power => new PenSetting(speed * 10, power))), job.Pens.Take(14));
+        List<CutSegment> outlines = job.Cuts.Take(14 * 4).ToList();
+        Assert.Equal(Enumerable.Range(1, 14).SelectMany(pen => Enumerable.Repeat(pen, 4)), outlines.Select(c => c.Pen));
+        Assert.All(job.Cuts.Skip(14 * 4), cut => Assert.Equal(new PenSetting(150, 40), job.Pens[cut.Pen - 1]));
+
+        // Seven rows of two, front (larger Y) to back, so the repeated speeds are at opposite ends.
+        List<(int X, int Y)> places = outlines.Chunk(4).Select(s => (s.Min(c => c.From.X), s.Min(c => c.From.Y))).ToList();
+        Assert.Equal(7, places.Select(p => p.Y).Distinct().Count());
+        Assert.Equal(places.OrderByDescending(p => p.Y).ThenBy(p => p.X), places);
+    }
+
+    [Fact]
+    public void Experiment_27_slow_lines_refuse_more_squares_than_one_job_holds()
+    {
+        Dictionary<string, IReadOnlyList<double>> overrides = new() { ["slowPowers"] = [40, 70, 100] };
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => Build(MaterialGridExperiment.Create(), MaterialGridExperiment.SlowLinesStep - 1, overrides));
+        Assert.Equal("The slow lines hold at most 15 squares, and these numbers ask for 21. Tell Chris.", error.Message);
     }
 
     [Fact]

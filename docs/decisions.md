@@ -1163,7 +1163,7 @@ From the experiments run on 2026-12-21 (testing.md, "Results, 2026-12-21"). Repl
 - **27 is version 2.** Its outlines are six jobs of up to 16 settings on one piece, not one job
   with new settings partway. The price is pressing Start six times. The filled job is the same bytes
   as before but for its name. Six jobs hold 95 squares, so a 10 x 10 grid is for the fills only.
-- **No job changes settings partway**, except experiment 19, which is kept as the test of it.
+- **No job changes settings partway**, except experiment 19, which is kept as the test of it, and 29 (D73).
 - **Work is moved in LightBurn, not in Laser Send** (Chris). Dad asked to drag the job picture. The
   saved file would then no longer match what was burned.
 
@@ -1229,3 +1229,45 @@ pieces that short, and at 250 DPI the rounding makes zigzags sharp enough to sto
   At speed 3 and slower only 250 DPI changes.
 - **Not arc commands.** 2.28 turns those into the same short lines, and nobody has tried them on 1.42.
 Not verified: nothing cut this way has run on the laser. If it works, curves burn lighter than before, and settings tuned on curves may need more power.
+
+### D72. A Material test window like LightBurn's (Chris)
+LightBurn's own Material Test Generator only drives a laser it is connected to, so it cannot be
+used here. A **Material test...** button opens one laid out the same way: rows and columns with
+Count, Param, Min, Max and size, center position, title, presets, and text and border.
+- **Every square is an ordinary setting**, through `JobBuilder`, at the speed and power a
+  LightBurn layer with those numbers would get. So the numbers on the wood can be typed into LightBurn.
+- **More than 16 settings means several parts** on the same piece, each with its own Send and
+  Start. LightBurn's 10 x 10 with text is 7. New settings partway are not safe (D67). The
+  window opens on a test of 15 squares and text, which is one job.
+- **Filled squares use 3D mode when that means fewer jobs** (Chris), as experiment 27 step 1 did: one
+  setting for each speed, and the power of each square as its level. So 100 filled squares are one job. 3D
+  levels may burn lighter than ordinary fills (experiment 26 is open), so the window says when it is used and has a
+  tick box to do without. A test that fits in 16 settings stays ordinary. It does nothing for lines.
+- **The gentlest row is at the front and burns first**, as in experiment 27 (D66), and nothing is
+  written behind the slowest row. Text is thin lines, after the squares. The border is last.
+- **Filled squares default to 250 DPI**, what LightBurn's 0.1 mm line interval gives. At the 500 DPI of
+  `pattern.json` they would burn darker than dad's drawings.
+- **Different from LightBurn:** no Frame (the laser burns at power 0, D67). Pause and Stop are on the
+  laser. The material, text and border settings are on the page, not in windows of their own. Params
+  are speed, power and passes only. No preset import or export. The space between squares can be set.
+- **Fills under 3% speed (32 mm/s) get a warning.** Firmware 2.28 engraves no slower than that, so
+  such rows would come out the same. Not timed on dad's laser, which has 1.42.
+- **The test is dragged about on the table picture** (Chris), until part 1 has been sent. D67 rules
+  that out for LightBurn drawings because the saved file would not match; a test has no file.
+- **The limits in `experiments.json` count here too**: speed 90, power 100 unless changed there.
+- **Presets are in `material-tests.json`**, not `state.json`, so damage to one cannot lose the other.
+Not verified: nothing from it has run on the laser. That parts line up on one piece is the same
+open question as experiment 27, steps 2 to 7.
+
+### D73. Experiment 29 finds how far ahead the laser reads (Chris)
+An outline test bigger than 16 settings needs new settings partway, and those reach lines the laser
+has read but not drawn (D67). Laser-off moves in between should let those lines finish first.
+Experiment 29 asks how many it takes.
+- **Each row is a number and two boxes** (Chris): a faint box, that many moves, new settings, a dark box.
+  Boxes alike mean too few. Very different means enough.
+- **200, 150, 100, 80, 60, 40, 20 and 0.** Firmware 2.28 holds up to 72 moves, and the squares caught on
+  2026-12-21 come to about 60. The bigger ones are there because dad's laser runs 1.42.
+- **0 must fail.** If it passes, the test did not catch the read-ahead and the other rows prove nothing.
+- **Each row has its own setting, changed once**, so a row cannot spoil another. That limits it to 15 rows.
+- **The numbers are burned first**, so the laser's queue is full before the first row.
+D67 stands until it has run: nothing else changes settings partway.

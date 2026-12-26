@@ -4,6 +4,7 @@ using MercuryLaser.Configuration;
 using MercuryLaser.Conversion;
 using MercuryLaser.LightBurn;
 using MercuryLaser.LightBurn.Api;
+using MercuryLaser.MaterialTests;
 using MercuryLaser.Release;
 using MercuryLaser.Sending;
 using MercuryLaser.Workflow;
@@ -67,6 +68,7 @@ internal sealed class MainForm : Form
         Text = "Open LightBurn file...", AutoSize = true, Padding = new Padding(10, 3, 10, 3), Font = Theme.BoldFont,
     };
     private readonly Button _settings = new() { Text = "Settings...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
+    private readonly Button _materialTest = new() { Text = "Material test...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
     private readonly Button _experiments = new() { Text = "Experiments...", AutoSize = true, Padding = new Padding(10, 3, 10, 3) };
     private readonly CheckBox _follow = new() { Text = "Follow LightBurn", AutoSize = true, Margin = new Padding(16, 9, 0, 0) };
     private readonly Label _fileLabel = new()
@@ -167,6 +169,7 @@ internal sealed class MainForm : Form
         FlowLayoutPanel bar = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(OuterMargin - 4, 10, OuterMargin, 10) };
         bar.Controls.Add(_open);
         bar.Controls.Add(_settings);
+        bar.Controls.Add(_materialTest);
         bar.Controls.Add(_experiments);
         bar.Controls.Add(_follow);
         bar.Controls.Add(_fileLabel);
@@ -220,6 +223,7 @@ internal sealed class MainForm : Form
 
         _open.Click += (_, _) => ChooseFile();
         _settings.Click += (_, _) => OpenSettings();
+        _materialTest.Click += (_, _) => OpenMaterialTest();
         _experiments.Click += (_, _) => OpenExperiments();
         _send.Click += async (_, _) => await SendAsync();
         _follow.CheckedChanged += async (_, _) => await FollowBoxChangedAsync();
@@ -482,6 +486,7 @@ internal sealed class MainForm : Form
         UpdateSendButton();
         _open.Enabled = false;
         _settings.Enabled = false;
+        _materialTest.Enabled = false;
         _experiments.Enabled = false;
         _page.Enabled = false;
         // The diary names the page sent from a file with more than one (D59).
@@ -497,6 +502,7 @@ internal sealed class MainForm : Form
             UpdateSendButton();
             _open.Enabled = true;
             _settings.Enabled = true;
+            _materialTest.Enabled = true;
             _experiments.Enabled = true;
             _page.Enabled = true;
         }
@@ -532,6 +538,13 @@ internal sealed class MainForm : Form
 
         if (_path is null) ShowStatus("Settings saved.", MessageKind.Good);
         else Prepare();                         // read again with the new settings: Ready, or what is still missing
+    }
+
+    /// <summary>Shows the Material test window: a grid of squares at different settings, like LightBurn's.</summary>
+    private void OpenMaterialTest()
+    {
+        using MaterialTestForm test = new(_state, MaterialTestStore.Load(), _sendLog, _activity) { Icon = Icon };
+        test.ShowDialog(this);
     }
 
     /// <summary>Shows the Experiments window: step-by-step test jobs, each with its own Send button.</summary>

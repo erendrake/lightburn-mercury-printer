@@ -113,11 +113,25 @@ of this and stays off the internet.
 
 To stop a job: the laser's own panel. The PC cannot stop it.
 
+## Finding settings for a new material
+
+1. In Laser Send, click **Material test...**.
+2. Pick **Quick cut test** or **Quick engrave test** from the list at the top.
+3. Put a scrap of the material on the table. In the lower picture, drag the test to
+   where the scrap is. **Move to the front left corner** puts it where it is easy to
+   reach. The text under the picture says exactly where it will burn.
+4. Click **Send to laser**, then press **Start** on the laser. Stay with it.
+5. Find the square you like. Its speed is at the left and its power at the front.
+   Type those numbers into the layer in LightBurn.
+
+A bigger test comes in parts. Send one part, press Start, wait until it stops,
+then send the next. Do not move the material until the last part is done.
+
 ## When Chris asks you to run an experiment
 
 Chris will be on the phone and tell you which one.
 
-1. In Laser Send, click **Experiments...** (next to Settings).
+1. In Laser Send, click **Experiments...** (next to Material test).
 2. Pick the experiment Chris names from the list at the top. Its number and the
    step you are on are always shown in big letters: read them out to Chris.
 3. Read the step. It says what material you need, how to set it up, and what
