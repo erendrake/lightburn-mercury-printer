@@ -4,15 +4,16 @@ Every open thread, in one place. If it is not here, nobody is tracking it.
 
 - One line or two per item. Details stay in the linked doc, PR or decision.
 - An item has a short **name**, not a number, so two branches cannot pick the same one.
-- Finished: delete the item. The result goes in [testing.md](testing.md), the reasoning in
+- Finished: delete the item. The result goes in [testing.md](testing.md), or
+  [experiment-results.md](experiment-results.md) for an experiment, the reasoning in
   [decisions.md](decisions.md), and git keeps the rest.
 - Decided against: move it to "Decided no" with the reason, so it is not proposed again.
 - Order within a section is priority. Last full sweep: 2026-12-23.
 
 ## Now: waiting on Chris
 
-- **Dec 22 visit.** Write down what ran at dad's that day. Nothing is recorded, so some
-  items below may already be answered.
+- **Dec 22 visit.** 9 and 27 version 2 are written down. Chris ran a few more experiments that
+  are not, so some items below may already be answered.
 - **Simulator, PR #22.** Draft, CI green. Left: click Send in Laser Send with the simulator as
   the address, then put the real address back. Then merge or drop.
 - **Fire wording.** Experiments 9, 10 and 27 step 8 need what to do if a flame keeps burning after Stop
@@ -25,10 +26,9 @@ Every open thread, in one place. If it is not here, nobody is tracking it.
 In this order. What each experiment answers is in [testing.md](testing.md#experiments-d62).
 
 - **Big send.** One of dad's jobs over 1 MB sends and runs. First real check of PR #19.
-- **27 version 2, steps 2 to 7.** Outline chart on 3 mm Baltic birch. Also shows whether six
-  jobs line up on one piece, which "Split into parts" depends on.
-- **27 step 8, slow lines.** One job on 3 mm Baltic birch, with Chris there. Does speed come out right on 20 mm
-  squares, and where between speeds 1 and 10 does it stop cutting? Needs "Fire wording".
+- **Speed on lines (27 step 8, slow lines).** 27's outlines came out darker at higher speeds. One job on
+  3 mm Baltic birch settles it, with Chris there ([27, Open](experiment-results.md#27-material-test-every-speed-and-power)).
+  Also: where between speeds 1 and 10 does it stop cutting? Needs "Fire wording".
 - **Curves in longer pieces.** One word with round and straight letters, cut as lines on scrap, before and
   after D71. Do round letters now burn like straight ones?
 - **Material test window.** Run the quick cut test and the quick engrave test (D72), then type a good
@@ -37,7 +37,7 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
   be one job in place of up to 7 (D73).
 - **26 again.** Clean piece, not turned between the steps. Do ordinary fills burn darker than
   3D shades? It matters because a Grayscale picture puts every fill in that job in 3D mode.
-- **9, cutting through.** With Chris there. Needs "Fire wording".
+- **9 again, faster.** After "Speed on lines": the default speeds all cut through. With Chris there. Needs "Fire wording".
 - **Kerf.** Save a 20 mm square with a 5 mm hole and kerf set, compare with LightBurn's
   Preview, cut, measure (D69).
 - **Front to back.** Same pattern both ways on scrap. Decides the `engraveOrder` default (D60).

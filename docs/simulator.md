@@ -86,7 +86,7 @@ to guess.
 | Engraving that jumps sideways partway (experiment 28, once) | Happens when a byte is missing from a row | Likely. Firmware 2.28 |
 | Doors, the tube's temperature, motor faults, keys held while switching on | Not simulated | |
 
-The runs behind these are in testing.md, "Results".
+The runs behind these are in [experiment-results.md](experiment-results.md).
 
 ## When we learn something
 

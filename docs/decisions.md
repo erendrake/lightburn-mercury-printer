@@ -1271,3 +1271,12 @@ Experiment 29 asks how many it takes.
 - **Each row has its own setting, changed once**, so a row cannot spoil another. That limits it to 15 rows.
 - **The numbers are burned first**, so the laser's queue is full before the first row.
 D67 stands until it has run: nothing else changes settings partway.
+
+### D74. Experiment results have a page of their own, in one layout
+Chris asked for a structured way to show results. They were written up by visit in testing.md, so what we knew about one experiment was in several places.
+- **`experiment-results.md`**: one line per experiment with its state, then the same parts for each one that
+  has run: question, answer, what is open, a table of runs, and measurements.
+- **Lost results show too.** "Sent, no result" and "No run on record" are different states.
+- **A test checks the page against the catalog**, so a new experiment, version or retirement cannot be left off it.
+- **Written by hand, not asked for in the window.** D66 took the questions out, and that stands.
+Rejected: results as JSON with a page made from it. The runs are mostly sentences, and it is one more thing to build.
