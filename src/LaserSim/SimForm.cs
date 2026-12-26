@@ -39,7 +39,7 @@ internal sealed class SimForm : Form
     private readonly ToolTip _tips = new() { AutoPopDelay = 20000 };
 
     private readonly Label _connection = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 10) };
-    private readonly Label _air = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
+    private readonly Label _status = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
     private readonly Button _power = Key("Laser off");
 
     private readonly ComboBox _rate = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(0, 4, 8, 4), AccessibleName = "Time" };
@@ -71,7 +71,7 @@ internal sealed class SimForm : Form
         StartPosition = FormStartPosition.CenterScreen;
 
         _bed = new BedView(_laser) { Dock = DockStyle.Fill, Margin = new Padding(0) };
-        _panel = new PanelView(_laser, _log.Add, ShowLaser) { Margin = new Padding(0) };
+        _panel = new PanelView(_laser, ShowLaser) { Margin = new Padding(0) };
         Panel logFrame = new() { Dock = DockStyle.Fill, Padding = new Padding(10, 8, 4, 4), Margin = new Padding(0), BackColor = SystemColors.Window };
         logFrame.Controls.Add(_log);
 
@@ -150,7 +150,7 @@ internal sealed class SimForm : Form
         side.Controls.Add(Pair(_rate, _pause));
         side.Controls.Add(Pair(_finish, _power));
         side.Controls.Add(_open);
-        side.Controls.Add(_air);
+        side.Controls.Add(_status);
         side.Controls.Add(Heading("Material"));
         side.Controls.Add(_sheet);
         side.Controls.Add(_cuts);
@@ -216,10 +216,10 @@ internal sealed class SimForm : Form
     private void ShowLaser()
     {
         _panel.ShowLaser();
-        string air = _laser.Current is { Row: not null } step
-            ? $"Air: the job asks for it {(step.AirAsked ? "on" : "off")}"
-            : "Air: -";
-        if (_air.Text != air) _air.Text = air;
+        string status = _laser.Run is JobRun run
+            ? $"Left in this job: {VirtualLaser.Clock(run.Seconds - _laser.Seconds)} (an estimate)"
+            : $"Table: {(_laser.TableMm == 0 ? "in focus" : $"{Math.Abs(_laser.TableMm):0.0} mm {(_laser.TableMm > 0 ? "below" : "above")} focus")}";
+        if (_status.Text != status) _status.Text = status;
 
         _finish.Enabled = _laser.State == LaserState.Running;
         string power = _laser.State == LaserState.Off ? "Laser on" : "Laser off";

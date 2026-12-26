@@ -1209,3 +1209,14 @@ table-edge check show the moved line.
 - **Clipper2 does the polygon math** (Chris said yes to the package). Thin necks and small
   letters fold over themselves when moved, and our own code would be easy to get wrong.
 Not verified: no file with kerf from Chris's LightBurn has been read, and none has been cut.
+
+### D70. Firmware 2.28 stands in for 1.42 until the wood says otherwise
+Chris asked on 2026-12-23 for what the laser's firmware does to be written down (docs/firmware/) and for the simulator to follow it.
+- **2.28 is the only firmware we could read.** Dad's laser runs 1.42. Everything is marked with where it comes from.
+- **The order of trust:** what was seen on the laser, then GCC's manuals, then 2.28. So power 0 still burns in the simulator and the power
+  ramp is off, though 2.28 has both the other way.
+- **The simulator's panel does what the manual says.** SPEED and POWER on a stopped laser change the panel's own setups, not the waiting
+  job, as we had guessed before. During a pause they change the pen at work.
+- **What we send has not changed.** quirks.md lists three changes 2.28 suggests. They wait for Chris.
+- **GCC's code stays out of the repo.**
+Cost: where 1.42 differs from 2.28 and nobody has looked, the simulator is wrong with more confidence than before.

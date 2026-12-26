@@ -13,7 +13,7 @@ namespace MercuryLaser.Sim.Jobs;
 /// here as a wrong picture or a problem in the log.
 ///
 /// It never throws on a bad job. What it cannot read becomes a note and it carries on where
-/// that makes sense. What the real laser does with a bad job is not known.
+/// that makes sense. Firmware 2.28 skips most bad data without a word (docs/firmware/commands.md); here it is always said.
 /// </summary>
 public sealed class JobInterpreter
 {
@@ -32,19 +32,38 @@ public sealed class JobInterpreter
     /// </summary>
     private const double EdgeSlackMm = 0.5;
 
-    /// <summary>The laser's memory, from the manual. What it does with a larger job is not known.</summary>
-    private const int MemoryBytes = 16 * 1024 * 1024;
-
     /// <summary>
-    /// How many shapes ahead the laser reads. On 2026-12-21 (experiment 27 version 1) 16 squares went
-    /// out before each new set of settings: the first 6 fit their own, the other 10 the new set.
+    /// How much line work waits in the laser's queues, in its own 16-bit words, when it reads new settings. The
+    /// queue sizes in firmware 2.28 give 8 to 11 outlined squares. This is the 10 seen on the wood on
+    /// 2026-12-21 (experiment 27 version 1), at 29 words a square and one for the last pen up.
     /// </summary>
-    private const int ShapesReadAhead = 10;
+    private const int WordsWaiting = 295;
+
+    /// <summary>The same for engraving: 20 rows of two moves (firmware 2.28).</summary>
+    private const int RowWordsWaiting = 200;
+
+    /// <summary>Moves already handed to the motors, which no new setting reaches (firmware 2.28).</summary>
+    private const int MovesUnderWay = 20;
+
+    private const int MoveWords = 5;
+    private const int SelectWords = 2;
+
+    /// <summary>What <c>ESC %E</c> sets the speed to until a pen is selected (firmware 2.28).</summary>
+    private const int SpeedAfterEngraving = 500;
+
+    /// <summary>The longest row firmware 2.28 has room to unpack.</summary>
+    private const int LongestRow = 30_363;
+
+    /// <summary>The resolutions the laser has a dot clock for (the manual and firmware 2.28).</summary>
+    private static readonly int[] KnownDpi = [2000, 1000, 600, 500, 300, 250, 200];
 
     /// <summary>A badly broken job would otherwise fill the log.</summary>
     private const int MostProblems = 12;
 
     private static readonly string[] ShapeCommands = ["CI", "AA", "AR", "EA", "ER", "EW", "BZ", "BR"];
+
+    /// <summary>Degrees to a piece of a circle, unless the job says otherwise.</summary>
+    private const double ChordDegrees = 5;
 
     private readonly byte[] _job;
     private readonly LaserBeliefs _beliefs;
@@ -52,27 +71,34 @@ public sealed class JobInterpreter
     private readonly List<RunNote> _notes = [];
     private readonly HashSet<string> _said = [];
 
-    private readonly List<int> _selections = [];    // where in the moves each pen selection's work starts
+    private readonly List<QueuedMove> _queued = []; // one for each of _moves
+    private int _words;                 // queue words so far
+    private int _selectWord;            // where in them the pen was last selected
+    private int _strokes;               // moves and pen changes so far
 
     private int _at;                    // the next byte to read
     private string _name = "(no name)";
     private int _dpi = 500;
     private double _x, _y;              // the head, in machine pixels; fractional only if the head started somewhere odd
-    private SettingPlaces _places;
+    private SettingPlaces _places;      // as the latest VS and FS left them
+    private SettingPlaces _bound;       // as the work gets them: a speed counts from the next SP
     private int _pen = 1;
-    private int _airMask = 65535;
-    private int? _speed;                // a VS waiting for its FS
-    private bool _penDown, _relative, _placed, _inRaster, _gray, _ended, _stop, _pairsComing;
+    private int _rampMask = 65535;
+    private int _newSpeeds, _newPowers; // in the block of settings being read
+    private bool _penDown, _relative, _placed, _inRaster, _gray, _ended, _stop, _penChosen, _speedReset, _hasCut;
+    private readonly bool _ownSettings; // the job starts with ESC %N, so its settings count and not the panel's
     private byte[]? _row;               // a row waiting for the move that sweeps it
     private int _problems;
-    private PanelChange _panel = PanelChange.None;
-    private int? _panelPen;
+    private readonly SettingPlaces _before;
 
-    private JobInterpreter(byte[] job, SettingPlaces places, Point2 head, LaserBeliefs beliefs)
+    private JobInterpreter(byte[] job, SettingPlaces places, Point2 head, LaserBeliefs beliefs, IReadOnlyList<PenSetting>? setups)
     {
         _job = job;
         _beliefs = beliefs;
-        _places = beliefs.PlacesCarryOver ? places : places.FromTheStart();
+        _before = places;
+        _ownSettings = setups is null || job.AsSpan().IndexOf("\x1b%N"u8) >= 0;
+        _places = _ownSettings ? beliefs.PlacesCarryOver ? places : places.FromTheStart() : SettingPlaces.Of(setups!);
+        _bound = _places;
         (_x, _y) = ((head.X + TableLeftMm) / PitchMm, head.Y / PitchMm);
     }
 
@@ -86,13 +112,9 @@ public sealed class JobInterpreter
     /// <summary>Works out everything a job will do.</summary>
     /// <param name="places">The laser's setting places before the job.</param>
     /// <param name="head">Where the head is before the job.</param>
-    /// <param name="panel">A speed or power set on the panel, or null.</param>
-    /// <param name="panelPen">The one pen <paramref name="panel"/> counts for, or null for all of them.</param>
-    public static JobRun Read(byte[] job, SettingPlaces places, Point2 head, LaserBeliefs beliefs, PanelChange? panel = null, int? panelPen = null)
-    {
-        JobInterpreter reader = new(job, places, head, beliefs) { _panel = panel ?? PanelChange.None, _panelPen = panelPen };
-        return reader.Run();
-    }
+    /// <param name="setups">The 16 setups kept in the panel. They count for a job that does not start with <c>ESC %N</c>, as ours always do.</param>
+    public static JobRun Read(byte[] job, SettingPlaces places, Point2 head, LaserBeliefs beliefs, IReadOnlyList<PenSetting>? setups = null) =>
+        new JobInterpreter(job, places, head, beliefs, setups).Run();
 
     /// <summary>The job's name, for the panel's list.</summary>
     public static string NameOf(byte[] job)
@@ -106,42 +128,29 @@ public sealed class JobInterpreter
 
     private JobRun Run()
     {
-        if (_job.Length > MemoryBytes)
-            Guess($"This job is {_job.Length / 1048576.0:0.0} MB and the laser's memory is 16 MB. Whether the real one runs it is not known.");
-        if (_places.NextPlace != 1)
+        if (!_ownSettings) Guess("This job does not start the way GCC's driver starts one (ESC %N), so its own settings are ignored and the panel's 16 setups are used.");
+        if (_places.NextSpeedPlace != 1 || _places.NextPowerPlace != 1)
         {
-            Guess($"The settings of this job start at place {_places.NextPlace}, not 1, because an earlier job did not send a full set of 16. " +
+            Guess($"The settings of this job start at {PlaceNames()}, not 1, because an earlier job did not send a full set of 16. " +
                   "Every pen gets another pen's settings. Switch the laser off and on to clear it.");
         }
 
         while (_at < _job.Length && !_ended && !_stop) ReadNext();
 
-        FinishPairs();
+        FinishSettings();
         if (_row is not null) Problem("The job ends with an engraved row that is never swept.");
         if (!_ended && !_stop) Problem("The job has no end (PG). The real laser would probably wait for the rest of it.");
         if (_ended && _at < _job.Length) Problem($"There are {_job.Length - _at:N0} bytes after the end of the job. They are ignored here.");
-        if (_places.NextPlace != 1)
-            Guess($"This job leaves the settings at place {_places.NextPlace}. The next job will come out with its settings moved along.");
+        if (_places.NextSpeedPlace != 1 || _places.NextPowerPlace != 1)
+            Guess($"This job leaves the settings at {PlaceNames()}. The next job will come out with its settings moved along.");
 
-        ApplyPanel();
         CheckEdges();
-        return new JobRun(_name, MotionPlanner.Schedule(_moves), _places, Head, _notes);
+        return new JobRun(_name, MotionPlanner.Schedule(_moves), _ownSettings ? _places : _before, Head, _notes);
     }
 
-    /// <summary>Puts the panel's speed and power over the job's own.</summary>
-    private void ApplyPanel()
-    {
-        if (_panel.IsNone) return;
-        Guess($"The speed or power was changed on the panel. Here that replaces {(_panelPen is int pen ? $"pen {pen}'s" : "every pen's")} setting. " +
-              "What the real laser does with it is not known.");
-        Dictionary<SettingPlaces, SettingPlaces> changed = [];
-        for (int i = 0; i < _moves.Count; i++)
-        {
-            SettingPlaces places = _moves[i].Places;
-            if (!changed.TryGetValue(places, out SettingPlaces? over)) changed[places] = over = places.With(_panel, _panelPen);
-            _moves[i] = _moves[i] with { Places = over };
-        }
-    }
+    private string PlaceNames() => _places.NextSpeedPlace == _places.NextPowerPlace
+        ? $"place {_places.NextSpeedPlace}"
+        : $"place {_places.NextSpeedPlace} for speed and {_places.NextPowerPlace} for power";
 
     // ---- reading ----
 
@@ -184,6 +193,7 @@ public sealed class JobInterpreter
             case "%A":
                 _inRaster = true;
                 _gray = false;
+                if (_hasCut) Guess("Engraving comes after a cut. Firmware 2.28 would probably refuse the rows with \"Command error\". They are engraved here.");
                 return;
             case "%D":
                 _inRaster = true;
@@ -191,6 +201,11 @@ public sealed class JobInterpreter
                 return;
             case "%E":
                 _inRaster = false;
+                if (_beliefs.EngravingEndResetsSpeed && _bound[_pen].SpeedTenths != SpeedAfterEngraving)
+                {
+                    _bound = _bound.WithPenAt(_pen, SpeedAfterEngraving);
+                    _speedReset = true;
+                }
                 return;
             case "IN":
                 _penDown = false;
@@ -201,9 +216,10 @@ public sealed class JobInterpreter
         if (command.StartsWith("*t", StringComparison.Ordinal) && command.EndsWith('R') && int.TryParse(command[2..^1], out int dpi))
         {
             SetDpi(dpi);
+            if (!KnownDpi.Contains(dpi)) Guess($"The laser has no {dpi} DPI. Firmware 2.28 would time the dots as for 200, so engraving would come out the wrong width. It is drawn right here.");
             return;
         }
-        // Tied to PPI in a way that is not understood yet (job-format.md, section 11). Our jobs always send the same.
+        // The laser's pulse timing (docs/firmware/power.md). Our jobs always send the same.
         if (command.StartsWith("*U", StringComparison.Ordinal) || command.StartsWith("*M", StringComparison.Ordinal)) return;
         Problem($"Unknown command ESC {Shown(command)}.");
     }
@@ -216,31 +232,31 @@ public sealed class JobInterpreter
             return;
         }
         string op = command[..2], text = command[2..];
-        if (op is not ("VS" or "FS")) FinishPairs();
-        if (ShapeCommands.Contains(op))
-        {
-            Guess($"The job tries the shape command {op}. Whether the laser knows it is not known (experiment 22), so nothing is drawn here.");
-            _penDown = false;
-            return;
-        }
-        if (op == "PI") return;                                         // PPI: Auto or a number; its effect is open
+        if (op is not ("VS" or "FS")) FinishSettings();
+        if (op == "PI") return;                                         // only shown on the screen
         if (Numbers(text) is not int[] numbers)
         {
             Problem($"Unreadable numbers in {Shown(command)}.");
+            return;
+        }
+        if (ShapeCommands.Contains(op))
+        {
+            DrawShape(op, numbers);
             return;
         }
 
         switch (op)
         {
             case "VS" when numbers.Length == 1:
-                _speed = numbers[0];
+                TakeSpeed(numbers[0]);
                 break;
             case "FS" when numbers.Length == 1:
-                TakePair(numbers[0]);
+                TakePower(numbers[0]);
                 break;
             case "RS" when numbers.Length == 1:
-                _airMask = numbers[0];
-                if (_airMask != 65535) Guess("The job switches the air off for some pens. Whether the laser obeys that is not known (experiment 7).");
+                _rampMask = numbers[0];
+                if (_rampMask != 65535)
+                    Guess("The job sends an RS mask of its own. In firmware 2.28 that switches the power ramp per pen, for lines. We used to take it for the air (experiment 7).");
                 break;
             case "SC" when numbers.Length == 4:
                 SetDpi(numbers[1]);
@@ -254,11 +270,11 @@ public sealed class JobInterpreter
                 _ended = true;
                 break;
             case "PU":
-                _penDown = false;
+                SetPen(down: false);
                 MoveAll(numbers);
                 break;
             case "PD":
-                _penDown = true;
+                SetPen(down: true);
                 MoveAll(numbers);
                 break;
             case "PR":
@@ -275,50 +291,85 @@ public sealed class JobInterpreter
         }
     }
 
-    private void TakePair(int power)
+    private void TakeSpeed(int speed)
     {
-        if (_speed is not int speed)
+        if (speed is < 1 or > 1000)
         {
-            Problem("A power (FS) came with no speed (VS) before it. It is ignored here.");
+            Problem($"Speed {speed / 10.0:0.0}% is outside what the laser takes. It is refused, and the speeds after it each go in a place too early.");
             return;
         }
-        _speed = null;
-        if (speed is < 1 or > 1000 || power is < 0 or > 100)
-        {
-            Problem($"Speed {speed / 10.0:0.0}% and power {power}% are outside what the laser takes.");
-            (speed, power) = (Math.Clamp(speed, 1, 1000), Math.Clamp(power, 0, 100));
-        }
-        _places = _places.With(new PenSetting(speed, power), _beliefs.ZeroPowerKeepsLast);
-        _pairsComing = true;
+        if (!_ownSettings) return;
+        _places = _places.WithSpeed(speed);
+        _newSpeeds++;
     }
 
+    private void TakePower(int power)
+    {
+        if (power is < 0 or > 100)
+        {
+            Problem($"Power {power}% is outside what the laser takes.");
+            power = Math.Clamp(power, 0, 100);
+        }
+        if (!_ownSettings) return;
+        _places = _places.WithPower(power, _beliefs.ZeroPowerKeepsLast);
+        _newPowers++;
+    }
+
+    /// <summary>Selecting a pen also lifts it, and is the moment its speed is looked up.</summary>
     private void SelectPen(int pen)
     {
+        SetPen(down: false);
         if (pen is < 1 or > MercuryMachine.Pens)
         {
             Problem($"The job asks for pen {pen}. The laser has 16, so it keeps the one it has.");
             return;
         }
         _pen = pen;
-        if (_selections.Count == 0 || _selections[^1] != _moves.Count) _selections.Add(_moves.Count);
+        _bound = _places;
+        _penChosen = true;
+        _speedReset = false;
+        _selectWord = _words;
+        _words += SelectWords;
+    }
+
+    private void SetPen(bool down)
+    {
+        if (_penDown == down) return;
+        _penDown = down;
+        _words++;
+        _strokes++;
     }
 
     /// <summary>
-    /// After a block of pairs partway through the job: work the laser had read but not drawn gets
-    /// the new settings too. Never the job's first shape: with one square before the new settings,
-    /// that square came out right (experiment 19).
+    /// After a block of settings. They go straight into the 16 places, ahead of the work still in the laser's
+    /// queues: a move gets its power when it is handed to the motors, and its speed when the pen
+    /// selection before it comes out of the queue. So settings sent partway reach work sent earlier.
     /// </summary>
-    private void FinishPairs()
+    private void FinishSettings()
     {
-        if (!_pairsComing) return;
-        _pairsComing = false;
+        if (_newSpeeds + _newPowers == 0) return;
+        if (_newSpeeds != _newPowers)
+            Problem($"The job sends {_newSpeeds} speeds (VS) and {_newPowers} powers (FS) together. A power with no speed, or the other way round, puts every later job out of step.");
+        _newSpeeds = _newPowers = 0;
+        _bound = _penChosen ? _places.WithPenAt(_pen, _bound[_pen].SpeedTenths) : _places;
         if (!_beliefs.ReadsAhead) return;
-        int first = Math.Max(1, _selections.Count - ShapesReadAhead);
-        if (first >= _selections.Count) return;
 
-        Guess($"The job sends new settings partway. The last {_selections.Count - first} shapes before them burn with the new ones here, " +
-              "as the real laser seemed to do (experiment 27 version 1).");
-        for (int i = _selections[first]; i < _moves.Count; i++) _moves[i] = _moves[i] with { Places = _places };
+        int reached = 0;
+        for (int i = 0; i < _moves.Count; i++)
+        {
+            QueuedMove queued = _queued[i];
+            int waiting = _moves[i].InEngraving ? RowWordsWaiting : WordsWaiting;
+            if (queued.Stroke < MovesUnderWay || _words - queued.Word > waiting) continue;
+            bool speedToo = _words - queued.SelectWord <= waiting && !queued.SpeedReset;
+            SettingPlaces places = speedToo ? _places : _places.WithPenAt(_moves[i].Pen, _moves[i].Places[_moves[i].Pen].SpeedTenths);
+            _moves[i] = _moves[i] with { Places = places };
+            if (_moves[i].Kind != MotionKind.Travel) reached++;
+        }
+        if (reached > 0)
+        {
+            Guess($"The job sends new settings partway. The last {reached} lines or rows before them were still waiting in the laser, so they burn " +
+                  "with the new ones here, as the real laser seemed to do (experiment 27 version 1).");
+        }
     }
 
     /// <summary>A change of resolution keeps the head where it is on the table.</summary>
@@ -347,34 +398,119 @@ public sealed class JobInterpreter
 
     private void Move(int x, int y)
     {
-        if (!_placed)
-        {
-            if (_relative) StartRelative();
-            _placed = true;
-        }
+        Place();
         double toX = _relative ? _x + x : x, toY = _relative ? _y + y : y;
-        Point2 from = Head;
         EngravedRow? row = TakeRow(toX - _x, toY - _y);
-        (_x, _y) = (toX, toY);
+        Go(toX, toY, row is not null ? MotionKind.Engrave : _penDown && !_inRaster ? MotionKind.Cut : MotionKind.Travel, row);
+    }
 
-        MotionKind kind = row is not null ? MotionKind.Engrave : _penDown && !_inRaster ? MotionKind.Cut : MotionKind.Travel;
-        if (kind != MotionKind.Travel && _places.KeptPower(_pen))
+    /// <summary>Before the first move: a relative one needs to know where the head is.</summary>
+    private void Place()
+    {
+        if (!_placed && _relative) StartRelative();
+        _placed = true;
+    }
+
+    private void Go(double toX, double toY, MotionKind kind, EngravedRow? row = null)
+    {
+        Point2 from = Head;
+        (_x, _y) = (toX, toY);
+        if (kind != MotionKind.Travel && _bound.KeptPower(_pen))
         {
             Guess($"Pen {_pen} is set to power 0, but power 0 does not turn the laser off (experiment 3). " +
-                  $"It burns here with the power that place had before, {_places[_pen].PowerPercent}%, which is what the real one seems to do.");
+                  $"It burns here with the power that place had before, {_bound[_pen].PowerPercent}%, which is what the real one seems to do.");
         }
-        else if (kind != MotionKind.Travel && _places[_pen].PowerPercent == 0)
+        else if (kind != MotionKind.Travel && _bound[_pen].PowerPercent == 0)
         {
             Guess($"Pen {_pen} works at power 0. Nothing is burned here, but the real laser has burned at power 0 (experiment 3).");
         }
-        _moves.Add(new MotionStep(kind, from, Head, _places, _pen, (_airMask >> (_pen - 1) & 1) != 0, row));
+        if (kind == MotionKind.Cut)
+        {
+            _hasCut = true;
+            if (_speedReset)
+            {
+                Guess($"Lines follow the engraving with no pen selected in between. In firmware 2.28 the end of the engraving sets the speed to 50%, " +
+                      $"so they run at 50% here and not at {_places[_pen].SpeedTenths / 10.0:0.0}%. The old driver sends jobs this way too.");
+            }
+        }
+        _queued.Add(new QueuedMove(_words, _selectWord, _strokes, _speedReset));
+        _words += MoveWords;
+        _strokes++;
+        _moves.Add(new MotionStep(kind, from, Head, _bound, _pen, (_rampMask >> (_pen - 1) & 1) != 0, row) { InEngraving = _inRaster });
+    }
+
+    // ---- shapes ----
+
+    /// <summary>
+    /// Circles, arcs, boxes and wedges, as firmware 2.28 draws them. Angles go from the x axis
+    /// toward the y axis, which is toward the front of the table.
+    /// </summary>
+    private void DrawShape(string op, int[] numbers)
+    {
+        if (op is "BZ" or "BR" || !_beliefs.KnowsShapes)
+        {
+            Guess(_beliefs.KnowsShapes
+                ? $"The job tries the curve command {op}. Firmware 2.28 does not have it, so nothing is drawn (experiment 22)."
+                : $"The job tries the shape command {op}. Nothing is drawn here. Firmware 2.28 does know most of them (experiment 22).");
+            return;
+        }
+        int needed = op switch { "CI" => 1, "EA" or "ER" => 2, _ => 3 };
+        if (numbers.Length < needed)
+        {
+            Problem($"The shape command {op} has too few numbers. It is ignored.");
+            return;
+        }
+        Guess($"The job draws a shape with {op}. It is drawn the way firmware 2.28 does it; the real laser has not been tried (experiment 22).");
+        Place();
+        double x = _x, y = _y, chord = numbers.Length > needed ? Math.Clamp(numbers[needed], 1, 120) : ChordDegrees;
+        switch (op)
+        {
+            case "CI":
+                Go(x + numbers[0], y, MotionKind.Travel);
+                Arc(x, y, 360, chord);
+                Go(x, y, _penDown ? MotionKind.Cut : MotionKind.Travel);
+                if (_penDown) Guess("The circle was drawn with the pen down, so firmware 2.28 also burns a line from its rim to its centre.");
+                break;
+            case "AA":
+                Arc(numbers[0], numbers[1], numbers[2], chord);
+                break;
+            case "AR":
+                Arc(x + numbers[0], y + numbers[1], numbers[2], chord);
+                break;
+            case "EW":
+                double from = numbers[1] * Math.PI / 180;
+                Go(x + numbers[0] * Math.Cos(from), y + numbers[0] * Math.Sin(from), MotionKind.Cut);
+                Arc(x, y, numbers[2], chord);
+                Go(x, y, MotionKind.Cut);
+                break;
+            default:
+                double farX = op == "ER" ? x + numbers[0] : numbers[0], farY = op == "ER" ? y + numbers[1] : numbers[1];
+                Go(farX, y, MotionKind.Cut);
+                Go(farX, farY, MotionKind.Cut);
+                Go(x, farY, MotionKind.Cut);
+                Go(x, y, MotionKind.Cut);
+                break;
+        }
+    }
+
+    /// <summary>Cuts round a centre from where the head is, in straight pieces.</summary>
+    private void Arc(double centerX, double centerY, double sweep, double chord)
+    {
+        double radius = Math.Sqrt((_x - centerX) * (_x - centerX) + (_y - centerY) * (_y - centerY));
+        double start = Math.Atan2(_y - centerY, _x - centerX);
+        int pieces = (int)Math.Ceiling(Math.Min(360, Math.Abs(sweep)) / chord);
+        for (int i = 1; i <= pieces; i++)
+        {
+            double angle = start + Math.Clamp(sweep, -360, 360) * Math.PI / 180 * i / pieces;
+            Go(centerX + radius * Math.Cos(angle), centerY + radius * Math.Sin(angle), MotionKind.Cut);
+        }
     }
 
     private void StartRelative()
     {
         Guess(_beliefs.HomesFirst
-            ? "The job starts from wherever the head is. Here the head goes home first; the real laser may not (experiment 18)."
-            : "The job starts from wherever the head is. The real laser may go home first (experiment 18).");
+            ? "The job starts from wherever the head is. Here the head goes home first; firmware 2.28 does not (experiment 18)."
+            : "The job starts from wherever the head is, as in firmware 2.28. The real laser has not been tried (experiment 18).");
         if (_beliefs.HomesFirst) (_x, _y) = (0, 0);
     }
 
@@ -395,6 +531,8 @@ public sealed class JobInterpreter
             Problem("An engraved row came outside the engraving part of the job. It is left out here.");
             return;
         }
+        if (length >= 2 && (_job[payload] << 8 | _job[payload + 1]) > LongestRow)
+            Guess($"An engraved row is longer than the {LongestRow:N0} bytes firmware 2.28 has room for.");
         _row = Unpack(_job.AsSpan(payload, length));
         if (_row is null) Problem("An engraved row is damaged: its length and its contents do not agree. It is left out here.");
     }
@@ -427,11 +565,11 @@ public sealed class JobInterpreter
             Problem($"An engraved row of {row.PixelCount} pixels is followed by a move of {dx:0}, {dy:0}. It is left out here.");
             return null;
         }
-        if (_gray && _places[_pen].PowerPercent < 100)
+        if (_gray && _bound[_pen].PowerPercent < 100)
         {
             Guess(_beliefs.GrayIsShareOfPen
-                ? "3D shades are taken as a share of the pen's power. They are more likely powers of their own (experiment 26)."
-                : "3D shades are taken as powers of their own. That is likely, not certain (experiment 26).");
+                ? "3D shades are taken as a share of the pen's power. They are powers of their own in firmware 2.28, and seem to be on the real laser (experiment 26)."
+                : "3D shades are taken as powers of their own, as in firmware 2.28. The pen's power does not change them (experiment 26).");
         }
         if (dx > 0) return row;
 

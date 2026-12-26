@@ -39,7 +39,7 @@ internal sealed class BedView : Panel
     private bool _colorByPen;
     private bool _showCuts = true;
     private Point2 _drawnHead;
-    private bool _drawnBeam;
+    private bool _drawnBeam, _drawnPointer;
 
     public BedView(VirtualLaser laser)
     {
@@ -76,11 +76,12 @@ internal sealed class BedView : Panel
             Invalidate(OnScreen(fit, changed));
         }
         bool beam = BeamOn;
-        if (_laser.Head == _drawnHead && beam == _drawnBeam) return;
+        if (_laser.Head == _drawnHead && beam == _drawnBeam && _laser.RedBeam == _drawnPointer) return;
         Invalidate(RailArea(fit, _drawnHead));
         Invalidate(RailArea(fit, _laser.Head));
         _drawnHead = _laser.Head;
         _drawnBeam = beam;
+        _drawnPointer = _laser.RedBeam;
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -124,7 +125,7 @@ internal sealed class BedView : Panel
 
         using SolidBrush railBrush = new(Rail);
         using Pen headPen = new(_laser.State == LaserState.Off ? Color.Gray : HeadColor, LogicalToDeviceUnits(2));
-        using SolidBrush beam = new(BeamOn ? BeamColor : HeadColor);
+        using SolidBrush beam = new(BeamOn || _laser.RedBeam ? BeamColor : HeadColor);
         graphics.FillRectangle(railBrush, left, y - half - rail, right - left, rail);
         graphics.DrawRectangle(headPen, x - half, y - half, 2 * half, 2 * half);
         graphics.FillEllipse(beam, x - dot / 2, y - dot / 2, dot, dot);

@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace LaserSim;
 
-/// <summary>One diamond key of the laser's panel. A pale one is a key we do not know the use of.</summary>
+/// <summary>One diamond key of the laser's panel.</summary>
 internal sealed class PanelKey : Button
 {
     private readonly Color _face;

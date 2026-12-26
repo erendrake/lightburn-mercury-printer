@@ -68,6 +68,7 @@ format, the LightBurn file format, architecture, and testing.
     lightburn/Mercury.lbzip      the LightBurn device to import (597 x 410 mm, origin front left)
     pattern.json                 settings (print server, DPI, test pattern, workspace)
     docs/                        notes: read these before changing behavior
+    docs/firmware/               how the laser works inside (from firmware 2.28; dad's is 1.42): start with quirks.md
     GitVersion.yml               how the version is worked out from git (D63)
     .config/dotnet-tools.json    GitVersion, and only that: "dotnet tool restore" mixes up two tools on a fresh machine
     .gitleaks.toml               rules for the secret scan
