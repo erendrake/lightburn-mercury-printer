@@ -62,6 +62,8 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
   bytes ran clean. Watching for a second one; note the time, file and place.
 - **Right edge run-up.** Engraved rows run past the artwork and nothing checks for room at the
   far right of the table.
+- **No-release marker.** `=semver: none` (D63, CLAUDE.md) did not stop a normal merge in a GitVersion rehearsal,
+  2026-12-26. A squash merge with it in the message did (PR #31). Fix the docs, or skip releases for `tests/**`.
 - **"Nothing to do" hides why.** That error leaves out the notes that explain it.
 
 ## Build next

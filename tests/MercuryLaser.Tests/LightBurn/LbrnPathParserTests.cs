@@ -6,14 +6,14 @@ namespace MercuryLaser.Tests.LightBurn;
 public class LbrnPathParserTests
 {
     [Fact]
-    public void ParseVertices_reads_corners_with_no_handles()
+    public void ParseVertices_reads_corners()
     {
         // Taken from a real LightBurn 2.2 file.
         List<LbrnVertex> vertices = LbrnPathParser.ParseVertices(
             "V12.697354 266.70264c0x1c1x1V38.158207 266.70264c0x1c1x1");
 
         Assert.Equal(2, vertices.Count);
-        Assert.Equal(new LbrnVertex(new Point2(12.697354, 266.70264), null, null), vertices[0]);
+        Assert.Equal(new LbrnVertex(new Point2(12.697354, 266.70264), new Point2(1, 0), new Point2(1, 0)), vertices[0]);
         Assert.Equal(new Point2(38.158207, 266.70264), vertices[1].Position);
     }
 
@@ -24,10 +24,26 @@ public class LbrnPathParserTests
         List<LbrnVertex> vertices = LbrnPathParser.ParseVertices(
             "V76.514854 149.93938c0x1c1x76.55719c1y148.6244V78.975479 149.93938c0x79.062798c0y149.25941c1x1");
 
-        Assert.Null(vertices[0].HandleOut);
         Assert.Equal(new Point2(76.55719, 148.6244), vertices[0].HandleIn);
         Assert.Equal(new Point2(79.062798, 149.25941), vertices[1].HandleOut);
-        Assert.Null(vertices[1].HandleIn);
+    }
+
+    [Fact]
+    public void ParseVertices_reads_a_handle_with_no_y_as_y_zero()
+    {
+        LbrnVertex vertex = Assert.Single(LbrnPathParser.ParseVertices("V40 20c0x55c1x1"));
+
+        Assert.Equal(new Point2(55, 0), vertex.HandleOut);
+        Assert.Equal(new Point2(1, 0), vertex.HandleIn);
+    }
+
+    [Fact]
+    public void ParseVertices_leaves_out_handles_the_file_leaves_out()
+    {
+        LbrnVertex vertex = Assert.Single(LbrnPathParser.ParseVertices("V40 20"));
+
+        Assert.Null(vertex.HandleOut);
+        Assert.Null(vertex.HandleIn);
     }
 
     [Fact]

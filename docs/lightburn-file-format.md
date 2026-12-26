@@ -183,12 +183,15 @@ Two lists:
 
 - `<VertList>`: points. Each starts with `V`, then `x y`, then optional curve
   handles: `c0x<n>c0y<n>` is the handle leaving the point, `c1x<n>c1y<n>` the
-  handle arriving at it. A bare `c0x1` or `c1x1` (no `y` part) means "no handle
-  on this side".
+  handle arriving at it. A missing `y` part is 0, so a bare `c1x1` is a handle at
+  (1, 0). Corners carry `c0x1c1x1`, and straight lines ignore them. Checked
+  2026-12-26: LightBurn 2.2.02 draws a curve that ends on a bare `c1x1` with
+  its handle at (1, 0) (golden case `bezier-path`, saved by LightBurn).
 - `<PrimList>`: how the points are joined.
   - `L<a> <b>`: straight line from point a to point b.
   - `B<a> <b>`: cubic Bezier from a to b, using a's leaving handle and b's
-    arriving handle. A missing handle falls back to the point itself.
+    arriving handle. If the file has no handle at all there, we use the point
+    itself; no such file has been seen.
   - `LineClosed`: shorthand for a closed polygon through all points in order.
   - `LineOpen`: shorthand for an open polyline through all points in order.
 

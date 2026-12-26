@@ -16,11 +16,11 @@ internal static partial class LbrnPathParser
     private static partial Regex PointPattern();
 
     // "c0x<n>c0y<n>" is the handle leaving the point, "c1x<n>c1y<n>" the one arriving.
-    // A bare "c0x1" or "c1x1" with no y part means "no handle on this side".
-    [GeneratedRegex(@"c0x(" + Num + @")c0y(" + Num + ")")]
+    // A missing y part is 0. Corners carry "c0x1" and "c1x1", which only a curve would use.
+    [GeneratedRegex(@"c0x(" + Num + @")(?:c0y(" + Num + "))?")]
     private static partial Regex HandleOutPattern();
 
-    [GeneratedRegex(@"c1x(" + Num + @")c1y(" + Num + ")")]
+    [GeneratedRegex(@"c1x(" + Num + @")(?:c1y(" + Num + "))?")]
     private static partial Regex HandleInPattern();
 
     [GeneratedRegex(@"([A-Za-z])(\d+)\s+(\d+)")]
@@ -71,5 +71,5 @@ internal static partial class LbrnPathParser
     public static double Number(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
 
     private static Point2? Handle(Match match) =>
-        match.Success ? new Point2(Number(match.Groups[1].Value), Number(match.Groups[2].Value)) : null;
+        match.Success ? new Point2(Number(match.Groups[1].Value), match.Groups[2].Success ? Number(match.Groups[2].Value) : 0) : null;
 }

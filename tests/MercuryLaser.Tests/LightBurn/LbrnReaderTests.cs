@@ -294,6 +294,17 @@ public class LbrnReaderTests
     }
 
     [Fact]
+    public void A_curve_with_a_handle_that_has_no_y_bends_the_way_LightBurn_draws_it()
+    {
+        // LightBurn 2.2.02 drew this curve through (14.125, 19.375), so "c1x1" is a handle at (1, 0).
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(
+            LbrnXml.Layer(0), LbrnXml.Path(0, "V40 20c0x10c0y30c1x1V40 45c0x55c0y60c1x1", "B0 1")));
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+
+        Assert.Contains(outline.Points, p => Math.Abs(p.X - 14.125) < 0.1 && Math.Abs(p.Y - 19.375) < 0.1);
+    }
+
+    [Fact]
     public void A_shapes_transform_places_it()
     {
         LbrnProject project = LbrnReader.Parse(LbrnXml.Project(

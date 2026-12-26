@@ -54,6 +54,9 @@ Real files saved from LightBurn 2.2.02: `real-big-laser-test-file` (Chris's
 first drawing), `real-simple-shale` (five layers, back-left origin),
 `real-multi-page` (four pages; sends page 2, the one showing when it was saved).
 
+`bezier-path` was made by hand, then opened and saved in LightBurn 2.2.02. Its curve
+handles have no `y` part, and the thumbnail inside the file is LightBurn's own drawing of it.
+
 The rest are small hand-made files, one feature each: basic cuts and fills,
 resolution from the line interval, layer order, passes, curves, rotated groups,
 holes, open shapes on a Fill layer, skipped content (images, text without
