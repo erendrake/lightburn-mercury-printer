@@ -1,0 +1,7 @@
+Golden case: refused-nothing-to-send
+Drawing: refused-nothing-to-send.lbrn2
+Settings: built-in defaults
+
+== Refused ==
+InvalidOperationException
+Nothing to do: the drawing has nothing to cut or engrave.

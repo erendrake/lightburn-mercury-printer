@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightBurnProject AppVersion="2.2.02" DeviceName="Mercury" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="False" AskForSendName="True" CurrentPage="0" Page0Name="Page 1">
+    <CutSetting type="Cut">
+        <index Value="0"/>
+        <name Value="C00"/>
+        <maxPower Value="10"/>
+        <maxPower2 Value="10"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="2"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="1"/>
+        <name Value="C01"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="2"/>
+        <name Value="C02"/>
+        <maxPower Value="30"/>
+        <maxPower2 Value="30"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="1"/>
+    </CutSetting>
+    <Shape Type="Path" CutIndex="0">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V10 10c0x1c1x1V20 10c0x1c1x1V20 20c0x1c1x1V10 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="1">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V30 10c0x1c1x1V40 10c0x1c1x1V40 20c0x1c1x1V30 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="2">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V50 10c0x1c1x1V60 10c0x1c1x1V60 20c0x1c1x1V50 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+</LightBurnProject>

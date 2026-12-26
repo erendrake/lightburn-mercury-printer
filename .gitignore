@@ -28,3 +28,7 @@ lightburnTestFiles/*.clb
 lightburnTestFiles/*.lbzip
 lightburnTestFiles/*.svg
 lightburnTestFiles/DEgg.lbrn2
+
+# Golden test cases: the expected jobs are committed, the "actual" output of a failed run is not
+!tests/MercuryLaser.Tests/Golden/Cases/*/expected.prn
+tests/MercuryLaser.Tests/Golden/Cases/*/actual.*
