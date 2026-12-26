@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightBurnProject AppVersion="2.2.02" DeviceName="Mercury" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="False" AskForSendName="True" CurrentPage="0" Page0Name="Page 1">
+    <CutSetting type="Offset">
+        <index Value="1"/>
+        <name Value="C01"/>
+        <maxPower Value="40"/>
+        <maxPower2 Value="40"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <Shape Type="Ellipse" CutIndex="1" Rx="15" Ry="10">
+        <XForm>1 0 0 1 40 40</XForm>
+    </Shape>
+</LightBurnProject>

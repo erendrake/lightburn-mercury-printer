@@ -1,0 +1,7 @@
+Golden case: refused-seventeen-layers
+Drawing: refused-seventeen-layers.lbrn2
+Settings: built-in defaults
+
+== Refused ==
+InvalidOperationException
+The drawing uses 17 different settings. The laser can hold 16 in one job.

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightBurnProject AppVersion="2.2.02" DeviceName="Mercury" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="True" AskForSendName="True" CurrentPage="0" Page0Name="Page 1">
+    <CutSetting type="Cut">
+        <index Value="0"/>
+        <name Value="C00"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Scan">
+        <index Value="1"/>
+        <name Value="C01"/>
+        <maxPower Value="40"/>
+        <maxPower2 Value="40"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <Shape Type="Path" CutIndex="0">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V20 20c0x1c1x1V50 20c0x1c1x1V50 50c0x1c1x1V20 50c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Rect" CutIndex="1" W="20" H="10" Cr="0">
+        <XForm>1 0 0 1 80 30</XForm>
+    </Shape>
+</LightBurnProject>

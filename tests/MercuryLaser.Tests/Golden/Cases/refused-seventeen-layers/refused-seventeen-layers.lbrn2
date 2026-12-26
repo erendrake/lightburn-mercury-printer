@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightBurnProject AppVersion="2.2.02" DeviceName="Mercury" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="False" AskForSendName="True" CurrentPage="0" Page0Name="Page 1">
+    <CutSetting type="Cut">
+        <index Value="0"/>
+        <name Value="C00"/>
+        <maxPower Value="5"/>
+        <maxPower2 Value="5"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="1"/>
+        <name Value="C01"/>
+        <maxPower Value="6"/>
+        <maxPower2 Value="6"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="2"/>
+        <name Value="C02"/>
+        <maxPower Value="7"/>
+        <maxPower2 Value="7"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="3"/>
+        <name Value="C03"/>
+        <maxPower Value="8"/>
+        <maxPower2 Value="8"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="4"/>
+        <name Value="C04"/>
+        <maxPower Value="9"/>
+        <maxPower2 Value="9"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="5"/>
+        <name Value="C05"/>
+        <maxPower Value="10"/>
+        <maxPower2 Value="10"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="6"/>
+        <name Value="C06"/>
+        <maxPower Value="11"/>
+        <maxPower2 Value="11"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="7"/>
+        <name Value="C07"/>
+        <maxPower Value="12"/>
+        <maxPower2 Value="12"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="8"/>
+        <name Value="C08"/>
+        <maxPower Value="13"/>
+        <maxPower2 Value="13"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="9"/>
+        <name Value="C09"/>
+        <maxPower Value="14"/>
+        <maxPower2 Value="14"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="10"/>
+        <name Value="C10"/>
+        <maxPower Value="15"/>
+        <maxPower2 Value="15"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="11"/>
+        <name Value="C11"/>
+        <maxPower Value="16"/>
+        <maxPower2 Value="16"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="12"/>
+        <name Value="C12"/>
+        <maxPower Value="17"/>
+        <maxPower2 Value="17"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="13"/>
+        <name Value="C13"/>
+        <maxPower Value="18"/>
+        <maxPower2 Value="18"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="14"/>
+        <name Value="C14"/>
+        <maxPower Value="19"/>
+        <maxPower2 Value="19"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="15"/>
+        <name Value="C15"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <CutSetting type="Cut">
+        <index Value="16"/>
+        <name Value="C16"/>
+        <maxPower Value="21"/>
+        <maxPower2 Value="21"/>
+        <speed Value="100"/>
+        <numPasses Value="1"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <Shape Type="Path" CutIndex="0">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V10 10c0x1c1x1V20 10c0x1c1x1V20 20c0x1c1x1V10 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="1">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V30 10c0x1c1x1V40 10c0x1c1x1V40 20c0x1c1x1V30 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="2">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V50 10c0x1c1x1V60 10c0x1c1x1V60 20c0x1c1x1V50 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="3">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V70 10c0x1c1x1V80 10c0x1c1x1V80 20c0x1c1x1V70 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="4">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V90 10c0x1c1x1V100 10c0x1c1x1V100 20c0x1c1x1V90 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="5">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V110 10c0x1c1x1V120 10c0x1c1x1V120 20c0x1c1x1V110 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="6">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V130 10c0x1c1x1V140 10c0x1c1x1V140 20c0x1c1x1V130 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="7">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V150 10c0x1c1x1V160 10c0x1c1x1V160 20c0x1c1x1V150 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="8">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V170 10c0x1c1x1V180 10c0x1c1x1V180 20c0x1c1x1V170 20c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="9">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V10 30c0x1c1x1V20 30c0x1c1x1V20 40c0x1c1x1V10 40c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="10">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V30 30c0x1c1x1V40 30c0x1c1x1V40 40c0x1c1x1V30 40c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="11">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V50 30c0x1c1x1V60 30c0x1c1x1V60 40c0x1c1x1V50 40c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="12">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V70 30c0x1c1x1V80 30c0x1c1x1V80 40c0x1c1x1V70 40c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="13">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V90 30c0x1c1x1V100 30c0x1c1x1V100 40c0x1c1x1V90 40c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="14">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V110 30c0x1c1x1V120 30c0x1c1x1V120 40c0x1c1x1V110 40c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="15">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V130 30c0x1c1x1V140 30c0x1c1x1V140 40c0x1c1x1V130 40c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+    <Shape Type="Path" CutIndex="16">
+        <XForm>1 0 0 1 0 0</XForm>
+        <VertList>V150 30c0x1c1x1V160 30c0x1c1x1V160 40c0x1c1x1V150 40c0x1c1x1</VertList>
+        <PrimList>LineClosed</PrimList>
+    </Shape>
+</LightBurnProject>
