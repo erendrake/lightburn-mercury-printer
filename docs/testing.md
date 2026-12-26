@@ -32,7 +32,7 @@ row and add the date.
 | The window on the send and follow rules from the library (D64) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-18. **Never seen running** | The rules themselves are covered by tests. 74 jobs (the test pattern in several forms, the sample drawings, all the experiments) came out with the same bytes before and after the change |
 | Material test window (D72) | **Not run on the laser.** Opened on Chris's PC in dark and light mode, 2026-12-23, by a small test program. Every built-in preset decodes with `bad 0`. A test in two parts, sent to a stand-in on the same PC, arrived byte for byte. Its button in the main window has been compiled, not clicked | `MaterialTestBuilderTests`. Whether parts line up on one piece waits for experiment 27, steps 2 to 7 |
 | Experiments window (D62) | **Used at dad's** in Laser Send 0.3.1, 2026-12-19: it sent experiments 4, 19, 20 and 23. The version with 26 to 28 opened on Chris's PC in dark mode, 2026-12-20, and dad ran 3, 19, 26, 27 and 28 with it on 2026-12-21 | See "First look at the Experiments window" below |
-| Experiment jobs on the laser | **3 version 2, 4 (step 1), 19 (both versions), 20, 23, 26, 27 version 1 and 28 have run.** The rest, and 27 version 2's outlines, have not. Every step that sends builds at the defaults and decodes with `JobDecoder`. 27 version 2's seven jobs also decode with `bad 0` in `tools/render_job.py`, and its six outline jobs drawn over each other make one whole grid (2026-12-21) | `CatalogTests`, `GridExperimentsTests`; "Results" under Experiments |
+| Experiment jobs on the laser | **Some have run.** Which, and what came out, is in [experiment-results.md](experiment-results.md). Every step that sends builds at the defaults and decodes with `JobDecoder`. 27 version 2's seven jobs also decode with `bad 0` in `tools/render_job.py`, and its six outline jobs drawn over each other make one whole grid (2026-12-21) | `CatalogTests`, `GridExperimentsTests`; "Results" under Experiments |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7. **Firmware 2.28 has it as the power ramp, not the air** (firmware/commands.md), so expect no change in the air |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
 | Settings sent again partway through the line work | **Not safe.** Right with one square before the change (experiment 19 version 2, both steps, 2026-12-21). With 16 squares before each new set (27 version 1 step 2) the squares from the 7th of each set on seem to have burned with the next set's settings. Only experiment 19 still does it | "Results, 2026-12-21" under Experiments |
@@ -357,8 +357,8 @@ jobs are well formed by our own readers, nothing more.
 
 ### What each experiment answers
 
-When an experiment has been run, update the status row named here and add the
-date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 29) say so in the window.
+When an experiment has been run, add the run to [experiment-results.md](experiment-results.md), then
+update the status row named here and add the date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 29) say so in the window.
 
 | # | Dad's title | What it answers | Status row it updates |
 |---|---|---|---|
@@ -392,73 +392,11 @@ date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 29) sa
 | 28 | The same picture as shades and as dots | One built-in picture as Grayscale and as Stucki dots, on the same wood | "LightBurn pictures engraved as dots", "Grayscale pictures as depth" |
 | 29 | How far ahead does the laser read? | How many laser-off moves are needed before new settings, so they do not reach lines still waiting. A number and two boxes in each row: alike means too few, different means enough. The 0 row must fail | "Settings sent again partway" |
 
-### Results, 2026-12-19
+### Results
 
-At dad's, Laser Send 0.3.1, default numbers as far as is known. Measurements are from
-phone photos, so they compare marks within one photo only. **Confirmed**, **likely**
-(fits, not proven) and **open** mean what they say.
-
-| Run, in order | What happened | Verdict |
-|---|---|---|
-| 20, cardboard | Both squares equally heavy (burn score 1.70 and 1.72), about 3 times the strongest outline in 4. No panel error reported | **Confirmed:** no usable 17th setting. **Likely:** the 17th pair (power 90) landed in place 1 |
-| 4 step 1, cardboard, straight after 20 | Wrong order: outline 1 dark with heavy corners, 2 corner ticks only, 3 to 5 rising (0.59, 0.00, 0.46, 0.58, 0.62). The panel showed speed 10.0% | **Likely:** every pen one place late, so 2 to 5 got 10, 25, 40 and 55. **Confirmed:** speed 10 is the panel's 10.0% |
-| 4 step 1 again, clean cardboard, after a restart (assumed) | Faint to dark in drawing order | **Confirmed:** each pen has its own power on lines, and a job with only lines runs, and a restart fixed the order (Chris, 2026-12-20) |
-| 19 version 1 step 1, cardboard | First square faint, second dark | **Confirmed:** a setting sent partway applies from the next cut. **Likely:** the lone pair moved the places again |
-| 19 version 1 step 2, no restart (assumed) | Reversed: first dark, second faint | **Likely** step 1's shift. **Open:** whether a full set works. Version 2 asks |
-| 23, pine, no restart | See the status table. No alternating rows | **Confirmed:** 3D mode is accepted and levels change the burn. **Open:** what a level is worth |
-
-Not an experiment: a dinosaur picture, settings and restart not recorded, came out well but
-very dark, with two sets of evenly spaced ticks just outside its left edge. **Open.** Chris
-thinks they were part of the job and will ask dad.
-
-The dragon and phoenix photo was taken mid-run. The wood is clearly darker on one side of the
-row being engraved, which looks like a second pass going over the first. **Likely:** a second
-pass burns darker in 3D mode. Ask dad whether it was set to two passes (experiment 6).
-
-**Power 0.** The dark line in both shifted jobs hinted that the laser ignores a power of 0 and
-keeps the power that place had. Experiment 3 version 2 has since shown that power 0 burns (below).
-
-If settings come out wrong: laser off for 30 seconds, on again, then 4 step 1 as a check.
-Laser Send copies older than this change can still send 20 and 19 version 1. Do not run them.
-
-### Results, 2026-12-21
-
-At dad's, Laser Send 0.4.0 (his send log). Chris had told him to switch the laser off and on before every test, and
-he says he did. From phone photos, so darkness is compared within one photo only.
-
-| Run | What happened | Verdict |
-|---|---|---|
-| 19 version 2, both steps, cardboard | Faint then dark, both times | **Confirmed** for one square before the change. It could not show the trouble 27 did |
-| 27 version 1 step 1, light plywood (probably 3 mm Baltic birch, his usual) | All 81 squares in order, labels readable. Power 10 barely marks at speed 60 and up. Speed 10 is very dark with heavy soot from about power 40 | **Works.** A fair engraving chart for that wood |
-| 27 version 1 step 2, the same board | Power 10 and 20 dark in several rows, 30 faint, the whole speed 30 row too light | **Failed**, see below |
-| 26, once | The board was turned between the steps, so the grain runs differently. Darkness at powers 10 to 50 was 17, 24, 27, 26, 33% for levels and 15, 31, 34, 40, 50% for ordinary fills. 27 was burned on the same board afterwards, so the later photo shows both | **Open:** whether an ordinary fill burns more than the same level, or it was the grain |
-| 26 step 1 against 27 step 1, same board, grain and speed 20 | Levels for powers 10 to 50 gave 20, 27, 34, 33, 43% at pen power 50 and 17, 22, 32, 34, 37% at pen power 100 | **Likely:** a level is a power of its own |
-| 28 step 1, shades, a knotty softwood | Good. The light end of the strip and the light side of the ball are bare. Lines 0.3 mm wide stay apart, 0.2 mm fill in | **Works** |
-| 28 step 2, dots, same wood | 10.6 mm in from the back it jumped about 72 mm to the right and carried on. Dad did not touch it. Sent again it ran fine (no photo yet) | **Open**, see below |
-| 3 version 2, steps 1 and 2, cardboard | The power 0 rectangle is about as dark as the power 40 square | **Confirmed:** power 0 does not turn the laser off. **Likely:** it keeps the power from before. The two sends were 81 seconds apart, so a restart in between is unlikely but not ruled out |
-
-**27's outlines: new settings reach squares not drawn yet.** The settings went out 16 at a time.
-In each set the first 6 squares fit their own settings, and from the 7th on they fit the next
-set's. Line darkness measured in the photo fits a change after square 6 best, of all 17 places
-it could be. **Likely:** the laser reads ahead and the new set overwrites the places waiting squares
-will use. The slowest row burned dark where the next set had power 0, which fits experiment 3.
-So settings are sent once per job (D67). A LightBurn job always did that.
-
-**28's jump: a lost move back.** Each engraved row starts where the last one ended. The jump
-measures 71.7 mm and the rows there are 71.5 mm wide (1408 px), so one missed `PR-1408,0;` would do
-exactly this. Dad's Sent jobs folder has the copy that jumped and the one that did not: the same
-bytes, right at that spot, both sent on the first try. **Confirmed:** it is not the job.
-**Open:** whether it was lost between the PC and the laser or in the laser. Any engraving could do
-it. Note the time, file and place if it happens again. Until then, stay near long jobs.
-
-**Also in the send log:** experiments 1, 4 step 2, 14 (twice) and 25 step 1 were sent on 2026-12-19. What
-came out was not written down: ask dad. "Sent" means the print server took it, not that it was run.
-
-**Next:**
-
-1. 27 version 2, steps 2 to 7, on 3 mm Baltic birch.
-2. 26 on a clean piece, not turned between the steps.
-3. 9, cutting through, with Chris there.
+They are in [experiment-results.md](experiment-results.md): one line per experiment at the top, then
+every run with its verdict and measurements. Notes that point to "Results, 2026-12-19" or "Results,
+2026-12-21" mean that page.
 
 ### Before the experiments are used (Chris)
 
