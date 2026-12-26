@@ -7,6 +7,8 @@ the namespace.
     src/MercuryLaser/            the library (one package: Clipper2)
     src/MercuryLaser.Cli/        console app, builds as "mercury"
     src/LaserSend/               Windows Forms window
+    src/MercuryLaser.Sim/        the simulated laser, without a window (docs/simulator.md)
+    src/LaserSim/                its Windows Forms window
     tests/MercuryLaser.Tests/    xUnit tests
     tools/render_job.py          decode a job to a summary and a picture
     tools/make_icon.py           draws the LaserSend icon
@@ -32,6 +34,9 @@ Experiments (D62) skip the readers: each step makes its own `PenWork` for
 `JobBuilder`, or, for forms `JobBuilder` cannot write, calls `JobWriter`
 directly. Either way the result is a `LaserJob` that goes through
 `JobLimitCheck` and then the same sender.
+
+The Material test window (D72) makes `PenWork` for `JobBuilder` too, one job per 16 settings, and
+uses the same limit check and sender.
 
 Sending, from a click on Send in the window (D64):
 
@@ -237,12 +242,22 @@ Format details: [lightburn-file-format.md](lightburn-file-format.md).
 `BottomUpExperiment` 17, `RelativeStartExperiment` 18, `PenChangeExperiment` 19,
 `MemoryExperiment` 21, `ShapesExperiment` 22,
 `StampExperiment` 25,
-`GrayMatchExperiment` 26, `MaterialGridExperiment` 27, `DotsOrShadesExperiment` 28; 3, 20, 23 and 24 are retired), each with
+`GrayMatchExperiment` 26, `MaterialGridExperiment` 27, `DotsOrShadesExperiment` 28, `ReadAheadExperiment` 29; 3, 20, 23 and 24 are retired), each with
 an `Experiment` property, plus internal helpers: `ExperimentShapes` (fill squares and
 outlined boxes), `FillSettingsText` and `ChrisAsksText` (shared lines of dad's text),
 `WriterJob` (picture, report, bed check and park for jobs written with `JobWriter`
 directly) and `ProbeShape` (one probe of experiment 22). `ChrisAsksText.WaitForChris`
 is the first line of experiment 25's step 2.
+
+### `MaterialTests` (D72)
+
+| Type | Role |
+|---|---|
+| `MaterialTestSpec`, `MaterialTestAxis`, `MaterialTestLayer`, `MaterialTestParam`, `MaterialTestMode` | What is set in the window, in mm/s and mm: rows, columns, the material setting, text and border |
+| `MaterialTestBuilder` | The spec to jobs: values, layout, text strokes, one pen per setting, 16 pens to a part |
+| `ShadedSquares` | Filled squares in 3D mode: one setting for each speed, powers as levels, so a big grid is one job |
+| `MaterialTest` | The finished parts, where the test lands, and its pictures (on the table and close up) with one part in black |
+| `MaterialTestPreset`, `MaterialTestStore` | The presets that come with the program, the saved ones and the last test (`material-tests.json`) |
 
 ### `Calibration`
 
@@ -293,6 +308,10 @@ when `--config` names a file.
   sets the few colors that are ours and runs again when Windows changes its
   colors. An Experiments... button after Settings opens `ExperimentsForm`; it
   is off while the main window sends.
+- `LaserSend/MaterialTestForm` (D72): opened by the Material test... button, modal. The boxes,
+  the pictures, and Send for one part at a time. Any change turns Send off until the test is built again,
+  and starts over at part 1. `NumberField` is a number box with its unit in it; `PresetNameForm`
+  asks for a preset's name.
 - `LaserSend/ExperimentsForm` (D62): opened by the Experiments... button after
   Settings, modal. The dropdown of experiments, the big "EXPERIMENT n - STEP m
   OF k" heading, the step's text and the "For Chris" line, the job on the

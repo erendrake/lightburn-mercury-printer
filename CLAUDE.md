@@ -41,6 +41,16 @@ format, the LightBurn file format, architecture, and testing.
 5. Do not commit or push unless asked. **Merging to `main` is releasing** (D63): dad's
    Laser Send installs it by itself. Never merge unless asked.
 
+## Backlog
+
+`docs/backlog.md` is the one list of open threads. Read it when asked what is next.
+Before you finish any piece of work, update it in the same change:
+- Add what you leave open: anything not checked, a question for Chris or dad, an idea
+  that was agreed but not built. A pull request's "Not checked" list goes here too.
+- Delete what got finished, and move what Chris turned down to "Decided no".
+
+Keep each item to a line or two and link to the details.
+
 ## Layout
 
     src/MercuryLaser/            class library: ALL of the logic; one NuGet package, Clipper2 (kerf, D69)
@@ -54,18 +64,22 @@ format, the LightBurn file format, architecture, and testing.
       Workflow/                  DrawingConverter (entry point), and what the window decides: SendGate, SendApprover, FollowPlan (D64)
       Sending/                   SendRunner (every send goes through it), JobSender, LprClient, RawTcpClient
       Calibration/               TestPattern
+      MaterialTests/             the Material test window's grid of squares, its parts and presets (D72)
       Experiments/               the guided experiments (D62): catalog, overrides, limit check, stamp
       Configuration/             LaserSettings and its parts
       Release/                   AppVersion, ReleaseInfo (two values that must never change, D63)
     src/MercuryLaser.Cli/        console app, builds as "mercury": make, convert, send, experiment
-    src/LaserSend/               Windows Forms window for dad, and its Experiments window. UpdateCheck updates it (Velopack)
-    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder
+    src/LaserSend/               Windows Forms window for dad, and its Material test and Experiments windows. UpdateCheck updates it (Velopack)
+    src/MercuryLaser.Sim/        the simulated laser, no window: print server, job reader, motion, panel, burn marks (D68)
+    src/LaserSim/                its window, for Chris. Not released to dad
+    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder; Golden/ the 46 saved jobs
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
     assets/                      the icon as one PNG per size
     lightburn/Mercury.lbzip      the LightBurn device to import (597 x 410 mm, origin front left)
     pattern.json                 settings (print server, DPI, test pattern, workspace)
     docs/                        notes: read these before changing behavior
+    docs/firmware/               how the laser works inside (from firmware 2.28; dad's is 1.42): start with quirks.md
     GitVersion.yml               how the version is worked out from git (D63)
     .config/dotnet-tools.json    GitVersion, and only that: "dotnet tool restore" mixes up two tools on a fresh machine
     .gitleaks.toml               rules for the secret scan
@@ -85,6 +99,7 @@ format, the LightBurn file format, architecture, and testing.
     dotnet run --project src/MercuryLaser.Cli -- send file.prn        # SENDS TO THE LASER (rule 1)
     dotnet run --project src/MercuryLaser.Cli -- lightburn            # what LightBurn has open and whether its machine matches (asks LightBurn for permission once)
     dotnet run --project src/LaserSend                                # the window (Windows only)
+    dotnet run --project src/LaserSim                                 # the simulated laser: point Laser Send at 127.0.0.1 (docs/simulator.md)
     dotnet run --project src/MercuryLaser.Cli -- --version            # 0.0.0-dev on your own machine
 
 Releases (D63): each merge to `main` that touches more than docs goes out as the next
@@ -133,6 +148,8 @@ Other conventions:
    writer's internals.
 2. `CapturedJobTests` compares our writer with the one real job from the old
    driver, byte for byte. If it fails, the change is wrong, not the test.
+   When a test on the laser settles something, change the simulator with it
+   (docs/simulator.md, "When we learn something").
 3. `GoldenJobTests` runs every drawing in `tests/MercuryLaser.Tests/Golden/Cases`
    and compares the job and the report with the stored ones. A failure there
    means the change altered a job or a message. If that was intended, run
@@ -145,7 +162,7 @@ Other conventions:
    must say `bad 0`.
 5. If you change the job format code, update `docs/job-format.md` in the same
    change and keep its verified / code / inferred markers honest.
-5. CI (`.github/workflows/ci.yml`, on every pull request, Windows runner) runs the
+6. CI (`.github/workflows/ci.yml`, on every pull request, Windows runner) runs the
    same gate: `dotnet format --verify-no-changes`, a `-warnaserror` build of the
    whole solution, `dotnet test`, and a smoke test that converts the test pattern
    and `lightburnTestFiles/SimpleShaleTestFile.lbrn2` and requires `bad 0` from
@@ -224,7 +241,7 @@ by Layer is on), and an outline cut before another layer's lines inside it is
 flagged; not run on the laser.
 The rules for sending and following live in the library (D64), not in the window; the
 window with them has been compiled, not run. An Experiments window (D62) opens from the
-main window: 24 guided experiments for dad (1 to 28; 3, 20, 23 and 24 are retired), numbers changeable from
+main window: 25 guided experiments for dad (1 to 29; 3, 20, 23 and 24 are retired), numbers changeable from
 `experiments.json`, speed capped at 90 and power at 100 by a check that reads
 each job before it is sent. Experiments ran on 2026-12-19 and 2026-12-21
 (testing.md, "Results"): settings must go out in full sets of 16 or later jobs are
@@ -237,4 +254,6 @@ builds on Windows, though it compiles from a Mac with
 `-p:EnableWindowsTargeting=true`); CI on Windows last ran 706, before the page
 choice and everything after it. Not done yet: the window has not been seen with
 the origin mark, the bed size or the Page list, no cut from a file dad's LightBurn saved is on record (several were sent, docs/testing.md),
-a LightBurn text object has not been tried, and 27 version 2's outlines have not run. See `docs/testing.md`.
+a LightBurn text object has not been tried, and 27 version 2's outlines have not run. A Material test window like
+LightBurn's (D72) burns a grid of speeds and powers, in parts of 16 settings; opened on
+Windows, not run on the laser. See `docs/testing.md`.

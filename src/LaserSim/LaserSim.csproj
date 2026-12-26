@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The simulated laser's window: panel, bed and log. The work is in MercuryLaser.Sim.
+       For Chris; not part of what is installed on dad's PC. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>LaserSim</RootNamespace>
+    <AssemblyName>LaserSim</AssemblyName>
+    <!-- WFO5001: see LaserSend.csproj. -->
+    <NoWarn>$(NoWarn);WFO5001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MercuryLaser.Sim\MercuryLaser.Sim.csproj" />
+  </ItemGroup>
+
+</Project>
