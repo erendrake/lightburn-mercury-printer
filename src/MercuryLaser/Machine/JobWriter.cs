@@ -17,6 +17,9 @@ public sealed class JobWriter
     /// <summary>The most bytes one row can hold: its length is sent in two bytes.</summary>
     private const int MaxRowBytes = 65535;
 
+    /// <summary>How far each of the <see cref="Idle"/> moves goes.</summary>
+    private const int IdlePixels = 20;
+
     private readonly MemoryStream _out = new();
     private readonly IReadOnlyList<PenSetting> _pens;
     private readonly int _dpi;
@@ -187,6 +190,22 @@ public sealed class JobWriter
         Ascii("PU;");
         foreach (PenSetting pen in pairs) Ascii(Invariant($"VS{pen.SpeedTenths};FS{pen.PowerPercent};"));
         _currentPen = 0;                                                // select the pen again
+    }
+
+    /// <summary>
+    /// Short moves back and forth on the spot with the laser off, in the line part of the job. They
+    /// fill the laser's queue, so that lines sent before them are done before settings sent after
+    /// them (<see cref="RedefinePens"/>). How many it takes is what experiment 29 asks.
+    /// </summary>
+    public void Idle(int moves)
+    {
+        if (!_vectorStarted) throw new InvalidOperationException("Idle moves can only be sent after the line work has started.");
+        for (int i = 0; i < moves; i++)
+        {
+            int dx = i % 2 == 0 ? IdlePixels : -IdlePixels;
+            Ascii(Invariant($"PU{dx},0;"));
+            _headX += dx;
+        }
     }
 
     /// <summary>

@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1353 of 1354 pass on a Mac, 2026-12-22, with D69. The other, a slow-server timing test in `RawTcpClientTests`, sends too fast there to prove anything, with or without D69. Before that, 1328 pass on Chris's Windows PC, 2026-12-21, with D67. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1494 pass on Chris's Windows PC, 2026-12-25, with D72 and D73. Before that, 1353 of 1354 pass on a Mac, 2026-12-22, with D69. The other, a slow-server timing test in `RawTcpClientTests`, sends too fast there to prove anything, with or without D69. Before that, 1328 pass on Chris's Windows PC, 2026-12-21, with D67. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -30,11 +30,13 @@ row and add the date.
 | Engraving front to back (`engraveOrder: frontToBack`, D60) | **Not run on the laser.** Decodes with `bad 0` and the same picture as back to front for the test pattern and two LightBurn files | Build `mercury make` and `mercury make --front-to-back`, cut both on scrap, and compare how clean they are and whether the rows line up |
 | Stamp shoulder (experiment 25, step 2) | **Not run.** Rendered on a desk only | The row form is captured; the slope is ours and wider than the old driver's own (job-format.md, "Stamp shoulder"). Step 1, the same picture as plain fill, uses the form that has run |
 | The window on the send and follow rules from the library (D64) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-18. **Never seen running** | The rules themselves are covered by tests. 74 jobs (the test pattern in several forms, the sample drawings, all the experiments) came out with the same bytes before and after the change |
+| Material test window (D72) | **Not run on the laser.** Opened on Chris's PC in dark and light mode, 2026-12-23, by a small test program. Every built-in preset decodes with `bad 0`. A test in two parts, sent to a stand-in on the same PC, arrived byte for byte. Its button in the main window was clicked and opened it, dark mode, 2026-12-25 | `MaterialTestBuilderTests`. Whether parts line up on one piece waits for experiment 27, steps 2 to 7 |
 | Experiments window (D62) | **Used at dad's** in Laser Send 0.3.1, 2026-12-19: it sent experiments 4, 19, 20 and 23. The version with 26 to 28 opened on Chris's PC in dark mode, 2026-12-20, and dad ran 3, 19, 26, 27 and 28 with it on 2026-12-21 | See "First look at the Experiments window" below |
 | Experiment jobs on the laser | **3 version 2, 4 (step 1), 19 (both versions), 20, 23, 26, 27 version 1 and 28 have run.** The rest, and 27 version 2's outlines, have not. Every step that sends builds at the defaults and decodes with `JobDecoder`. 27 version 2's seven jobs also decode with `bad 0` in `tools/render_job.py`, and its six outline jobs drawn over each other make one whole grid (2026-12-21) | `CatalogTests`, `GridExperimentsTests`; "Results" under Experiments |
 | Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7. **Firmware 2.28 has it as the power ramp, not the air** (firmware/commands.md), so expect no change in the air |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
 | Settings sent again partway through the line work | **Not safe.** Right with one square before the change (experiment 19 version 2, both steps, 2026-12-21). With 16 squares before each new set (27 version 1 step 2) the squares from the 7th of each set on seem to have burned with the next set's settings. Only experiment 19 still does it | "Results, 2026-12-21" under Experiments |
+| Laser-off moves before new settings (`JobWriter.Idle`, experiment 29, D73) | **Not run on the laser.** In the simulator, whose read-ahead is fitted to 2026-12-21 and firmware 2.28, 0, 20 and 40 moves are too few and 60 or more are enough | Experiment 29 |
 | Probe forms: relative start, HP-GL shapes | **Not run** | All guesses but the relative start's `PU;PR`. Decoded on a desk only. Experiments 18 and 22, only when Chris asks |
 | A job whose settings are not in full sets of 16 is refused at Send (`SettingsBlockCheck`, D66) | Covered by tests, including the four captured jobs passing | `SettingsBlockCheckTests` |
 | Power 0 | **Does not turn the laser off** (experiment 3 version 2, 2026-12-21): the outline at power 0 came out about as dark as the square before it. A LightBurn layer at power 0 is refused, and so is any job that works at power 0, at Send (`ZeroPowerCheck`, D67) | "Results, 2026-12-21" under Experiments; `ZeroPowerCheckTests` |
@@ -356,7 +358,7 @@ jobs are well formed by our own readers, nothing more.
 ### What each experiment answers
 
 When an experiment has been run, update the status row named here and add the
-date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 28) say so in the window.
+date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 29) say so in the window.
 
 | # | Dad's title | What it answers | Status row it updates |
 |---|---|---|---|
@@ -388,6 +390,7 @@ date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 28) sa
 | 26 | Matching shades to ordinary squares | What power a 3D mode level gives, against ordinary fills on the same wood | "Gray rows, 3D mode" |
 | 27 | Material test: every speed and power (version 2) | Step 1: 81 filled squares in 3D mode, the same job as version 1. Steps 2 to 7: 81 outlines on one piece, in six jobs of up to 16 settings | "Gray rows, 3D mode", "Laser applies different power per pen, on cuts" |
 | 28 | The same picture as shades and as dots | One built-in picture as Grayscale and as Stucki dots, on the same wood | "LightBurn pictures engraved as dots", "Grayscale pictures as depth" |
+| 29 | How far ahead does the laser read? | How many laser-off moves are needed before new settings, so they do not reach lines still waiting. A number and two boxes in each row: alike means too few, different means enough. The 0 row must fail | "Settings sent again partway" |
 
 ### Results, 2026-12-19
 
@@ -484,7 +487,7 @@ Seen on Chris's PC in dark mode on 2026-12-20 (experiment 28 step 1 only). Still
 - It opens smaller than the main window, which stays in view around it. Close
   experiments (top right) and Esc both close it, and neither does during a send.
 - The dropdown, in dark and light mode: group headings bold and gray and not
-  selectable, experiments indented, "(only when Chris asks)" on 9, 10, 18, 19, 21, 22, 24 and 26 to 28, and "(version 2)" on 3 and 19.
+  selectable, experiments indented, "(only when Chris asks)" on 9, 10, 18, 19, 21, 22 and 26 to 29, and "(version 2)" on 3 and 19.
 - "EXPERIMENT n - STEP m OF k" big and readable. Numbered lines in the step
   text wrap with a hanging indent. Nothing cut off at 125% and 150% scaling.
 - Tab order: dropdown, Close experiments, Back, Send, Next. After changing step or sending, Send

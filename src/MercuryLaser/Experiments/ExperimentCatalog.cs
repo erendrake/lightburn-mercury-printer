@@ -32,6 +32,7 @@ public static class ExperimentCatalog
         GrayMatchExperiment.Create(),
         MaterialGridExperiment.Create(),
         DotsOrShadesExperiment.Create(),
+        ReadAheadExperiment.Create(),
     };
 
     /// <summary>

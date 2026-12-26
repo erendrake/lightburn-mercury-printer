@@ -20,6 +20,7 @@ laser's print server over the network. Then you press Start on the laser.
 - [How LightBurn layers are used](#how-lightburn-layers-are-used)
 - [What it does not do](#what-it-does-not-do)
 - [Setup](#setup)
+- [Material test](#material-test)
 - [The simulated laser](#the-simulated-laser)
 - [Experiments](#experiments)
 - [Build, test, run](#build-test-run)
@@ -51,7 +52,7 @@ wood.
 - **Works on the laser:** engraving, line work, different power per layer,
   Grayscale pictures, and cutting through 3 mm Baltic birch (power 100, speed 3%
   or slower).
-- **Not tried on the laser:** Kerf Offset, front to back engraving, inner shapes
+- **Not tried on the laser:** the Material test window, Kerf Offset, front to back engraving, inner shapes
   cut first, and most of the experiments. Nobody has timed the head, so speeds
   in mm/s rest on GCC's own figure for the top speed.
 - **Checked without the laser:** the job writer reproduces a real job from the
@@ -241,6 +242,19 @@ Where settings live:
 [docs/print-server.md](docs/print-server.md) covers the print server: finding
 the queue name, resetting it, and what to do when it dies.
 
+## Material test
+
+The Material test... button finds settings for a new material. It burns a grid of
+squares at different speeds and powers, laid out like LightBurn's own Material
+Test. Drag it to where the scrap is, send it, and type the best square's numbers
+into LightBurn.
+
+![The Material test window](docs/images/material-test.png)
+
+A test with more than 16 settings goes out in parts, each with its own Send and
+Start. Do not move the material until the last part is done. Nothing from this
+window has run on the laser yet.
+
 ## The simulated laser
 
 A window that stands in for the print server and the laser, for working on the
@@ -276,7 +290,7 @@ How to use it, and how sure each behavior is:
 
 ## Experiments
 
-The Experiments... button opens 24 guided experiments that find out what the
+The Experiments... button opens 25 guided experiments that find out what the
 laser does: good powers and speeds, cutting through, engraving direction and so
 on. Each step says what material it needs, shows where on the table the work
 goes, and sends nothing until its Send button is clicked. Every job is checked
@@ -360,6 +374,7 @@ Inside the library, by folder:
 | `Conversion` | The shared back end: checks, engraving, cut order, the report and the picture. |
 | `Workflow` | The way in, and the rules for when a job may be sent. |
 | `Sending` | LPR and raw TCP, retries, Check connection, the queue name finder, the logs. |
+| `MaterialTests` | The Material test grid, its parts and presets. |
 | `Experiments` | The guided experiments and their limits. |
 | `Configuration` | `pattern.json` and the per-user saved state. |
 | `Calibration` | The power and speed test pattern. |
