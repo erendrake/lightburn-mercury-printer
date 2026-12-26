@@ -15,7 +15,7 @@ Warnings:
 
 == Job (what the laser would do, decoded) ==
 Name: fill-and-line
-Size: 5365 bytes
+Size: 5066 bytes
 Pen table (speed in tenths of a percent, power in percent):
   pen 1: speed 19, power 60
   pen 2: speed 281, power 35
@@ -24,7 +24,7 @@ Pens selected, in order: 2, 1
 Pen 2:
   engraves 148 rows (74 right to left), 43808 pixels, x 588 to 883, y 3469 to 3616
 Pen 1:
-  cuts 77 segments, x 539 to 933, y 3420 to 3666
+  cuts 32 segments, x 539 to 933, y 3420 to 3666
 Head ends at 1031, 1
 
 == Picture ==
@@ -48,7 +48,7 @@ x 539 to 933, y 3420 to 3666, one character = 6 x 12 pixels
 *.......##################################################.......*
 *................................................................*
 *................................................................*
-**..............................................................**
+**.............................................................***
 ..**************************************************************..
 
 == Commands (everything except the engraved rows) ==
@@ -250,82 +250,37 @@ SP1
 PR
 PU355,50
 PD6,0
-PD2,-1
-PD2,0
-PD2,-1
-PD1,0
-PD1,-1
-PD2,-1
-PD1,-1
-PD1,0
-PD5,-5
-PD1,-2
-PD2,-2
-PD0,-1
-PD1,-2
-PD1,-1
-PD0,-1
-PD1,-2
-PD0,-2
-PD1,-2
-PD0,-196
-PD-1,-1
-PD0,-3
-PD-1,-1
-PD0,-1
-PD-1,-2
-PD-1,-1
-PD0,-1
-PD-1,-2
-PD-9,-9
-PD-2,0
-PD-1,-1
-PD-1,0
-PD-2,-1
-PD-1,0
-PD-1,-1
-PD-3,0
-PD-2,-1
-PD-340,0
-PD-2,1
-PD-2,0
-PD-2,1
-PD-1,0
-PD-1,1
-PD-2,0
-PD-1,1
-PD-1,0
-PD-2,1
-PD-8,8
-PD-1,2
-PD0,1
-PD-1,1
-PD0,2
-PD-1,1
-PD0,1
-PD-1,2
-PD0,2
-PD-1,2
-PD0,193
-PD1,1
-PD0,3
-PD1,1
-PD0,2
-PD1,1
-PD0,1
-PD1,2
-PD0,1
-PD2,2
-PD1,2
-PD5,5
-PD1,0
-PD2,1
-PD2,2
-PD2,0
-PD1,1
-PD3,0
-PD1,1
-PD340,0
+PD6,-2
+PD5,-3
+PD4,-3
+PD4,-5
+PD2,-4
+PD2,-5
+PD1,-6
+PD0,-190
+PD-1,-7
+PD-3,-6
+PD-5,-6
+PD-4,-4
+PD-4,-2
+PD-8,-2
+PD-5,-1
+PD-334,0
+PD-7,1
+PD-7,3
+PD-6,4
+PD-5,5
+PD-2,4
+PD-2,8
+PD-1,5
+PD0,188
+PD2,7
+PD2,6
+PD4,6
+PD5,4
+PD4,3
+PD8,2
+PD339,0
 PU
 PR128,-3665
 PG
