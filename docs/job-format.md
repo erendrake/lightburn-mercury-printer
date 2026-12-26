@@ -69,9 +69,12 @@ ESC%NUntitled-1 ESC IN; VS500;FS50; (x16) RS65535;PIAuto;IP0,0,2032,2032;SC0,500
   any other job at Send.
 - `FS0` does not turn the laser off: an outline sent at power 0 burned about as dark as the line
   before it. [seen on the laser, 2026-12-21] It looks as if the laser ignores the 0 and keeps that
-  place's old power. [inferred] `ZeroPowerCheck` refuses a job that selects such a pen.
+  place's old power. [inferred] Firmware 2.28 does not: there it is about 0.5%
+  ([firmware/power.md](firmware/power.md)). `ZeroPowerCheck` refuses a job that selects such a pen.
 - `RS65535` with default settings. It is the sum of `2^(pen-1)` over the pens with
   "air while engraving" on [code, from the driver's header writer at 0x410c5f].
+  **Firmware 2.28 reads it as the power ramp for lines, one bit a pen, and has no command for the air**
+  ([firmware/commands.md](firmware/commands.md)). The user manual lists a power ramp per pen in the driver too. Dad's 1.42 is not checked.
   Ours writes it from `PenWork.AirWhileEngraving` (default all on). Whether the
   laser obeys it is open until experiment 7.
 - `PIAuto;` when PPI is on Auto. `PI<number>;` for a PPI between 30 and 1500.
@@ -232,7 +235,9 @@ PR;PU<dx>,<dy>;             only when the next cut starts somewhere else
 PD<dx>,<dy>; ...
 ```
 
-No `SP` is sent if the pen is the one already selected for the raster.
+No `SP` is sent if the pen is the one already selected for the raster. In firmware 2.28 `ESC %E` sets the speed to 50% until the
+next `SP`, so those cuts would run at 50%. The capture cannot show it: all its pens are at 50%.
+([firmware/quirks.md](firmware/quirks.md))
 
 When there is no raster section [code, not in the capture]:
 
@@ -313,12 +318,13 @@ drawing:
    with different settings came out different, and the order was as expected.
 3. `VS` / `FS` values other than the defaults: they work (item 2). Whether the
    units are exactly 0.1% and 1% has not been measured.
-4. Whether the laser obeys `RS` (the mask is known from the driver code; experiment 7 tests it).
+4. What `RS` does. The driver's code suggests the air, firmware 2.28 and the manual the power ramp in lines. Experiment 7 looks for the air only.
 5. Answered 2026-12-19: the vector-only start sequence (section 7, second form) runs.
-6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers.
+6. Explicit PPI values and what they do to the `ESC *U` / `ESC *M` numbers. What those two mean is in
+   [firmware/power.md](firmware/power.md).
 7. DPIs other than 500.
-8. 3D mode on the laser: it is accepted (2026-12-19). Open: whether the bytes are absolute
-   or relative to `FS`, and how deep a level burns.
+8. 3D mode on the laser: it is accepted (2026-12-19). The bytes are absolute in firmware 2.28, and look
+   it on the wood (2026-12-21). Open: how deep a level burns.
 9. Whether one job can switch between `ESC %A;` and `ESC %D;`. We never do.
 
 ## 12. Experimental forms

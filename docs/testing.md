@@ -10,7 +10,7 @@ row and add the date.
 | Job format: header, coordinates, raster rows, cuts after raster, job end | Matches one real job | The capture decodes back to the exact drawing |
 | Our writer's output is well formed | Checked on a desk | Every job we produce is decoded by `tools/render_job.py` with `bad 0` and the right picture |
 | Our writer reproduces the real job | Yes, byte for byte, header through last cut | Unit test `CapturedJobTests` |
-| Unit tests | 1463 pass on Chris's Windows PC, 2026-12-25, with D72 and D73. Before that, 1353 of 1354 pass on a Mac, 2026-12-22, with D69. The other, a slow-server timing test in `RawTcpClientTests`, sends too fast there to prove anything, with or without D69. Before that, 1328 pass on Chris's Windows PC, 2026-12-21, with D67. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
+| Unit tests | 1494 pass on Chris's Windows PC, 2026-12-25, with D72 and D73. Before that, 1353 of 1354 pass on a Mac, 2026-12-22, with D69. The other, a slow-server timing test in `RawTcpClientTests`, sends too fast there to prove anything, with or without D69. Before that, 1328 pass on Chris's Windows PC, 2026-12-21, with D67. Before that, 1306 pass under real xUnit on a Mac, 2026-12-18, with pictures and 3D mode (D65) merged with the page choice, engrave order, inner cuts first, experiments, releases and the send and follow rules (D59 to D64). The tests as of commit 20ef4cc, before the send and follow rules, passed on Windows (GitHub Actions) in PR #11, 2026-12-18 | The first Windows run caught a Windows-only bug in the send log's file names, now fixed. Before 2026-12-08 they had only gone through a stand-in runner; see below |
 | CI on Windows (format, strict build incl. LaserSend, tests, smoke decode) | Green on GitHub, PR #5, 2026-12-16 (run 49856124635) | `.github/workflows/ci.yml` |
 | Follow LightBurn (local API client) | Seen working on Chris's PC with LightBurn 2.2.02: pairing, and loading the open file | Screenshot, 2026-12-03 |
 | Machine setup check (LightBurn's device size against the settings) | Name and size read from Chris's real LightBurn 2.2.02. The first version got the units wrong and flagged a correct device; fixed, with that case as a test. The fixed version has run against a fake only | Screenshot, 2026-12-03 |
@@ -33,7 +33,7 @@ row and add the date.
 | Material test window (D72) | **Not run on the laser.** Opened on Chris's PC in dark and light mode, 2026-12-23, by a small test program. Every built-in preset decodes with `bad 0`. A test in two parts, sent to a stand-in on the same PC, arrived byte for byte. Its button in the main window has been compiled, not clicked | `MaterialTestBuilderTests`. Whether parts line up on one piece waits for experiment 27, steps 2 to 7 |
 | Experiments window (D62) | **Used at dad's** in Laser Send 0.3.1, 2026-12-19: it sent experiments 4, 19, 20 and 23. The version with 26 to 28 opened on Chris's PC in dark mode, 2026-12-20, and dad ran 3, 19, 26, 27 and 28 with it on 2026-12-21 | See "First look at the Experiments window" below |
 | Experiment jobs on the laser | **3 version 2, 4 (step 1), 19 (both versions), 20, 23, 26, 27 version 1 and 28 have run.** The rest, and 27 version 2's outlines, have not. Every step that sends builds at the defaults and decodes with `JobDecoder`. 27 version 2's seven jobs also decode with `bad 0` in `tools/render_job.py`, and its six outline jobs drawn over each other make one whole grid (2026-12-21) | `CatalogTests`, `GridExperimentsTests`; "Results" under Experiments |
-| Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
+| Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7. **Firmware 2.28 has it as the power ramp, not the air** (firmware/commands.md), so expect no change in the air |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
 | Settings sent again partway through the line work | **Not safe.** Right with one square before the change (experiment 19 version 2, both steps, 2026-12-21). With 16 squares before each new set (27 version 1 step 2) the squares from the 7th of each set on seem to have burned with the next set's settings. Only experiment 19 still does it | "Results, 2026-12-21" under Experiments |
 | Laser-off moves before new settings (`JobWriter.Idle`, experiment 29, D73) | **Not run on the laser.** In the simulator, whose read-ahead is fitted to 2026-12-21 and firmware 2.28, 0, 20 and 40 moves are too few and 60 or more are enough | Experiment 29 |
@@ -600,7 +600,7 @@ units and show exactly what the driver sends for mixed pens.
 1. Does the laser apply per-pen power on cuts? Inside engraving?
 2. Are `VS` and `FS` really 0.1% and 1% units across the range?
 3. Does the cuts-only start sequence work?
-4. What does `RS` do? What do explicit PPI values change?
+4. What does `RS` do? Firmware 2.28 says the power ramp in lines. What do explicit PPI values change?
 5. Does the TRENDnet box accept LPR from a PC other than the one it was set up
    with? What is its queue name? Does it also listen on 9100?
 6. Which corner does LightBurn measure from once a real 597 x 410 device is set
@@ -618,6 +618,9 @@ units and show exactly what the driver sends for mixed pens.
     output with the device set up, once in mm and once in inches.
 11. Are curves smooth enough as short straight cuts?
 12. Do repeated passes on engraving behave?
+
+13. From reading firmware 2.28 (2026-12-23), five tests that would tell how far it holds for dad's 1.42: they are
+    in [firmware/quirks.md](firmware/quirks.md), "Open". None has run.
 
 ## Known gaps in the code
 

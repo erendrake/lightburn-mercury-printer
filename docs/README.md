@@ -14,6 +14,7 @@ Written 2026-12-03, covering the work from late November 2026 to that date.
 | [testing.md](testing.md) | What is and is not verified, how it was checked, the on-site test plan, open questions |
 | [setup.md](setup.md) | Setting up the 64-bit PC and LightBurn, and dad's day-to-day process |
 | [print-server.md](print-server.md) | The TRENDnet print server: queue name, reset, what to do when it dies, links to its manuals |
+| [firmware/](firmware/README.md) | How the laser works inside, from GCC's firmware 2.28 and the manuals: quirks, commands, motion, power, memory, every key of the panel |
 | [simulator.md](simulator.md) | The simulated laser: how to use it, what it knows, what it guesses, how to teach it |
 | [handoff-bitmap-engraving.md](handoff-bitmap-engraving.md) | LightBurn images: dithers as ordinary engraving (built, D65); grayscale as depth via the driver's 3D mode (built, engraved) |
 
