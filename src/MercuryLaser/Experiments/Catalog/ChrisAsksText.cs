@@ -1,6 +1,6 @@
 namespace MercuryLaser.Experiments.Catalog;
 
-/// <summary>Lines the only-when-Chris-asks experiments (9, 10, 18, 19, 21, 22 and 26 to 28) share, so they read the same way.</summary>
+/// <summary>Lines the only-when-Chris-asks experiments (9, 10, 18, 19, 21, 22 and 26 to 29) share, so they read the same way.</summary>
 internal static class ChrisAsksText
 {
     /// <summary>The first setup line of each of these experiments.</summary>
