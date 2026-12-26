@@ -29,6 +29,8 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
 - **Speed on lines (27 step 8, slow lines).** 27's outlines came out darker at higher speeds. One job on
   3 mm Baltic birch settles it, with Chris there ([27, Open](experiment-results.md#27-material-test-every-speed-and-power)).
   Also: where between speeds 1 and 10 does it stop cutting? Needs "Fire wording".
+- **Curves in longer pieces.** One word with round and straight letters, cut as lines on scrap, before and
+  after D71. Do round letters now burn like straight ones?
 - **Material test window.** Run the quick cut test and the quick engrave test (D72), then type a good
   square's numbers into LightBurn and see that it burns the same.
 - **29, read-ahead.** On cardboard, after a restart. If it gives a number, the Material test's outlines can

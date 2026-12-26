@@ -1221,6 +1221,15 @@ Chris asked on 2026-12-23 for what the laser's firmware does to be written down 
 - **GCC's code stays out of the repo.**
 Cost: where 1.42 differs from 2.28 and nobody has looked, the simulator is wrong with more confidence than before.
 
+### D71. Curves are cut in longer pieces
+Every curve used to go out in 0.15 mm pieces, rounded to pixels. By firmware 2.28 the laser looks one piece ahead, so it crawls through
+pieces that short, and at 250 DPI the rounding makes zigzags sharp enough to stop it. Curves then burn darker than straight lines.
+- **Points that matter less than 0.03 mm are dropped** before rounding (`PathSimplifier.Straighten`). Cut lines only: fills keep every point.
+- In the simulator a 50 mm circle at speed 10 goes from 3.4 times the burn of a long straight line to 1.4 at 500 DPI, and from 5.4 to 1.4 at 250.
+  At speed 3 and slower only 250 DPI changes.
+- **Not arc commands.** 2.28 turns those into the same short lines, and nobody has tried them on 1.42.
+Not verified: nothing cut this way has run on the laser. If it works, curves burn lighter than before, and settings tuned on curves may need more power.
+
 ### D72. A Material test window like LightBurn's (Chris)
 LightBurn's own Material Test Generator only drives a laser it is connected to, so it cannot be
 used here. A **Material test...** button opens one laid out the same way: rows and columns with

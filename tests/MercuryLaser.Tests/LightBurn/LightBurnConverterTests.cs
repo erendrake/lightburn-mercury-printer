@@ -427,12 +427,12 @@ public class LightBurnConverterTests
     }
 
     [Fact]
-    public void Curves_are_cut_as_many_short_segments_that_stay_on_the_curve()
+    public void Curves_are_cut_as_few_segments_as_stay_on_the_curve()
     {
         DecodedJob job = Decoded(LbrnXml.Layer(0), LbrnXml.Ellipse(0, radiusX: 10, radiusY: 10, centerX: 100, centerY: 100));
         Point2 center = new(Px(100) + XOffset, Px(TableH - 100));
 
-        Assert.True(job.Cuts.Count > 100);
+        Assert.InRange(job.Cuts.Count, 30, 70);                         // 419 before D71, which made the laser crawl
         Assert.All(job.CutPoints(1), p =>
         {
             double radius = Math.Sqrt(Math.Pow(p.X - center.X, 2) + Math.Pow(p.Y - center.Y, 2));

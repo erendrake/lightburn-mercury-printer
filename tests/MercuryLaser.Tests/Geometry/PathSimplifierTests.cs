@@ -63,6 +63,46 @@ public class PathSimplifierTests
             simplified);
     }
 
+    [Theory]
+    [InlineData(5, 40)]
+    [InlineData(25, 100)]
+    public void A_finely_chopped_circle_gets_far_fewer_pieces_and_stays_within_the_tolerance(double radius, int most)
+    {
+        int steps = (int)(2 * Math.PI * radius / 0.15);
+        List<Point2> circle = [.. Enumerable.Range(0, steps + 1).Select(k => 2 * Math.PI * (k % steps) / steps)
+            .Select(angle => new Point2(radius * Math.Cos(angle), radius * Math.Sin(angle)))];
+
+        List<Point2> straightened = PathSimplifier.Straighten(circle, 0.03);
+
+        Assert.InRange(straightened.Count, 10, most);
+        Assert.Equal(circle[0], straightened[0]);
+        Assert.Equal(circle[^1], straightened[^1]);
+        // The middle of a piece is where it is farthest inside the circle.
+        Assert.All(straightened.Zip(straightened.Skip(1)), piece =>
+        {
+            double x = (piece.First.X + piece.Second.X) / 2, y = (piece.First.Y + piece.Second.Y) / 2;
+            Assert.InRange(radius - Math.Sqrt(x * x + y * y), 0, 0.031);
+        });
+    }
+
+    [Fact]
+    public void Straightening_keeps_corners_and_a_path_that_doubles_back()
+    {
+        List<Point2> square = [new(0, 0), new(10, 0), new(10, 10), new(0, 10), new(0, 0)];
+        List<Point2> outAndBack = [new(0, 0), new(20, 0), new(5, 0)];
+
+        Assert.Equal(square, PathSimplifier.Straighten(square, 0.03));
+        Assert.Equal(outAndBack, PathSimplifier.Straighten(outAndBack, 0.03));
+    }
+
+    [Fact]
+    public void A_loop_smaller_than_the_tolerance_does_not_vanish()
+    {
+        List<Point2> speck = [new(0, 0), new(0.01, 0), new(0.01, 0.01), new(0, 0)];
+
+        Assert.Contains(new Point2(0.01, 0.01), PathSimplifier.Straighten(speck, 0.03));
+    }
+
     [Fact]
     public void Short_inputs_are_returned_as_they_are()
     {

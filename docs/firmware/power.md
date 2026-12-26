@@ -56,4 +56,16 @@ If a later test shows the ramp can be turned on, small fast outlines will need m
 
 For the door, trust the switches in the machine and not this table ([quirks.md](quirks.md)).
 
-In 2.28 each line may also start with a fraction of a millisecond at full power [2.28 likely]. That could add to dark dots at the starts of lines.
+## The first moment of a line
+
+At each pen-down 2.28 resets the pulse to "on for the whole period", opens the beam, and loads the pen's own power one motor tick later. So a
+line starts with about 0.4 ms at full power, whatever its power [2.28 likely].
+
+- No command avoids it. `ESC *U<n>V` sets the on-time and the period together, so every value gives 100%.
+- It comes once for each pen-up, not for each `PD`.
+- Engraved rows do not have it: their power is loaded before the beam opens.
+- It is small: about 17% more in the first 0.2 mm of a line at power 20, speed 9.4. The slow start of the line does far more, and so does the
+  slow stop at the other end.
+
+On 2026-12-23 Chris reported holes along two **adjacent** sides of a grid of short lines, all drawn back to front and left to right [seen]. So one end of
+each line burned harder than the other. 2.28 does not explain that. Which end it was is not known yet.
