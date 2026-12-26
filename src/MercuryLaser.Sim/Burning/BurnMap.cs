@@ -1,5 +1,6 @@
 using MercuryLaser.Machine;
 using MercuryLaser.Sim.Jobs;
+using MercuryLaser.Sim.Laser;
 using MercuryLaser.Sim.Motion;
 
 namespace MercuryLaser.Sim.Burning;
@@ -8,7 +9,8 @@ namespace MercuryLaser.Sim.Burning;
 /// The material on the table, as a grid of how much each spot has been burned. Going over a
 /// spot again adds up.
 ///
-/// How dark a burn looks is a guess: power over speed, scaled so that settings Chris found
+/// How dark a burn looks is a guess: power over speed, and for lines the speed the head really
+/// has there, so short lines and corners come out darker. It is scaled so that settings Chris found
 /// good on wood come out about half dark (fills at power 40, speed 50; scored lines at power 45,
 /// speed 10) and the outlines of experiment 4 run from faint to dark. It is for comparing marks
 /// in one job, not for picking settings.
@@ -90,19 +92,18 @@ public sealed class BurnMap
     }
 
     /// <summary>Burns the part of a move between two distances from its start, in millimetres.</summary>
-    /// <param name="grayIsShareOfPen">See <see cref="Laser.LaserBeliefs.GrayIsShareOfPen"/>.</param>
-    public void Burn(MotionStep step, double from, double to, bool grayIsShareOfPen)
+    public void Burn(MotionStep step, double from, double to, LaserBeliefs beliefs)
     {
         if (to <= from) return;
-        if (step.Kind == MotionKind.Engrave) BurnRow(step, from, to, grayIsShareOfPen);
-        if (step.Kind == MotionKind.Cut) BurnLine(step, from, to);
+        if (step.Kind == MotionKind.Engrave) BurnRow(step, from, to, beliefs.GrayIsShareOfPen);
+        if (step.Kind == MotionKind.Cut) BurnLine(step, from, to, beliefs.PowerFollowsSpeed && step.RampAsked);
     }
 
     private void BurnRow(MotionStep step, double from, double to, bool grayIsShareOfPen)
     {
         EngravedRow row = step.Row!;
         double fullPower = row.Gray && !grayIsShareOfPen ? 100 : step.PowerPercent;
-        double strength = fullPower / step.SpeedPercent / FillStrength;
+        double strength = fullPower / Math.Max(step.SpeedPercent, MotionPlanner.SlowestEngravingTenths / 10.0) / FillStrength;
         if (strength <= 0) return;
 
         // A pixel burns when the head passes its middle, so pieces of a row never burn one twice.
@@ -121,17 +122,20 @@ public sealed class BurnMap
     }
 
     /// <summary>Lines are drawn three cells wide (0.76 mm). A real cut is narrower, but would be hard to see.</summary>
-    private void BurnLine(MotionStep step, double from, double to)
+    /// <param name="ramp">The power drops with the head's speed, so every millimetre gets what the setting says.</param>
+    private void BurnLine(MotionStep step, double from, double to, bool ramp)
     {
-        double strength = step.PowerPercent / step.SpeedPercent / LineStrength;
-        if (strength <= 0) return;
+        if (step.PowerPercent <= 0) return;
+        ramp &= step.SpeedPercent >= MotionPlanner.SlowestEngravingTenths / 10.0;
 
         int parts = Math.Max(1, (int)Math.Ceiling((to - from) / (CellMm / 2)));
         double part = (to - from) / parts;
-        float share = (float)(strength * part / (3 * CellMm));
         for (int i = 0; i < parts; i++)
         {
-            Geometry.Point2 at = step.PointAt(from + (i + 0.5) * part);
+            double along = from + (i + 0.5) * part;
+            double speed = ramp || step.Profile is null ? step.SpeedPercent : step.Profile.SpeedAt(along) / MercuryMachine.TopSpeedMmPerSecond * 100;
+            float share = (float)(step.PowerPercent / speed / LineStrength * part / (3 * CellMm));
+            Geometry.Point2 at = step.PointAt(along);
             int column = (int)Math.Floor(at.X / CellMm), row = (int)Math.Floor(at.Y / CellMm);
             _cut += part;
             for (int dy = -1; dy <= 1; dy++)

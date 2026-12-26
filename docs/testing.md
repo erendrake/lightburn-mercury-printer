@@ -32,7 +32,7 @@ row and add the date.
 | The window on the send and follow rules from the library (D64) | Compiled against the real Windows Forms libraries on a Mac (Release, `-warnaserror`), 2026-12-18. **Never seen running** | The rules themselves are covered by tests. 74 jobs (the test pattern in several forms, the sample drawings, all the experiments) came out with the same bytes before and after the change |
 | Experiments window (D62) | **Used at dad's** in Laser Send 0.3.1, 2026-12-19: it sent experiments 4, 19, 20 and 23. The version with 26 to 28 opened on Chris's PC in dark mode, 2026-12-20, and dad ran 3, 19, 26, 27 and 28 with it on 2026-12-21 | See "First look at the Experiments window" below |
 | Experiment jobs on the laser | **3 version 2, 4 (step 1), 19 (both versions), 20, 23, 26, 27 version 1 and 28 have run.** The rest, and 27 version 2's outlines, have not. Every step that sends builds at the defaults and decodes with `JobDecoder`. 27 version 2's seven jobs also decode with `bad 0` in `tools/render_job.py`, and its six outline jobs drawn over each other make one whole grid (2026-12-21) | `CatalogTests`, `GridExperimentsTests`; "Results" under Experiments |
-| Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7 |
+| Air mask, `RS` other than 65535 | **Not run** | Mask from the driver's code (job-format.md section 12). Experiment 7. **Firmware 2.28 has it as the power ramp, not the air** (firmware/commands.md), so expect no change in the air |
 | Row forms: one direction, row step, bottom up, shorter run-up | **Not run** | Decoded on a desk only. Bottom up is a guess. A shorter run-up can go under the driver's `LEN_MIN` of 3 mm. Experiments 13, 15, 16, 17 |
 | Settings sent again partway through the line work | **Not safe.** Right with one square before the change (experiment 19 version 2, both steps, 2026-12-21). With 16 squares before each new set (27 version 1 step 2) the squares from the 7th of each set on seem to have burned with the next set's settings. Only experiment 19 still does it | "Results, 2026-12-21" under Experiments |
 | Probe forms: relative start, HP-GL shapes | **Not run** | All guesses but the relative start's `PU;PR`. Decoded on a desk only. Experiments 18 and 22, only when Chris asks |
@@ -597,7 +597,7 @@ units and show exactly what the driver sends for mixed pens.
 1. Does the laser apply per-pen power on cuts? Inside engraving?
 2. Are `VS` and `FS` really 0.1% and 1% units across the range?
 3. Does the cuts-only start sequence work?
-4. What does `RS` do? What do explicit PPI values change?
+4. What does `RS` do? Firmware 2.28 says the power ramp in lines. What do explicit PPI values change?
 5. Does the TRENDnet box accept LPR from a PC other than the one it was set up
    with? What is its queue name? Does it also listen on 9100?
 6. Which corner does LightBurn measure from once a real 597 x 410 device is set
@@ -615,6 +615,9 @@ units and show exactly what the driver sends for mixed pens.
     output with the device set up, once in mm and once in inches.
 11. Are curves smooth enough as short straight cuts?
 12. Do repeated passes on engraving behave?
+
+13. From reading firmware 2.28 (2026-12-23), five tests that would tell how far it holds for dad's 1.42: they are
+    in [firmware/quirks.md](firmware/quirks.md), "Open". None has run.
 
 ## Known gaps in the code
 
