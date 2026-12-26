@@ -15,7 +15,7 @@ Every open thread, in one place. If it is not here, nobody is tracking it.
   items below may already be answered.
 - **Simulator, PR #22.** Draft, CI green. Left: click Send in Laser Send with the simulator as
   the address, then put the real address back. Then merge or drop.
-- **Fire wording.** Experiments 9 and 10 need what to do if a flame keeps burning after Stop
+- **Fire wording.** Experiments 9, 10 and 27 step 8 need what to do if a flame keeps burning after Stop
   (`CuttingThroughExperiment.FireResponse`). They stay "only when Chris asks" until then.
 - **Power ramp menu steps.** Experiment 12 needs the panel path from the Mercury manual
   (`CornersExperiment.PanelRampSteps`).
@@ -27,6 +27,8 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
 - **Big send.** One of dad's jobs over 1 MB sends and runs. First real check of PR #19.
 - **27 version 2, steps 2 to 7.** Outline chart on 3 mm Baltic birch. Also shows whether six
   jobs line up on one piece, which "Split into parts" depends on.
+- **27 step 8, slow lines.** One job on 3 mm Baltic birch, with Chris there. Does speed come out right on 20 mm
+  squares, and where between speeds 1 and 10 does it stop cutting? Needs "Fire wording".
 - **Material test window.** Run the quick cut test and the quick engrave test (D72), then type a good
   square's numbers into LightBurn and see that it burns the same.
 - **29, read-ahead.** On cardboard, after a restart. If it gives a number, the Material test's outlines can

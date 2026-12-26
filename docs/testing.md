@@ -388,7 +388,7 @@ date. "Only when Chris asks" experiments (9, 10, 18, 19, 21, 22 and 26 to 29) sa
 | 24 | Retired 2026-12-21, never run | It swept a large area at power 0, which would have burned. A large job could be tried again with blank rows | "LPR send" |
 | 25 | Stamp test | Step 1: the stamp as plain fill. Step 2: the sloped shoulder | "Stamp shoulder", "Gray rows, 3D mode" |
 | 26 | Matching shades to ordinary squares | What power a 3D mode level gives, against ordinary fills on the same wood | "Gray rows, 3D mode" |
-| 27 | Material test: every speed and power (version 2) | Step 1: 81 filled squares in 3D mode, the same job as version 1. Steps 2 to 7: 81 outlines on one piece, in six jobs of up to 16 settings | "Gray rows, 3D mode", "Laser applies different power per pen, on cuts" |
+| 27 | Material test: every speed and power (version 2) | Step 1: 81 filled squares in 3D mode, the same job as version 1. Steps 2 to 7: 81 outlines on one piece, in six jobs of up to 16 settings. Step 8: slow lines down to speed 1 in one job, with speeds 10 and 90 at the front and at the back. Not run | "Gray rows, 3D mode", "Laser applies different power per pen, on cuts" |
 | 28 | The same picture as shades and as dots | One built-in picture as Grayscale and as Stucki dots, on the same wood | "LightBurn pictures engraved as dots", "Grayscale pictures as depth" |
 | 29 | How far ahead does the laser read? | How many laser-off moves are needed before new settings, so they do not reach lines still waiting. A number and two boxes in each row: alike means too few, different means enough. The 0 row must fail | "Settings sent again partway" |
 
