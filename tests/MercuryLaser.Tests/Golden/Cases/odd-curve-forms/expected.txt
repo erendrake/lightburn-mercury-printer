@@ -14,7 +14,7 @@ Warnings:
 
 == Job (what the laser would do, decoded) ==
 Name: odd-curve-forms
-Size: 3330 bytes
+Size: 3331 bytes
 Pen table (speed in tenths of a percent, power in percent):
   pen 1: speed 94, power 20
   15 other pen(s) left at the unused setting
@@ -476,12 +476,12 @@ PU512,39
 PD590,-393
 PD-590,393
 PR
-PU1279,138
+PU1082,-467
+PD-121,374
+PD318,231
 PD318,-231
 PD-121,-374
 PD-394,0
-PD-121,374
-PD318,231
 PU
-PR532,-7617
+PR729,-7012
 PG

@@ -66,9 +66,8 @@ handles have no `y` part, and the thumbnail inside the file is LightBurn's own d
 
 `curve-forms` and `odd-curve-forms` are sheets of curves and paths, each written in a different way:
 the first in ways LightBurn might, the second in ways it probably does not.
-Chris saved both in LightBurn 2.2.02 on 2026-12-26, so they are checked against its drawing.
-`polygons` (3, 4 and 6 sides; 7 and 8 sides, and 6 stretched and turned) **has not been saved by
-LightBurn yet: its expected job is only our reading.**
+`polygons` has 3, 4 and 6 sides, then 7 and 8 sides, and 6 stretched and turned. Chris saved all three in
+LightBurn 2.2.02 on 2026-12-26, so they are checked against its drawing.
 
 `curve-forms`, as seen on screen:
 

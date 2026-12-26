@@ -59,15 +59,15 @@ internal static class LbrnOutlines
     }
 
     /// <summary>
-    /// A regular polygon centred on its own origin. The first corner is at the low-Y end, as seen on a
-    /// pentagon LightBurn drew; no other number of sides has been compared yet.
+    /// A regular polygon centred on its own origin, with a flat side at the high-Y end whatever the
+    /// number of sides, as LightBurn draws it.
     /// </summary>
     public static Subpath Polygon(int sides, double radiusX, double radiusY, Affine transform)
     {
         Subpath outline = new() { Closed = true };
         for (int k = 0; k <= sides; k++)
         {
-            double angle = 2 * Math.PI * (k % sides) / sides - Math.PI / 2;
+            double angle = Math.PI / 2 + Math.PI / sides + 2 * Math.PI * (k % sides) / sides;
             outline.Points.Add(transform.Apply(radiusX * Math.Cos(angle), radiusY * Math.Sin(angle)));
         }
         return outline;

@@ -180,9 +180,8 @@ Attributes `Rx`, `Ry`. Centered on its local origin.
 
 ### `Polygon`
 
-Attributes `N` (sides), `Rx`, `Ry`. Centered on its local origin. A pentagon has its first
-corner at the low-Y end (checked 2026-12-26). **Other numbers of sides have not been compared**,
-so they get a note.
+Attributes `N` (sides), `Rx`, `Ry`. Centered on its local origin. Whatever the number of
+sides, one flat side is at the high-Y end (checked 2026-12-26 with 3 to 8 sides).
 
 ### `Path`
 

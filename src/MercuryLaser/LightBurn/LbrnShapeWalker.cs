@@ -105,9 +105,6 @@ internal sealed class LbrnShapeWalker(LbrnProject project, XElement? chosenPage,
             Skip("polygon(s) with fewer than 3 sides");
             return;
         }
-        // Only a pentagon has been compared with LightBurn's own drawing (docs/lightburn-file-format.md).
-        string note = $"A polygon with {sides} sides may come out turned. Compare the picture with LightBurn before sending.";
-        if (_keeping && sides != 5 && !project.Notes.Contains(note)) project.Notes.Add(note);
         AddToLayer(shape, [LbrnOutlines.Polygon(sides, Attr(shape, "Rx"), Attr(shape, "Ry"), transform)]);
     }
 

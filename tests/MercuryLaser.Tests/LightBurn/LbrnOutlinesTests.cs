@@ -82,15 +82,19 @@ public class LbrnOutlinesTests
         Assert.Equal(outline.Points[0], outline.Points[^1]);
     }
 
-    [Fact]
-    public void A_polygons_first_corner_is_at_the_low_Y_end()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void A_polygon_has_a_flat_side_at_the_high_Y_end(int sides)
     {
-        Subpath outline = LbrnOutlines.Polygon(5, 17, 17, Affine.Identity);
+        Subpath outline = LbrnOutlines.Polygon(sides, 17, 17, Affine.Identity);
 
-        Assert.Equal(6, outline.Points.Count);
-        Assert.Equal(0, outline.Points[0].X, 9);
-        Assert.Equal(-17, outline.Points[0].Y, 9);
+        Assert.Equal(sides + 1, outline.Points.Count);
         Assert.All(outline.Points, p => Assert.Equal(17, Math.Sqrt(p.X * p.X + p.Y * p.Y), 9));
+        double top = outline.Points.Max(p => p.Y);
+        Assert.Equal(2, outline.Points.Take(sides).Count(p => Math.Abs(p.Y - top) < 1e-9));
     }
 
     [Fact]
