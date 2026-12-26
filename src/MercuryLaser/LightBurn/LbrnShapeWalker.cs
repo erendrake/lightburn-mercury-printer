@@ -56,6 +56,10 @@ internal sealed class LbrnShapeWalker(LbrnProject project, XElement? chosenPage,
                 AddToLayer(shape, [LbrnOutlines.Ellipse(Attr(shape, "Rx"), Attr(shape, "Ry"), transform)]);
                 break;
 
+            case "Polygon":
+                AddPolygon(shape, transform);
+                break;
+
             case "Path":
                 AddToLayer(shape, PathOutlines(shape, transform));
                 break;
@@ -92,6 +96,20 @@ internal sealed class LbrnShapeWalker(LbrnProject project, XElement? chosenPage,
 
     private void AddToLayer(XElement shape, List<Subpath> outlines) =>
         LayerOf(shape)?.Paths.AddRange(outlines.Where(o => o.Points.Count >= 2));
+
+    private void AddPolygon(XElement shape, Affine transform)
+    {
+        int sides = (int)Attr(shape, "N");
+        if (sides < 3)
+        {
+            Skip("polygon(s) with fewer than 3 sides");
+            return;
+        }
+        // Only a pentagon has been compared with LightBurn's own drawing (docs/lightburn-file-format.md).
+        string note = $"A polygon with {sides} sides may come out turned. Compare the picture with LightBurn before sending.";
+        if (_keeping && sides != 5 && !project.Notes.Contains(note)) project.Notes.Add(note);
+        AddToLayer(shape, [LbrnOutlines.Polygon(sides, Attr(shape, "Rx"), Attr(shape, "Ry"), transform)]);
+    }
 
     private LbrnLayer? LayerOf(XElement shape)
     {
@@ -157,6 +175,11 @@ internal sealed class LbrnShapeWalker(LbrnProject project, XElement? chosenPage,
         foreach (LbrnPrimitive primitive in primitives)
         {
             if (primitive.From >= vertices.Count || primitive.To >= vertices.Count) continue;
+            if (primitive.IsCurve && primitive.From == primitive.To)
+            {
+                Skip("curve(s) that start and end on the same point, which LightBurn does not draw either");
+                continue;
+            }
             LbrnVertex from = vertices[primitive.From], to = vertices[primitive.To];
 
             // A segment that does not start where the last one ended begins a new outline.
@@ -170,10 +193,8 @@ internal sealed class LbrnShapeWalker(LbrnProject project, XElement? chosenPage,
 
             if (primitive.IsCurve)
             {
-                Point2 control1 = from.HandleOut ?? from.Position;
-                Point2 control2 = to.HandleIn ?? to.Position;
-                LbrnOutlines.AppendCurve(current, transform.Apply(from.Position), transform.Apply(control1),
-                                         transform.Apply(control2), transform.Apply(to.Position));
+                LbrnOutlines.AppendCurve(current, transform.Apply(from.Position), transform.Apply(from.HandleOut),
+                                         transform.Apply(to.HandleIn), transform.Apply(to.Position));
             }
             else
             {

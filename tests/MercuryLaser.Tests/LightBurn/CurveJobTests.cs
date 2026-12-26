@@ -70,9 +70,9 @@ public class CurveJobTests
     private static double Pick(Random random, double size) =>
         random.Next(6) == 0 ? 0 : Math.Round((random.NextDouble() - 0.5) * size, 4);
 
-    /// <summary>The way LightBurn writes a handle: no y part when it is 0.</summary>
+    /// <summary>The way LightBurn writes a handle: a number that is 0 is left out.</summary>
     private static string Handle(string name, Point2 at) =>
-        at.Y == 0 ? $"{name}x{N(at.X)}" : $"{name}x{N(at.X)}{name}y{N(at.Y)}";
+        (at.X == 0 ? "" : $"{name}x{N(at.X)}") + (at.Y == 0 ? "" : $"{name}y{N(at.Y)}");
 
     private static string N(double value) => value.ToString("0.########", CultureInfo.InvariantCulture);
 

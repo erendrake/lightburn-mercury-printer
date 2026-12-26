@@ -15,13 +15,11 @@ internal static partial class LbrnPathParser
     [GeneratedRegex(@"^\s*(" + Num + @")\s+(" + Num + ")")]
     private static partial Regex PointPattern();
 
-    // "c0x<n>c0y<n>" is the handle leaving the point, "c1x<n>c1y<n>" the one arriving.
-    // A missing y part is 0. Corners carry "c0x1" and "c1x1", which only a curve would use.
-    [GeneratedRegex(@"c0x(" + Num + @")(?:c0y(" + Num + "))?")]
-    private static partial Regex HandleOutPattern();
-
-    [GeneratedRegex(@"c1x(" + Num + @")(?:c1y(" + Num + "))?")]
-    private static partial Regex HandleInPattern();
+    // "c0x<n>c0y<n>" is the handle leaving the point, "c1x<n>c1y<n>" the one arriving. LightBurn
+    // leaves out a number that is 0, so any part can be missing. Corners carry "c0x1" and "c1x1",
+    // which only a curve would use.
+    [GeneratedRegex(@"(c[01][xy])(" + Num + ")")]
+    private static partial Regex HandlePartPattern();
 
     [GeneratedRegex(@"([A-Za-z])(\d+)\s+(\d+)")]
     private static partial Regex PrimitivePattern();
@@ -34,10 +32,12 @@ internal static partial class LbrnPathParser
         {
             Match point = PointPattern().Match(part);
             if (!point.Success) continue;
+            Dictionary<string, double> handles = HandlePartPattern().Matches(part)
+                .GroupBy(m => m.Groups[1].Value).ToDictionary(same => same.Key, same => Number(same.First().Groups[2].Value));
             result.Add(new LbrnVertex(
                 new Point2(Number(point.Groups[1].Value), Number(point.Groups[2].Value)),
-                Handle(HandleOutPattern().Match(part)),
-                Handle(HandleInPattern().Match(part))));
+                new Point2(handles.GetValueOrDefault("c0x"), handles.GetValueOrDefault("c0y")),
+                new Point2(handles.GetValueOrDefault("c1x"), handles.GetValueOrDefault("c1y"))));
         }
         return result;
     }
@@ -69,7 +69,4 @@ internal static partial class LbrnPathParser
     }
 
     public static double Number(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
-
-    private static Point2? Handle(Match match) =>
-        match.Success ? new Point2(Number(match.Groups[1].Value), match.Groups[2].Success ? Number(match.Groups[2].Value) : 0) : null;
 }

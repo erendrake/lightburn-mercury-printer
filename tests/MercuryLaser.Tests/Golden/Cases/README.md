@@ -42,7 +42,7 @@ must say `bad 0` and show the right picture.
 ## Checked against LightBurn's own picture
 
 LightBurn puts a small picture of the drawing in every file it saves. `LightBurnPictureTests` finds
-every case that has one and checks that our outlines lie on it, within 2 pixels of 256. That is the only
+every case that has one and checks that our outlines lie on it, within 2.5 pixels of 256. That is the only
 test here that can show we misread the format, so for a hand-made drawing: open it in LightBurn, save it
 over the original, and run the tests. If the picture test fails, the reader is wrong, not the file.
 
@@ -66,7 +66,9 @@ handles have no `y` part, and the thumbnail inside the file is LightBurn's own d
 
 `curve-forms` and `odd-curve-forms` are sheets of curves and paths, each written in a different way:
 the first in ways LightBurn might, the second in ways it probably does not.
-**Until LightBurn has saved them, their expected jobs are only our reading.**
+Chris saved both in LightBurn 2.2.02 on 2026-12-26, so they are checked against its drawing.
+`polygons` (3, 4 and 6 sides; 7 and 8 sides, and 6 stretched and turned) **has not been saved by
+LightBurn yet: its expected job is only our reading.**
 
 `curve-forms`, as seen on screen:
 

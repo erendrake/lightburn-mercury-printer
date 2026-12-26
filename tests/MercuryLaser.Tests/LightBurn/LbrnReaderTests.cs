@@ -509,6 +509,22 @@ public class LbrnReaderTests
         Assert.Equal(new Point2(35, 45), project.Layers[0].Images[0].PixelsToWorkspace.Apply(1, 1));
     }
 
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(6, 1)]      // not compared with LightBurn's drawing yet
+    public void A_polygon_is_read_with_a_note_unless_it_has_been_checked(int sides, int notes)
+    {
+        LbrnProject project = LbrnReader.Parse(LbrnXml.Project(LbrnXml.Layer(0),
+            $"""<Shape Type="Polygon" CutIndex="0" Rx="17" Ry="10" N="{sides}"><XForm>1 0 0 1 50 60</XForm></Shape>"""));
+
+        Subpath outline = Assert.Single(OnlyLayer(project).Paths);
+        Assert.Equal(sides + 1, outline.Points.Count);
+        Assert.True(outline.Closed);
+        Assert.Equal(50, outline.Points[0].X, 9);
+        Assert.Equal(50, outline.Points[0].Y, 9);
+        Assert.Equal(notes, project.Notes.Count);
+    }
+
     [Fact]
     public void Unknown_shape_types_are_skipped_with_a_note_naming_the_type()
     {

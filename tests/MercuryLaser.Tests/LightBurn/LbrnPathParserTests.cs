@@ -29,21 +29,23 @@ public class LbrnPathParserTests
     }
 
     [Fact]
-    public void ParseVertices_reads_a_handle_with_no_y_as_y_zero()
+    public void ParseVertices_reads_a_missing_number_as_zero()
     {
-        LbrnVertex vertex = Assert.Single(LbrnPathParser.ParseVertices("V40 20c0x55c1x1"));
+        // LightBurn 2.2.02 rewrote c1x0c1y40 as c1y40.
+        LbrnVertex vertex = Assert.Single(LbrnPathParser.ParseVertices("V40 20c0x55c1y40"));
 
         Assert.Equal(new Point2(55, 0), vertex.HandleOut);
-        Assert.Equal(new Point2(1, 0), vertex.HandleIn);
+        Assert.Equal(new Point2(0, 40), vertex.HandleIn);
     }
 
     [Fact]
-    public void ParseVertices_leaves_out_handles_the_file_leaves_out()
+    public void ParseVertices_reads_a_missing_handle_as_one_at_zero()
     {
+        // LightBurn 2.2.02 saved handles at (0, 0) as nothing at all.
         LbrnVertex vertex = Assert.Single(LbrnPathParser.ParseVertices("V40 20"));
 
-        Assert.Null(vertex.HandleOut);
-        Assert.Null(vertex.HandleIn);
+        Assert.Equal(new Point2(0, 0), vertex.HandleOut);
+        Assert.Equal(new Point2(0, 0), vertex.HandleIn);
     }
 
     [Fact]

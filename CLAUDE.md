@@ -75,7 +75,7 @@ there, in its layout; a test checks it against the catalog.
     src/LaserSend/               Windows Forms window for dad, and its Material test and Experiments windows. UpdateCheck updates it (Velopack)
     src/MercuryLaser.Sim/        the simulated laser, no window: print server, job reader, motion, panel, burn marks (D68)
     src/LaserSim/                its window, for Chris. Not released to dad
-    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder; Golden/ the 48 saved jobs
+    tests/MercuryLaser.Tests/    xUnit tests; Support/ has the independent JobDecoder; Golden/ the 49 saved jobs
     tools/render_job.py          decode a .prn back into a summary and a picture
     tools/make_icon.py           draws src/LaserSend/LaserSend.ico and assets/*.png (needs Pillow)
     assets/                      the icon as one PNG per size

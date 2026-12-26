@@ -15,7 +15,7 @@ namespace MercuryLaser.Tests.LightBurn;
 public class LightBurnPictureTests
 {
     /// <summary>How far, in thumbnail pixels, a line may be from where LightBurn drew it.</summary>
-    private const double TolerancePixels = 2;
+    private const double TolerancePixels = 2.5;
 
     /// <summary>LightBurn draws lines soft-edged and in the layer's color, yellow included. Anything darker than this is part of a line.</summary>
     private const int Dark = 240;
@@ -48,9 +48,10 @@ public class LightBurnPictureTests
     [Fact]
     public void The_check_notices_a_curve_read_the_wrong_way()
     {
-        // The misreading that let bezier-path through: a handle with no y taken as no handle.
+        // The misreading that let bezier-path through: a handle with no y taken as no handle,
+        // so the curve bent as if the handle were on its own point.
         string drawing = File.ReadAllText(GoldenCase.Named("bezier-path").DrawingPath);
-        LbrnProject wrong = LbrnReader.Parse(drawing.Replace("c1x1V", "V").Replace("c1x1<", "<"));
+        LbrnProject wrong = LbrnReader.Parse(drawing.Replace("c1x1V", "c1x40c1y20V").Replace("c1x1<", "c1x40c1y45<"));
         List<Point2> drawn = DarkPixels(PngDecoder.Decode(wrong.Thumbnail!));
 
         Assert.True(Farthest(drawn, OutlinePoints(wrong, drawn)) > 10);

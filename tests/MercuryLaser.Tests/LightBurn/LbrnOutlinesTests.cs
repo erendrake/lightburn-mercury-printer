@@ -68,6 +68,32 @@ public class LbrnOutlinesTests
     }
 
     [Fact]
+    public void A_negative_corner_radius_scoops_the_corners_out()
+    {
+        Subpath outline = LbrnOutlines.Rect(34, 24, -7, Affine.Identity);
+
+        Assert.All(outline.Points, p =>
+        {
+            Assert.InRange(Math.Abs(p.X), 0, 17 + 1e-9);
+            Assert.InRange(Math.Abs(p.Y), 0, 12 + 1e-9);
+            double toCorner = Math.Sqrt(Math.Pow(17 - Math.Abs(p.X), 2) + Math.Pow(12 - Math.Abs(p.Y), 2));
+            Assert.Equal(7, toCorner, 9);
+        });
+        Assert.Equal(outline.Points[0], outline.Points[^1]);
+    }
+
+    [Fact]
+    public void A_polygons_first_corner_is_at_the_low_Y_end()
+    {
+        Subpath outline = LbrnOutlines.Polygon(5, 17, 17, Affine.Identity);
+
+        Assert.Equal(6, outline.Points.Count);
+        Assert.Equal(0, outline.Points[0].X, 9);
+        Assert.Equal(-17, outline.Points[0].Y, 9);
+        Assert.All(outline.Points, p => Assert.Equal(17, Math.Sqrt(p.X * p.X + p.Y * p.Y), 9));
+    }
+
+    [Fact]
     public void Ellipse_points_all_lie_on_the_ellipse()
     {
         Subpath outline = LbrnOutlines.Ellipse(radiusX: 30, radiusY: 10, MoveTo100x50);

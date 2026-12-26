@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightBurnProject AppVersion="2.2.02" DeviceName="Mercury" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="False">
+    <CutSetting type="Cut">
+        <index Value="0"/>
+        <name Value="C00"/>
+        <maxPower Value="20"/>
+        <maxPower2 Value="20"/>
+        <speed Value="100"/>
+        <priority Value="0"/>
+    </CutSetting>
+    <Shape Type="Polygon" CutIndex="0" N="3" Rx="17" Ry="17">
+        <XForm>1 0 0 1 40 140</XForm>
+    </Shape>
+    <Shape Type="Polygon" CutIndex="0" N="4" Rx="17" Ry="17">
+        <XForm>1 0 0 1 90 140</XForm>
+    </Shape>
+    <Shape Type="Polygon" CutIndex="0" N="6" Rx="17" Ry="17">
+        <XForm>1 0 0 1 140 140</XForm>
+    </Shape>
+    <Shape Type="Polygon" CutIndex="0" N="7" Rx="17" Ry="17">
+        <XForm>1 0 0 1 40 90</XForm>
+    </Shape>
+    <Shape Type="Polygon" CutIndex="0" N="8" Rx="17" Ry="17">
+        <XForm>1 0 0 1 90 90</XForm>
+    </Shape>
+    <Shape Type="Polygon" CutIndex="0" N="6" Rx="18" Ry="9">
+        <XForm>0.866025 0.5 -0.5 0.866025 140 90</XForm>
+    </Shape>
+</LightBurnProject>
