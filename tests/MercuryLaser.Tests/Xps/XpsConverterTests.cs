@@ -175,7 +175,10 @@ public class XpsConverterTests
     {
         LaserSettings settings = new() { Pens = [] };
 
-        Assert.Throws<InvalidOperationException>(() => XpsConverter.Convert(settings, Page(Square(96, 96, 96, stroke: Red))));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => XpsConverter.Convert(settings, Page(Square(96, 96, 96, stroke: Red))));
+
+        Assert.Equal("The pens list is empty.", error.Message);
     }
 
     [Fact]

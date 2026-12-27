@@ -201,7 +201,9 @@ public class JobBuilderTests
     {
         PenWork idle = new() { Name = "idle", Power = 10, Speed = 10 };
 
-        Assert.Throws<InvalidOperationException>(() => Build(idle));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Build(idle));
+
+        Assert.StartsWith("Nothing to do", error.Message);
     }
 
     private static LaserSettings SmallBed() => new() { WorkspaceWidthMm = 20 * 25.4, WorkspaceHeightMm = 12 * 25.4 };
