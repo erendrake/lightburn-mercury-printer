@@ -68,6 +68,15 @@ In this order. What each experiment answers is in [testing.md](testing.md#experi
   far right of the table.
 - **No-release marker.** `=semver: none` (D63, CLAUDE.md) did not stop a normal merge in a GitVersion rehearsal,
   2026-12-26. A squash merge with it in the message did (PR #31). Fix the docs, or skip releases for `tests/**`.
+- **Saved job `curve-forms` differs on Chris's Mac.** `GoldenJobTests` fails there on plain `main` (2026-12-26):
+  a few curve points land a pixel or two off the stored job. Not looked into; maybe rounding differs by
+  processor. Job bytes should be the same everywhere, so do not regenerate it to make it pass.
+- **Slow print server test fails on Chris's Mac.** `RawTcpClientTests.A_slow_print_server_may_take_longer_than_the_limit_over_the_whole_job`
+  fails every time there (2026-12-23): the send takes 1.6 s, too short for what it checks.
+- **Checks no test covers.** Found by mutation testing: the test pattern's outline, sizes and
+  origin checks (`TestPattern.Validate`), and a picture cut short (`PngDecoder`). Many small
+  changes to `ImageRasterizer` also go unnoticed.
+- **Redundant tests.** 24 could be deleted or merged, optional tidying: [the list](testing.md#tests-that-may-be-redundant).
 - **"Nothing to do" hides why.** That error leaves out the notes that explain it.
 
 ## Build next

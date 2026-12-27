@@ -163,11 +163,12 @@ public sealed class SendLogTests : IDisposable
     public void A_failed_attempt_in_between_does_not_hide_the_send_before_it()
     {
         SendLog log = Log();
-        log.Record("Sign.lbrn2", JobA, "", Target, true, "Sent");
+        SendRecord? sent = log.Record("Sign.lbrn2", JobA, "", Target, true, "Sent");
         Later(TimeSpan.FromMinutes(1));
         log.Record("Sign.lbrn2", JobA, "", Target, sent: false, "Could not reach it.");
 
-        Assert.NotNull(log.SentJustNow(JobA, TimeSpan.FromMinutes(10)));
+        Assert.NotNull(sent);
+        Assert.Equal(sent, log.SentJustNow(JobA, TimeSpan.FromMinutes(10)));
     }
 
     // ---- keeping it from growing for ever ----

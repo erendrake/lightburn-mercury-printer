@@ -1,3 +1,4 @@
+using System.Globalization;
 using MercuryLaser.Geometry;
 using MercuryLaser.LightBurn;
 
@@ -101,7 +102,20 @@ public class LbrnPathParserTests
     [Fact]
     public void Number_does_not_depend_on_the_computers_language()
     {
-        Assert.Equal(1.5, LbrnPathParser.Number("1.5"));
-        Assert.Equal(-20.0, LbrnPathParser.Number("-2e1"));
+        CultureInfo before = CultureInfo.CurrentCulture;
+        CultureInfo commaDecimals = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        commaDecimals.NumberFormat.NumberDecimalSeparator = ",";      // what German and most of Europe use
+        commaDecimals.NumberFormat.NumberGroupSeparator = ".";
+        try
+        {
+            CultureInfo.CurrentCulture = commaDecimals;
+
+            Assert.Equal(1.5, LbrnPathParser.Number("1.5"));
+            Assert.Equal(-20.0, LbrnPathParser.Number("-2e1"));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 }

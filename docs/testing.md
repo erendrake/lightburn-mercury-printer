@@ -159,6 +159,40 @@ since, for D59 to D61 and for the experiments, have not run on Windows yet.
 Line coverage has not been measured. `dotnet test --collect:"XPlat Code Coverage"`
 will produce it (coverlet is referenced).
 
+## Tests that may be redundant
+
+From mutation testing on 2026-12-23: 8,530 small changes to the code, each run against
+every test. In these tests, everything the test checks looked to be checked by the one named
+beside it too. Most of that was judged by reading, not by a run, and against
+commit 97c1ee7, so read both tests before removing one. Removing them saves almost no time.
+
+| Test | Suggestion | Checked again by |
+|---|---|---|
+| `TestPatternTests.The_default_pattern_is_155_by_55_mm` | delete | `TestPatternTests.The_legend_lists_every_pen_and_the_position` |
+| `TableFitTests.The_home_corner_is_the_top_left_of_the_table_and_the_far_corner_the_bottom_right` | merge | `TableFitTests.Points_keep_their_proportions` |
+| `ExperimentSendCheckTests.Within_the_limits_there_is_no_refusal` | delete | `ExperimentSendCheckTests.A_new_job_within_the_limits_is_sent` |
+| `FillSettingsExperimentsTests.Experiments_13_to_17_are_one_block_in_number_order` | delete | `CatalogTests.Numbers_run_1_to_n_without_gaps` and `FillSettingsExperimentsTests.Later_steps_...` |
+| `MeasuringExperimentsTests.Experiment_5_refuses_when_the_settings_bed_is_smaller_than_the_table` | delete | `CatalogTests.BuildJob_lets_other_refusals_through_unchanged` |
+| `AffineTests.Identity_leaves_points_alone` | delete | `LbrnReaderTests.A_LineClosed_path_becomes_a_closed_outline_through_its_points` |
+| `CutNestingTests.A_square_inside_another_is_surrounded_and_not_the_other_way` | delete | `CutNestingTests.Depth_counts_every_outline_around_a_path` |
+| `LightBurnApiClientTests.An_answer_that_says_nothing_about_the_machine_gives_no_device` | delete | `LightBurnApiClientTests.GetOpenProject_reads_the_filename_the_modified_flag_and_the_shape_count` |
+| `MachineSetupCheckTests.The_Mercurys_own_table_size_is_right` | delete | `MachineSetupCheckTests.The_size_is_read_as_millimetres_whatever_units_LightBurn_names` |
+| `MachineSetupCheckTests.The_message_names_the_machine_both_sizes_and_where_to_fix_it` | delete | `LightBurnFollowerTests.A_machine_of_the_wrong_size_is_flagged_and_the_file_is_still_followed` |
+| `OpenFileLocatorTests.A_name_found_nowhere_is_null` | delete | `OpenFileLocatorTests.Subfolders_are_not_searched` |
+| `LightBurnConverterTests.A_file_saved_for_back_left_puts_the_same_drawing_at_the_top_of_the_table` | delete | `LightBurnConverterTests.A_file_saved_for_back_left_is_not_flipped` |
+| `LightBurnConverterTests.A_file_that_does_not_name_its_machine_gets_no_such_warning` | delete | `LightBurnConverterTests.How_the_file_was_read_is_a_note_but_not_a_warning` |
+| `LightBurnConverterTests.The_left_hand_corners_get_no_origin_warning` | delete | `LightBurnConverterTests.The_two_origins_seen_in_real_files_raise_nothing` |
+| `JobOptionsTests.Default_options_write_RS65535` | delete | `JobWriterTests.Header_sets_all_16_pens_and_gives_unused_ones_zero_power` |
+| `PenSettingTests.Unused_pens_have_zero_power` | delete | `JobWriterTests.Header_sets_all_16_pens_and_gives_unused_ones_zero_power` |
+| `ActivityLogTests.The_technical_detail_follows_the_plain_message_on_the_same_line` | delete | `ActivityLogTests.Text_with_line_breaks_still_takes_one_line` |
+| `JobSenderTests.Raw_uses_the_raw_port_from_the_settings` | delete | `SendRunnerTests.A_send_reaches_the_server_and_both_logs` |
+| `LastSentJobTests.The_same_bytes_again_is_a_repeat_and_says_when` | delete | `LastSentJobTests.Different_bytes_are_not_a_repeat_and_only_the_last_job_counts` |
+| `LprClientTests.Nobody_listening_is_reported_with_the_address_and_port` | delete | `LprClientTests.A_failed_connection_is_explained_in_our_words_not_the_systems` |
+| `LprClientTests.The_job_arrives_byte_for_byte` | merge | `LprClientTests.The_queue_name_is_sent_first` |
+| `LprClientTests.The_queue_name_is_sent_first` | merge | `LprClientTests.The_job_arrives_byte_for_byte` |
+| `SendLogTests.A_different_job_does_not_count` | delete | `SendLogTests.Only_the_last_thing_sent_counts_so_going_back_to_an_earlier_drawing_is_not_a_repeat` |
+| `XpsGeometryParserTests.Z_closes_the_outline` | delete | `XpsGeometryParserTests.Each_move_starts_a_new_outline` |
+
 ## First build on Windows
 
 Do this before the visit.

@@ -122,7 +122,10 @@ public class PngDecoderTests
     [Fact]
     public void Something_that_is_not_a_png_is_refused()
     {
-        Assert.Throws<InvalidDataException>(() => PngDecoder.Decode("GIF89a and then some more bytes here..."u8.ToArray()));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(
+            () => PngDecoder.Decode("GIF89a and then some more bytes here..."u8.ToArray()));
+
+        Assert.Equal("The picture is not a PNG.", error.Message);
     }
 
     [Fact]

@@ -230,6 +230,31 @@ public class LightBurnImageTests
     }
 
     [Fact]
+    public void Grayscale_front_to_back_goes_front_first_across_layers_and_burns_the_same_picture()
+    {
+        // One layer has pictures at the front and the back, the other one between them. Front first
+        // only works out if the blank rows between a layer's pictures are found and split at.
+        string file = LbrnXml.Project(
+            LbrnXml.ImageLayer(0, mode: "grayscale", power: 50, dpi: 500),
+            LbrnXml.ImageLayer(1, mode: "grayscale", power: 50, dpi: 500),
+            LbrnXml.Bitmap(0, PngWriter.Gray([[0, 85, 170, 255], [255, 170, 85, 0]]), 20, 10, "1 0 0 1 100 50"),
+            LbrnXml.Bitmap(1, PngWriter.Solid(4, 4, 128), 20, 10, "1 0 0 1 100 100"),
+            LbrnXml.Bitmap(0, PngWriter.Solid(4, 4, 0), 20, 10, "1 0 0 1 100 150"));
+        DecodedJob JobIn(EngraveOrder order) => JobDecoder.Decode(
+            LightBurnConverter.Convert(new LaserSettings { EngraveOrder = order }, LbrnReader.Parse(file), "Test").Bytes);
+
+        DecodedJob frontToBack = JobIn(EngraveOrder.FrontToBack);
+
+        Assert.Equal([1, 2, 1], frontToBack.Rows.Select(r => r.Pen).Where((pen, i) => i == 0 || pen != frontToBack.Rows[i - 1].Pen));
+        JobAssert.SmokeNeverCrossesFinishedWork(frontToBack);
+        Assert.Equal(BurnLevels(JobIn(EngraveOrder.BackToFront)), BurnLevels(frontToBack));
+    }
+
+    /// <summary>Every burned pixel of a 3D mode job with its pen and level, in an order that does not depend on when it was burned.</summary>
+    private static List<(int Y, int X, int Pen, byte Level)> BurnLevels(DecodedJob job) =>
+        [.. job.Rows.SelectMany(row => row.BurnedXs().Select(x => (row.Y, x, row.Pen, row.Pixels[x - row.Left]))).Order()];
+
+    [Fact]
     public void Pictures_on_a_page_that_is_not_sent_are_left_out()
     {
         string file = LbrnXml.ProjectWithPages(
